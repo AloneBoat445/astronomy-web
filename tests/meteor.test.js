@@ -1,0 +1,133 @@
+import { describe, it, expect } from "vitest";
+import { pickWord, scoreForWord, step, typeChar, createState } from "../src/games/meteor/logic.js";
+
+// rng แบบกำหนดผลได้ เพื่อให้เทสต์ซ้ำได้
+function seq(...vals) { let i = 0; return () => vals[i++ % vals.length]; }
+function mulberry(a) {
+  return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const meteor = (word, y = 0.2, typed = 0) => ({ word, y, typed, x: 0.5, speed: 0.1 });
+const withMeteors = (...m) => ({ ...createState(), meteors: m });
+
+describe("pickWord", () => {
+  it("pickWord returns a word not in used", () => {
+    const r = mulberry(1);
+    const used = new Set();
+    for (let i = 0; i < 20; i++) {
+      const w = pickWord(1, used, r);
+      expect(used.has(w)).toBe(false);
+      used.add(w);
+    }
+  });
+
+  it("harder levels pick longer words", () => {
+    const avg = (level) => {
+      const r = mulberry(7); let sum = 0;
+      for (let i = 0; i < 200; i++) sum += pickWord(level, new Set(), r).length;
+      return sum / 200;
+    };
+    expect(avg(6)).toBeGreaterThan(avg(1) + 1.5);
+  });
+
+  it("returns lowercase letters only", () => {
+    const r = mulberry(3);
+    for (let i = 0; i < 50; i++) expect(pickWord(1 + (i % 8), new Set(), r)).toMatch(/^[a-z]+$/);
+  });
+
+  it("still returns a word when every word is used", () => {
+    const r = mulberry(2); const used = new Set();
+    for (let i = 0; i < 500; i++) used.add(pickWord(1, used, r));
+    expect(typeof pickWord(1, used, r)).toBe("string");
+  });
+});
+
+describe("scoreForWord", () => {
+  it("scoreForWord grows with word length", () => {
+    expect(scoreForWord("nebula", 0)).toBeGreaterThan(scoreForWord("sun", 0));
+  });
+  it("gives a bonus for destroying meteors early and never goes negative", () => {
+    expect(scoreForWord("star", 5000)).toBeGreaterThan(scoreForWord("star", 0));
+    expect(scoreForWord("star", -999)).toBe(scoreForWord("star", 0));
+  });
+});
+
+describe("typeChar", () => {
+  it("typeChar advances the targeted meteor and destroys it on the last letter", () => {
+    let s = withMeteors(meteor("sun"), meteor("moon"));
+    s = typeChar(s, "s");
+    expect(s.meteors[0].typed).toBe(1);
+    s = typeChar(s, "u");
+    s = typeChar(s, "n");
+    expect(s.meteors.map((m) => m.word)).toEqual(["moon"]);
+    expect(s.score).toBeGreaterThan(0);
+    expect(s.destroyed).toBe(1);
+  });
+
+  it("keeps typing the meteor already started", () => {
+    let s = withMeteors(meteor("star"), meteor("sun", 0.9));
+    s = typeChar(s, "s"); // lowest meteor (sun) is closest to the ground -> chosen first
+    expect(s.meteors[1].typed).toBe(1);
+    s = typeChar(s, "u");
+    expect(s.meteors[1].typed).toBe(2);
+    expect(s.meteors[0].typed).toBe(0);
+  });
+
+  it("typeChar is case-insensitive and ignores non-letters", () => {
+    let s = withMeteors(meteor("sun"));
+    s = typeChar(s, "S");
+    expect(s.meteors[0].typed).toBe(1);
+    const before = s;
+    expect(typeChar(s, "Backspace")).toBe(before);
+    expect(typeChar(s, "1")).toBe(before);
+    expect(typeChar(s, "ส")).toBe(before);
+    expect(typeChar(s, "")).toBe(before);
+  });
+
+  it("a wrong key does not change state", () => {
+    const s = withMeteors(meteor("sun", 0.2, 1));
+    expect(typeChar(s, "x")).toBe(s);
+    const none = withMeteors(meteor("moon"));
+    expect(typeChar(none, "z")).toBe(none);
+  });
+
+  it("does nothing after game over", () => {
+    const s = { ...withMeteors(meteor("sun")), over: true };
+    expect(typeChar(s, "s")).toBe(s);
+  });
+});
+
+describe("step", () => {
+  it("moves meteors down by speed * time", () => {
+    const s = step(withMeteors(meteor("sun", 0.2)), 1000, seq(0.5));
+    expect(s.meteors[0].y).toBeCloseTo(0.3);
+  });
+
+  it("step removes a life when a meteor passes the bottom", () => {
+    const s = step(withMeteors(meteor("sun", 0.99)), 200, seq(0.5));
+    expect(s.lives).toBe(2);
+    expect(s.meteors.find((m) => m.word === "sun")).toBeUndefined();
+  });
+
+  it("lives 0 sets over true", () => {
+    let s = { ...withMeteors(meteor("sun", 0.99)), lives: 1 };
+    s = step(s, 200, seq(0.5));
+    expect(s.lives).toBe(0);
+    expect(s.over).toBe(true);
+    expect(step(s, 1000, seq(0.5))).toBe(s);
+  });
+
+  it("spawns new meteors over time and levels up after destroying words", () => {
+    let s = createState();
+    s = step(s, 50, mulberry(4));
+    expect(s.meteors.length).toBe(1);
+    s = { ...s, destroyed: 8 };
+    s = step(s, 10, mulberry(4));
+    expect(s.level).toBe(2);
+  });
+
+  it("clamps very large time steps (tab was hidden)", () => {
+    const s = step(withMeteors(meteor("sun", 0.2)), 60000, seq(0.5));
+    expect(s.lives).toBe(3);
+  });
+});
