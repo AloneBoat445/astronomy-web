@@ -25,9 +25,14 @@
   const hero = document.querySelector(".hero");
   const canvas = hero?.querySelector("canvas.bh");
   if (hero && canvas) {
-    // ถ้าเริ่มไม่ได้ ภาพสำรองยังอยู่ ไม่มีจอว่าง
-    const bh = initBlackHole(canvas, { onLost: () => hero.classList.remove("live") });
-    if (bh) hero.classList.add("live");
+    // เริ่มหลังหน้าโหลดเสร็จ (ไม่แย่งเวลาโหลดหน้า) ถ้าเริ่มไม่ได้ ภาพสำรองยังอยู่
+    const start = () => {
+      const bh = initBlackHole(canvas, { onLost: () => hero.classList.remove("live") });
+      if (bh) hero.classList.add("live");
+    };
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+    if (document.readyState === "complete") idle(start);
+    else addEventListener("load", () => idle(start), { once: true });
   }
 </script>
 

@@ -11,3 +11,22 @@ export function chooseQuality({ width = 0, dpr = 1, cores = 4, reducedMotion = f
   }
   return { ...MID, animate };
 }
+
+// GPU แบบซอฟต์แวร์ (ใช้ CPU วาด) ช้ามาก -> ใช้ภาพนิ่งแทน
+export function isSoftwareGpu(name) {
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(name ?? ""));
+}
+
+const SLOW_MS = 40;
+const MIN = { scale: 0.3, steps: 100 };
+
+// ถ้าเฟรมช้าเกิน ลดความละเอียดลง ถ้าต่ำสุดแล้วยังช้า หยุดอนิเมชัน
+export function adjustQuality(q, avgFrameMs) {
+  if (avgFrameMs <= SLOW_MS) return q;
+  if (q.scale <= MIN.scale && q.steps <= MIN.steps) return { ...q, animate: false };
+  return {
+    ...q,
+    scale: Math.max(MIN.scale, Math.round(q.scale * 0.6 * 100) / 100),
+    steps: Math.max(MIN.steps, Math.round(q.steps * 0.7)),
+  };
+}

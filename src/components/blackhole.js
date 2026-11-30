@@ -1,6 +1,6 @@
 // วาดหลุมดำแบบ real-time ด้วย WebGL2
 import frag from "../shaders/blackhole.frag.glsl?raw";
-import { chooseQuality } from "../lib/quality.js";
+import { chooseQuality, isSoftwareGpu, adjustQuality } from "../lib/quality.js";
 
 const VERT = `#version 300 es
 in vec2 aPos;
@@ -31,10 +31,15 @@ function detectQuality() {
 // คืน { destroy } หรือ null ถ้าเครื่องไม่รองรับ WebGL2
 // opts.onLost: เรียกเมื่อ GPU context หลุด (ให้หน้าเว็บโชว์ภาพสำรอง)
 export function initBlackHole(canvas, opts = {}) {
-  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false });
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
   if (!gl) return null;
 
-  const q = opts.quality || detectQuality();
+  // GPU แบบซอฟต์แวร์จะทำให้หน้าเว็บค้าง -> ไม่เริ่ม (ใช้ภาพนิ่งแทน)
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  if (!opts.quality && isSoftwareGpu(gpu)) return null;
+
+  let q = opts.quality || detectQuality();
   let prog;
   try {
     prog = gl.createProgram();
@@ -90,9 +95,25 @@ export function initBlackHole(canvas, opts = {}) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  // วัดเวลาต่อเฟรม 30 เฟรม ถ้าช้าให้ลดคุณภาพ
+  let lastNow = 0, sum = 0, count = 0;
+  function monitor(now) {
+    if (lastNow) { sum += now - lastNow; count++; }
+    lastNow = now;
+    if (count < 30) return;
+    const next = adjustQuality(q, sum / count);
+    sum = 0; count = 0; lastNow = 0;
+    if (next === q) return;
+    q = next;
+    gl.uniform1i(u.steps, q.steps);
+    resize();
+  }
+
   function loop(now) {
     if (!alive) return;
     draw(now);
+    monitor(now);
+    if (!q.animate) return;
     raf = requestAnimationFrame(loop);
   }
 
@@ -106,7 +127,10 @@ export function initBlackHole(canvas, opts = {}) {
     mouse.tx = (e.clientX / innerWidth) * 2 - 1;
     mouse.ty = -((e.clientY / innerHeight) * 2 - 1);
   };
-  const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : play());
+  const onVis = () => {
+    lastNow = 0; sum = 0; count = 0;
+    document.hidden ? cancelAnimationFrame(raf) : play();
+  };
   const onResize = () => { resize(); play(); };
   const onLost = (e) => {
     e.preventDefault();

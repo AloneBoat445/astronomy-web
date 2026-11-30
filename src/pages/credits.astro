@@ -1,9 +1,40 @@
 ---
 import Base from "../layouts/Base.astro";
 ---
-<Base title="Credits">
-  <section class="wrap">
+<Base title="Credits" description="Data sources, media and licences.">
+  <section class="wrap prose">
     <h1>Credits</h1>
-    <p class="muted">Coming soon.</p>
+
+    <h2>Data</h2>
+    <ul>
+      <li><a href="https://api.nasa.gov/">NASA Open APIs</a>: Astronomy Picture of the Day (APOD) and the Near Earth
+        Object Web Service (NeoWs). Each APOD image shows its own credit. Images marked with a copyright
+        belong to their owners.</li>
+      <li><a href="https://ssd-api.jpl.nasa.gov/">NASA/JPL Solar System Dynamics</a>: Small-Body Database API.</li>
+      <li><a href="https://exoplanetarchive.ipac.caltech.edu/">NASA Exoplanet Archive</a>, operated by Caltech/IPAC
+        under contract with NASA. This research has made use of the NASA Exoplanet Archive.</li>
+      <li><a href="https://thespacedevs.com/llapi">Launch Library 2</a> by The Space Devs.</li>
+    </ul>
+
+    <h2>Images and animations</h2>
+    <ul>
+      <li>The black hole, the 'Oumuamua and comet animations, the Laniakea flow, the wormhole diagram, the survey
+        animation and the Scale of the Universe pictures are original illustrations rendered for this site
+        (code in <code>tools/renders</code>). They are artistic, simplified and not to scale.</li>
+      <li>No film frames are used. The black hole is inspired by the visual style popularised by
+        <i>Interstellar</i> (2014) but rendered from scratch.</li>
+    </ul>
+
+    <h2>Facts</h2>
+    <p>Each article lists its sources at the bottom. If you spot a mistake, please open an issue on GitHub.</p>
+
+    <h2>Fonts</h2>
+    <p>Space Grotesk and Inter, via Google Fonts (SIL Open Font License).</p>
   </section>
 </Base>
+
+<style>
+  .prose { max-width: 760px; padding-block: 3rem 4rem; }
+  h2 { margin-top: 2rem; font-size: 1.3rem; }
+  li { margin-block: .5rem; }
+</style>

@@ -4,3 +4,6 @@ dist/
 .env
 .DS_Store
 .superpowers/
+tools/renders/frames/
+tools/renders/renders.out.js
+preview-dist.tgz

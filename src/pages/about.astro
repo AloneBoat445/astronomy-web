@@ -1,9 +1,36 @@
 ---
 import Base from "../layouts/Base.astro";
 ---
-<Base title="About">
-  <section class="wrap">
-    <h1>About</h1>
-    <p class="muted">Coming soon.</p>
+<Base title="About" description="Why this site exists and how it is built.">
+  <section class="wrap prose">
+    <h1>About <span class="grad-text">Astronomy Web</span></h1>
+    <p class="lead">A personal project about the strangest and biggest things in the universe, built by a
+      Computer Engineering student who likes space, games and graphics.</p>
+
+    <h2>What's inside</h2>
+    <ul>
+      <li><b>A live black hole.</b> The home page traces light rays around a black hole in real time with a
+        WebGL fragment shader. It adapts its quality to your device and falls back to a still image.</li>
+      <li><b>Daily data.</b> A scheduled GitHub Action pulls NASA's picture of the day, near-Earth asteroids,
+        nearby exoplanets, 'Oumuamua's orbit and upcoming launches, and saves them as JSON. The site stays
+        static and fast, and a failed request never breaks a page.</li>
+      <li><b>Explainers and news</b> written in Markdown, each with an animation rendered for this site.</li>
+      <li><b>Mini-games</b> with game logic written as pure, unit-tested functions.</li>
+    </ul>
+
+    <h2>Tech</h2>
+    <p>Astro (static output) · plain JavaScript · WebGL2 / GLSL · Canvas 2D · Vitest · GitHub Actions ·
+      Cloudflare Pages.</p>
+
+    <h2>Code</h2>
+    <p><a href="https://github.com/AloneBoat445/astronomy-web" rel="noopener">github.com/AloneBoat445/astronomy-web</a></p>
   </section>
 </Base>
+
+<style>
+  .prose { max-width: 760px; padding-block: 3rem 4rem; }
+  h1 { font-size: clamp(2rem, 5vw, 3rem); }
+  .lead { font-size: 1.12rem; color: #cfd3ea; }
+  h2 { margin-top: 2rem; }
+  li { margin-block: .5rem; }
+</style>

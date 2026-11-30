@@ -1,0 +1,32 @@
+---
+// ระดับขนาด 1 ขั้นในหน้า Scale of the Universe
+const { n, title, size, img, alt, facts } = Astro.props;
+---
+<article class="level">
+  <div class="pic"><img src={img} alt={alt} loading="lazy" /><span class="size">{size}</span></div>
+  <div class="txt">
+    <span class="num">{String(n).padStart(2, "0")}</span>
+    <h2>{title}</h2>
+    <slot />
+    <ul>{facts.map((f) => <li>{f}</li>)}</ul>
+  </div>
+</article>
+
+<style>
+  .level {
+    display: grid; grid-template-columns: 1.1fr 1fr; gap: 2.2rem; align-items: center;
+    padding-block: 3rem; border-top: 1px solid var(--border);
+    opacity: .25; transform: translateY(24px) scale(.98); transition: opacity .8s, transform .8s;
+  }
+  .level:global(.in) { opacity: 1; transform: none; }
+  .pic { position: relative; }
+  img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); }
+  .size { position: absolute; right: .8rem; bottom: .8rem; background: rgba(5, 6, 15, .75);
+    padding: .3rem .7rem; border-radius: 999px; font-size: .82rem; color: var(--accent-2); }
+  .num { font-family: var(--font-head); color: var(--accent); font-size: .9rem; letter-spacing: .1em; }
+  h2 { margin: .2rem 0 .6rem; font-size: clamp(1.5rem, 3vw, 2.1rem); }
+  ul { padding-left: 1.1rem; color: #cfd3ea; }
+  li { margin-block: .3rem; }
+  @media (max-width: 760px) { .level { grid-template-columns: 1fr; gap: 1rem; } }
+  @media (prefers-reduced-motion: reduce) { .level { opacity: 1; transform: none; } }
+</style>

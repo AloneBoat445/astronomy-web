@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chooseQuality } from "../src/lib/quality.js";
+import { chooseQuality, isSoftwareGpu, adjustQuality } from "../src/lib/quality.js";
 
 describe("chooseQuality", () => {
   it("desktop gets full quality", () => {
@@ -29,5 +29,35 @@ describe("chooseQuality", () => {
 
   it("missing values fall back to the low tier", () => {
     expect(chooseQuality({})).toEqual({ scale: 0.5, steps: 140, animate: true });
+  });
+});
+
+describe("isSoftwareGpu", () => {
+  it("detects CPU renderers", () => {
+    expect(isSoftwareGpu("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)")).toBe(true);
+    expect(isSoftwareGpu("llvmpipe (LLVM 15.0.7, 256 bits)")).toBe(true);
+    expect(isSoftwareGpu("Microsoft Basic Render Driver")).toBe(true);
+  });
+  it("accepts real GPUs and unknown names", () => {
+    expect(isSoftwareGpu("ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0)")).toBe(false);
+    expect(isSoftwareGpu("Apple GPU")).toBe(false);
+    expect(isSoftwareGpu("")).toBe(false);
+    expect(isSoftwareGpu(undefined)).toBe(false);
+  });
+});
+
+describe("adjustQuality", () => {
+  const q = { scale: 1, steps: 300, animate: true };
+  it("keeps quality when frames are fast", () => {
+    expect(adjustQuality(q, 16)).toBe(q);
+  });
+  it("lowers scale and steps when frames are slow", () => {
+    expect(adjustQuality(q, 60)).toEqual({ scale: 0.6, steps: 210, animate: true });
+  });
+  it("stops animating when already at the lowest quality", () => {
+    expect(adjustQuality({ scale: 0.3, steps: 100, animate: true }, 80)).toEqual({ scale: 0.3, steps: 100, animate: false });
+  });
+  it("never goes below the floor", () => {
+    expect(adjustQuality({ scale: 0.4, steps: 110, animate: true }, 80)).toEqual({ scale: 0.3, steps: 100, animate: true });
   });
 });
