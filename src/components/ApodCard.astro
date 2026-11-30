@@ -1,0 +1,56 @@
+---
+// การ์ด "Fact of the day" จาก NASA APOD (ถ้ายังไม่มีข้อมูล ใช้ข้อความสำรอง)
+import apod from "../data/apod.json";
+
+const ok = Boolean(apod?.title && apod?.url);
+const isEmbed = ok && /youtube\.com|youtu\.be|vimeo\.com/.test(apod.url);
+const isFile = ok && /\.(mp4|webm)(\?|$)/i.test(apod.url);
+// ลิงก์หน้า APOD ต้นฉบับ เช่น 2024-10-04 -> ap241004.html
+const m = ok ? /^\d{2}(\d{2})-(\d{2})-(\d{2})$/.exec(apod.date) : null;
+const source = m ? `https://apod.nasa.gov/apod/ap${m[1]}${m[2]}${m[3]}.html` : "https://apod.nasa.gov/";
+const short = ok && apod.explanation.length > 320 ? apod.explanation.slice(0, 320).trimEnd() + "…" : apod?.explanation;
+---
+<article class="card apod">
+  {ok ? (
+    <>
+      <div class="media">
+        {apod.mediaType === "image" && <img src={apod.url} alt={apod.title} loading="lazy" />}
+        {apod.mediaType === "video" && isEmbed && (
+          <iframe src={apod.url} title={apod.title} loading="lazy" allowfullscreen></iframe>
+        )}
+        {apod.mediaType === "video" && isFile && (
+          <video src={apod.url} controls muted loop playsinline preload="metadata"></video>
+        )}
+        {apod.mediaType === "video" && !isEmbed && !isFile && (
+          <a class="btn" href={apod.url} rel="noopener">Watch today's video</a>
+        )}
+      </div>
+      <div class="body">
+        <span class="tag">Fact of the day · {apod.date}</span>
+        <h2>{apod.title}</h2>
+        <p class="muted">{short}</p>
+        <p class="credit">Credit: {apod.credit} · <a href={source} rel="noopener">NASA APOD</a></p>
+      </div>
+    </>
+  ) : (
+    <div class="body">
+      <span class="tag">Fact of the day</span>
+      <h2>A teaspoon of neutron star weighs about a billion tonnes</h2>
+      <p class="muted">
+        Neutron stars squeeze more than the Sun's mass into a ball about 20 km across.
+        Today's NASA picture appears here after the daily data update runs.
+      </p>
+    </div>
+  )}
+</article>
+
+<style>
+  .apod { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .media { background: #000; min-height: 260px; display: grid; place-items: center; }
+  .media img, .media video { width: 100%; height: 100%; object-fit: cover; }
+  .media iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
+  .body { padding: 1.6rem; }
+  .body h2 { margin: .6rem 0; font-size: 1.6rem; }
+  .credit { font-size: .85rem; color: var(--muted); }
+  @media (max-width: 760px) { .apod { grid-template-columns: 1fr; } }
+</style>

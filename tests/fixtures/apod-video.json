@@ -1,0 +1,9 @@
+{
+  "copyright": "\nJane Doe\n",
+  "date": "2024-06-05",
+  "explanation": "Fixture text for a video day.",
+  "media_type": "video",
+  "service_version": "v1",
+  "title": "Test Eclipse Video",
+  "url": "https://www.youtube.com/embed/abc123?rel=0"
+}
