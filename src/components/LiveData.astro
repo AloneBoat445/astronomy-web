@@ -1,0 +1,70 @@
+---
+// ข้อมูลสดจาก API (อัปเดตวันละครั้ง) ถ้ายังไม่มีข้อมูล แสดงข้อความรอ
+import exo from "../data/exoplanets.json";
+import neo from "../data/neows.json";
+import launches from "../data/launches.json";
+
+const fmtInt = (n) => Math.round(n).toLocaleString("en-US");
+const fmtDate = (s) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
+const LD_KM = 384400; // ระยะโลก-ดวงจันทร์
+const pending = "Data appears after the daily update runs.";
+---
+<section class="live">
+  <h2>Live from the data</h2>
+  <p class="muted">Refreshed every day from NASA, JPL and The Space Devs.</p>
+  <div class="cols">
+    <div class="card box">
+      <h3>☄️ Asteroids passing Earth this week</h3>
+      {neo.length ? (
+        <ul>
+          {neo.map((a) => (
+            <li>
+              <span>{a.name}{a.hazardous && <em title="Potentially hazardous asteroid (classification, not a threat)"> PHA</em>}</span>
+              <small>{(a.missKm / LD_KM).toFixed(1)}× Moon distance · up to {a.diameterMax ? fmtInt(a.diameterMax) : "?"} m</small>
+            </li>
+          ))}
+        </ul>
+      ) : <p class="muted">{pending}</p>}
+      <p class="src">NASA NeoWs</p>
+    </div>
+    <div class="card box">
+      <h3>🪐 Nearest known exoplanets</h3>
+      {exo.length ? (
+        <ul>
+          {exo.map((p) => (
+            <li>
+              <span>{p.name}</span>
+              <small>{p.distanceLy ?? "?"} light-years{p.radiusEarth ? ` · ${p.radiusEarth.toFixed(2)}× Earth's size` : ""}</small>
+            </li>
+          ))}
+        </ul>
+      ) : <p class="muted">{pending}</p>}
+      <p class="src">NASA Exoplanet Archive</p>
+    </div>
+    <div class="card box">
+      <h3>🚀 Upcoming launches</h3>
+      {launches.length ? (
+        <ul>
+          {launches.map((l) => (
+            <li><span>{l.name}</span><small>{l.provider} · {fmtDate(l.net)}</small></li>
+          ))}
+        </ul>
+      ) : <p class="muted">{pending}</p>}
+      <p class="src">Launch Library 2 · The Space Devs</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .live { margin-top: 3.5rem; }
+  .live h2 { font-size: 1.6rem; margin-bottom: .2rem; }
+  .cols { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-top: 1.2rem; }
+  .box { padding: 1.2rem 1.3rem; display: flex; flex-direction: column; }
+  h3 { font-size: 1.05rem; margin: 0 0 .7rem; }
+  ul { list-style: none; margin: 0; padding: 0; flex: 1; }
+  li { padding: .45rem 0; border-bottom: 1px solid var(--border); display: grid; }
+  li:last-child { border-bottom: 0; }
+  small { color: var(--muted); font-size: .82rem; }
+  em { font-style: normal; font-size: .7rem; color: #ffb36b; }
+  .src { font-size: .75rem; color: var(--muted); margin: .7rem 0 0; }
+</style>

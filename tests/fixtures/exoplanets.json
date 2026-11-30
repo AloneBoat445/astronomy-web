@@ -1,0 +1,4 @@
+[
+  { "pl_name": "Test b", "hostname": "Test Star", "pl_rade": 1.07, "sy_dist": 1.30119 },
+  { "pl_name": "Test c", "hostname": "Test Star", "pl_rade": null, "sy_dist": null }
+]

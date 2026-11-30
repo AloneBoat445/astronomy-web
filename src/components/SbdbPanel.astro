@@ -1,0 +1,25 @@
+---
+// กล่องข้อมูลจริงจาก JPL Small-Body Database
+import sbdb from "../data/sbdb.json";
+const ok = Boolean(sbdb?.name);
+---
+<aside class="card sb">
+  <h2>Live data · JPL Small-Body Database</h2>
+  {ok ? (
+    <dl>
+      <dt>Designation</dt><dd>{sbdb.name}</dd>
+      <dt>Orbit class</dt><dd>{sbdb.orbitClass}</dd>
+      <dt>Eccentricity</dt><dd>{sbdb.eccentricity?.toFixed(3) ?? "?"} <small>(above 1 = escaping the Sun)</small></dd>
+      <dt>Diameter</dt><dd>{sbdb.diameterKm ? `${sbdb.diameterKm} km` : "not measured"}</dd>
+    </dl>
+  ) : <p class="muted">Data appears after the daily update runs.</p>}
+</aside>
+
+<style>
+  .sb { padding: 1.2rem 1.4rem; margin-top: 2rem; }
+  h2 { font-size: 1.05rem; margin: 0 0 .7rem; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1.2rem; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  small { color: var(--muted); }
+</style>

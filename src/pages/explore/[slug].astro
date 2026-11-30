@@ -1,5 +1,6 @@
 ---
 import Article from "../../layouts/Article.astro";
+import SbdbPanel from "../../components/SbdbPanel.astro";
 import { getCollection, render } from "astro:content";
 
 export async function getStaticPaths() {
@@ -12,4 +13,5 @@ const d = topic.data;
 ---
 <Article title={d.title} summary={d.summary} kicker={d.category} media={d.media} credit={d.credit} cover={d.cover} sources={d.sources} back={{ href: "/explore/", label: "Explore" }}>
   <Content />
+  {topic.id === "oumuamua" && <SbdbPanel />}
 </Article>

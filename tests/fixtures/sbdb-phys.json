@@ -1,0 +1,5 @@
+{
+  "object": { "fullname": "433 Eros (A898 PA)", "orbit_class": { "name": "Amor", "code": "AMO" } },
+  "orbit": { "elements": [ { "name": "e", "value": ".2227" } ] },
+  "phys_par": [ { "name": "GM", "value": "4.463E-4" }, { "name": "diameter", "value": "16.84", "units": "km" } ]
+}
