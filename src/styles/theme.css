@@ -1,0 +1,65 @@
+/* ธีมหลัก: พื้นดำอมน้ำเงิน + accent ม่วงไปฟ้า */
+:root {
+  --bg: #05060f;
+  --surface: #0c0f22;
+  --surface-2: #121634;
+  --border: rgba(140, 150, 255, 0.16);
+  --text: #e8eaf6;
+  --muted: #9aa0c3;
+  --accent: #7c6cff;
+  --accent-2: #38bdf8;
+  --warm: #ffb36b; /* สีจานหลุมดำเท่านั้น */
+  --grad: linear-gradient(90deg, var(--accent), var(--accent-2));
+  --radius: 18px;
+  --font-head: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --max: 1160px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { color-scheme: dark; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { font-family: var(--font-head); line-height: 1.15; letter-spacing: -0.02em; }
+a { color: var(--accent-2); }
+img, video, canvas { max-width: 100%; display: block; }
+
+.wrap { width: min(100% - 2rem, var(--max)); margin-inline: auto; }
+.grad-text {
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.card {
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.btn {
+  display: inline-flex; align-items: center; gap: .5rem;
+  padding: .7rem 1.2rem; border-radius: 999px;
+  background: var(--grad); color: #fff; font-weight: 600;
+  text-decoration: none; border: 0; cursor: pointer;
+}
+.muted { color: var(--muted); }
+.tag {
+  display: inline-block; font-size: .72rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .06em;
+  padding: .2rem .55rem; border-radius: 6px;
+  background: rgba(124, 108, 255, .18); color: #c7c0ff;
+}
+.grid { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+section { padding-block: 3rem; }
+:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

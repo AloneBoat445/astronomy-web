@@ -1,0 +1,46 @@
+---
+import { navItems } from "../lib/nav.js";
+// หาเมนูที่กำลังเปิดอยู่
+const path = Astro.url.pathname;
+const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href));
+---
+<header class="nav">
+  <div class="wrap nav-row">
+    <a class="logo" href="/">✦ <span class="grad-text">Astronomy Web</span></a>
+    <nav aria-label="Main">
+      <ul>
+        {navItems.map((item) => (
+          <li>
+            <a href={item.href} aria-current={isActive(item.href) ? "page" : undefined}>
+              {item.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .nav {
+    position: sticky; top: 0; z-index: 20;
+    backdrop-filter: blur(12px);
+    background: rgba(5, 6, 15, 0.72);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-row { display: flex; align-items: center; gap: 1.5rem; min-height: 64px; }
+  .logo { font-family: var(--font-head); font-weight: 700; color: var(--text); text-decoration: none; white-space: nowrap; }
+  nav { margin-left: auto; overflow-x: auto; }
+  ul { display: flex; gap: .25rem; list-style: none; margin: 0; padding: 0; }
+  a[href] { text-decoration: none; }
+  li a {
+    display: block; padding: .45rem .8rem; border-radius: 999px;
+    color: var(--muted); font-size: .92rem; white-space: nowrap;
+  }
+  li a:hover { color: var(--text); }
+  li a[aria-current="page"] { color: var(--text); background: rgba(124, 108, 255, .2); }
+  @media (max-width: 640px) {
+    .nav-row { flex-wrap: wrap; gap: .25rem; padding-block: .5rem; }
+    nav { margin-left: 0; width: 100%; }
+  }
+</style>
