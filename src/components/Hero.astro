@@ -1,0 +1,69 @@
+---
+// ส่วนหัวหน้าแรก: หลุมดำ real-time + ภาพสำรองถ้า WebGL ใช้ไม่ได้
+---
+<section class="hero">
+  <img class="fallback" src="/blackhole-fallback.jpg" alt="Rendered black hole with a glowing, lensed accretion disc" />
+  <canvas class="bh" aria-hidden="true"></canvas>
+  <div class="wrap copy">
+    <p class="kicker">Gravity bends light</p>
+    <h1>The universe is <span class="grad-text">stranger</span><br />than you think.</h1>
+    <p class="lead">
+      Black holes, superclusters, interstellar visitors and ideas that bend space itself.
+      Explore them, read the latest discoveries, and play a few cosmic mini-games.
+    </p>
+    <div class="cta">
+      <a class="btn" href="/explore/">Start exploring →</a>
+      <a class="btn ghost" href="/games/">Play games</a>
+    </div>
+    <p class="note">Live render: light rays traced around a black hole in your browser.</p>
+  </div>
+</section>
+
+<script>
+  import { initBlackHole } from "./blackhole.js";
+
+  const hero = document.querySelector(".hero");
+  const canvas = hero?.querySelector("canvas.bh");
+  if (hero && canvas) {
+    // ถ้าเริ่มไม่ได้ ภาพสำรองยังอยู่ ไม่มีจอว่าง
+    const bh = initBlackHole(canvas, { onLost: () => hero.classList.remove("live") });
+    if (bh) hero.classList.add("live");
+  }
+</script>
+
+<style>
+  .hero {
+    position: relative;
+    min-height: min(100svh, 920px);
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    background: #000;
+    isolation: isolate;
+  }
+  .fallback, .bh {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover; object-position: 75% center;
+    z-index: -2;
+  }
+  .bh { opacity: 0; transition: opacity 1.2s ease; }
+  .hero:global(.live) .bh { opacity: 1; }
+  .hero::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(90deg, rgba(5, 6, 15, .78) 0%, rgba(5, 6, 15, .25) 45%, transparent 70%),
+                linear-gradient(0deg, var(--bg) 0%, transparent 22%);
+  }
+  .copy { padding-block: 4.5rem 3rem; }
+  .kicker { text-transform: uppercase; letter-spacing: .18em; font-size: .78rem; color: var(--accent-2); margin: 0; }
+  h1 { font-size: clamp(2.3rem, 5.4vw, 4.2rem); margin: .6rem 0 1rem; max-width: 12ch; }
+  .lead { max-width: 46ch; color: #cfd3ea; font-size: 1.08rem; }
+  .cta { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: 1.6rem; }
+  .ghost { background: transparent; border: 1px solid var(--border); }
+  .note { margin-top: 2.5rem; font-size: .8rem; color: var(--muted); }
+  @media (max-width: 760px) {
+    .hero { align-items: flex-end; }
+    .hero::after { background: linear-gradient(0deg, var(--bg) 0%, rgba(5, 6, 15, .85) 38%, transparent 70%); }
+    .copy { padding-block: 40svh 2.5rem; }
+  }
+</style>
