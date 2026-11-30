@@ -1,0 +1,16 @@
+---
+import Article from "../../layouts/Article.astro";
+import { getCollection, render } from "astro:content";
+
+export async function getStaticPaths() {
+  const news = await getCollection("news");
+  return news.map((n) => ({ params: { slug: n.id }, props: { item: n } }));
+}
+const { item } = Astro.props;
+const { Content } = await render(item);
+const d = item.data;
+const date = d.date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+---
+<Article title={d.title} summary={d.summary} kicker={`News · ${date}`} media={d.media} credit={d.credit} cover={d.cover} sources={d.sources} back={{ href: "/news/", label: "News" }}>
+  <Content />
+</Article>

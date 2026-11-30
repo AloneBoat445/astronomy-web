@@ -1,0 +1,47 @@
+---
+// วิดีโอ/GIF ประกอบบทความ: เล่นเองเมื่อเลื่อนมาเห็น (ไม่เล่นถ้าผู้ใช้ตั้งลดการเคลื่อนไหว)
+const { media, alt, credit } = Astro.props;
+---
+<figure class="media">
+  {media.type === "video" ? (
+    <video
+      class="auto"
+      src={media.src}
+      poster={media.poster}
+      muted
+      loop
+      playsinline
+      preload="none"
+      aria-label={alt}
+    ></video>
+  ) : (
+    <img src={media.src} alt={alt} loading="lazy" />
+  )}
+  {credit && <figcaption>{credit}</figcaption>}
+</figure>
+
+<script>
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const vids = document.querySelectorAll("video.auto");
+  if (reduced) {
+    vids.forEach((v) => (v.controls = true));
+  } else if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const v = e.target;
+        if (e.isIntersecting) v.play().catch(() => (v.controls = true));
+        else v.pause();
+      }
+    }, { threshold: 0.25 });
+    vids.forEach((v) => io.observe(v));
+  }
+</script>
+
+<style>
+  .media { margin: 0; }
+  .media video, .media img {
+    width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
+    border-radius: var(--radius); border: 1px solid var(--border); background: #000;
+  }
+  figcaption { font-size: .82rem; color: var(--muted); margin-top: .5rem; }
+</style>

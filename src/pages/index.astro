@@ -2,10 +2,53 @@
 import Base from "../layouts/Base.astro";
 import Hero from "../components/Hero.astro";
 import ApodCard from "../components/ApodCard.astro";
+import TopicCard from "../components/TopicCard.astro";
+import { getCollection } from "astro:content";
+
+const topics = (await getCollection("topics")).sort((a, b) => a.data.order - b.data.order);
+const news = (await getCollection("news")).sort((a, b) => b.data.date - a.data.date).slice(0, 3);
 ---
 <Base title="Astronomy Web">
   <Hero />
   <section class="wrap">
     <ApodCard />
   </section>
+  <section class="wrap">
+    <div class="head"><h2>Explore</h2><a href="/explore/">See all →</a></div>
+    <div class="grid">
+      {topics.map((t) => (
+        <TopicCard href={`/explore/${t.id}/`} cover={t.data.cover} tag={t.data.category} title={t.data.title} summary={t.data.summary} />
+      ))}
+    </div>
+  </section>
+  <section class="wrap">
+    <div class="head"><h2>Latest news</h2><a href="/news/">All news →</a></div>
+    <div class="grid">
+      {news.map((n) => (
+        <TopicCard href={`/news/${n.id}/`} cover={n.data.cover} tag="News" title={n.data.title} summary={n.data.summary} />
+      ))}
+    </div>
+  </section>
+  <section class="wrap">
+    <a class="card play" href="/games/">
+      <div>
+        <span class="tag">Mini-games</span>
+        <h2>Meteor Typing</h2>
+        <p class="muted">Type the word on each falling meteor before it hits. How long can you defend the planet?</p>
+      </div>
+      <span class="btn">Play →</span>
+    </a>
+  </section>
 </Base>
+
+<style>
+  .head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1rem; }
+  .head h2 { font-size: 1.7rem; margin: 0; }
+  .head a { text-decoration: none; }
+  .play {
+    display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap;
+    padding: 2rem; text-decoration: none; color: var(--text);
+    background: radial-gradient(circle at 85% 50%, rgba(124, 108, 255, .3), transparent 55%), linear-gradient(180deg, var(--surface-2), var(--surface));
+  }
+  .play h2 { margin: .5rem 0 .3rem; }
+</style>

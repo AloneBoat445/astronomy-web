@@ -1,9 +1,29 @@
 ---
 import Base from "../../layouts/Base.astro";
+import TopicCard from "../../components/TopicCard.astro";
+import { getCollection } from "astro:content";
+import { categories } from "../../lib/schemas.js";
+
+// เรียงตามหมวด แล้วตามลำดับ order
+const rank = (t) => categories.indexOf(t.data.category) * 1000 + t.data.order;
+const topics = (await getCollection("topics")).sort((a, b) => rank(a) - rank(b));
 ---
-<Base title="Explore">
+<Base title="Explore" description="Black holes, superclusters, interstellar visitors and ideas that bend space.">
   <section class="wrap">
-    <h1>Explore</h1>
-    <p class="muted">Coming soon.</p>
+    <h1>Explore the <span class="grad-text">strange</span> universe</h1>
+    <p class="muted intro">From our cosmic address to shortcuts through space-time. Pick a topic.</p>
+    <p><a class="scale" href="/scale/">✦ Zoom out: the scale of the universe →</a></p>
+    <div class="grid list">
+      {topics.map((t) => (
+        <TopicCard href={`/explore/${t.id}/`} cover={t.data.cover} tag={t.data.category} title={t.data.title} summary={t.data.summary} />
+      ))}
+    </div>
   </section>
 </Base>
+
+<style>
+  h1 { font-size: clamp(2rem, 5vw, 3.2rem); margin-bottom: .4rem; }
+  .intro { max-width: 52ch; }
+  .list { margin-top: 2rem; }
+  .scale { font-weight: 600; }
+</style>
