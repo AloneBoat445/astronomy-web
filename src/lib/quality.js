@@ -30,3 +30,15 @@ export function adjustQuality(q, avgFrameMs) {
     steps: Math.max(MIN.steps, Math.round(q.steps * 0.7)),
   };
 }
+
+// วาดต่อเมื่อ: ยังเปิดอนิเมชัน, แท็บเปิดอยู่, และ hero อยู่บนจอ
+export function shouldAnimate({ animate, tabHidden, onScreen }) {
+  return Boolean(animate && !tabHidden && onScreen);
+}
+
+// หลังวัดความเร็ว: keep = เหมือนเดิม, resize = ลดความละเอียด, fallback = ใช้ภาพนิ่ง
+export function nextAction(q, next) {
+  if (next === q) return "keep";
+  if (!next.animate) return "fallback";
+  return "resize";
+}

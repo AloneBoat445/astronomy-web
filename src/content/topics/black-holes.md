@@ -16,8 +16,8 @@ sources:
 
 Squeeze enough mass into a small enough space and its gravity wins against everything. The boundary
 where escape becomes impossible is the **event horizon**. For a non-spinning black hole its radius is
-the Schwarzschild radius, *r = 2GM/c²*. If you could crush the Sun into a black hole, it would be
-only about 3 km across.
+the Schwarzschild radius, *r = 2GM/c²*. If you could crush the Sun into a black hole, its radius would
+be only about 3 km, so it would be about 6 km across.
 
 Think of it like a river flowing toward a waterfall. Far upstream you can paddle against the current.
 Closer in the water flows faster than you can paddle. Past the edge, every direction leads down.

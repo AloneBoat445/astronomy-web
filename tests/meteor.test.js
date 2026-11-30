@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { pickWord, scoreForWord, step, typeChar, createState } from "../src/games/meteor/logic.js";
+import { pickWord, scoreForWord, step, typeChar, createState, cancelTarget } from "../src/games/meteor/logic.js";
+import { labelY, isInteractive, newChars } from "../src/games/meteor/view.js";
 
 // rng แบบกำหนดผลได้ เพื่อให้เทสต์ซ้ำได้
 function seq(...vals) { let i = 0; return () => vals[i++ % vals.length]; }
@@ -129,5 +130,55 @@ describe("step", () => {
   it("clamps very large time steps (tab was hidden)", () => {
     const s = step(withMeteors(meteor("sun", 0.2)), 60000, seq(0.5));
     expect(s.lives).toBe(3);
+  });
+});
+
+describe("cancelTarget", () => {
+  it("drops the current target so another meteor can be chosen", () => {
+    let s = withMeteors(meteor("star"), meteor("sun", 0.9));
+    s = typeChar(s, "s");
+    s = cancelTarget(s);
+    expect(s.meteors.every((m) => m.typed === 0)).toBe(true);
+    s = typeChar(s, "s");
+    expect(s.meteors[1].typed).toBe(1);
+  });
+  it("returns the same state when nothing is targeted", () => {
+    const s = withMeteors(meteor("sun"));
+    expect(cancelTarget(s)).toBe(s);
+  });
+});
+
+describe("labelY", () => {
+  it("puts the word under the meteor normally", () => {
+    expect(labelY(100, 15, 600)).toBe(135);
+  });
+  it("keeps the word visible near the bottom of the screen", () => {
+    expect(labelY(590, 15, 600)).toBeLessThanOrEqual(600 - 8);
+    expect(labelY(590, 15, 600)).toBeLessThan(590);
+  });
+});
+
+describe("isInteractive", () => {
+  const el = (match) => ({ closest: (sel) => (match && sel.includes(match) ? {} : null) });
+  it("is true for links, buttons and form fields", () => {
+    expect(isInteractive(el("a"))).toBe(true);
+    expect(isInteractive(el("button"))).toBe(true);
+  });
+  it("is false for the page body or missing targets", () => {
+    expect(isInteractive(el(null))).toBe(false);
+    expect(isInteractive(null)).toBe(false);
+    expect(isInteractive({})).toBe(false);
+  });
+});
+
+describe("newChars", () => {
+  it("returns only what was added since last input (Android composition)", () => {
+    expect(newChars("", "e")).toBe("e");
+    expect(newChars("e", "ec")).toBe("c");
+    expect(newChars("ec", "ecl")).toBe("l");
+  });
+  it("returns the whole value when it does not extend the previous one", () => {
+    expect(newChars("ecl", "x")).toBe("x");
+    expect(newChars("abc", "")).toBe("");
   });
 });

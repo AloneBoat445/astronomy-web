@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chooseQuality, isSoftwareGpu, adjustQuality } from "../src/lib/quality.js";
+import { chooseQuality, isSoftwareGpu, adjustQuality, shouldAnimate, nextAction } from "../src/lib/quality.js";
 
 describe("chooseQuality", () => {
   it("desktop gets full quality", () => {
@@ -59,5 +59,27 @@ describe("adjustQuality", () => {
   });
   it("never goes below the floor", () => {
     expect(adjustQuality({ scale: 0.4, steps: 110, animate: true }, 80)).toEqual({ scale: 0.3, steps: 100, animate: true });
+  });
+});
+
+describe("shouldAnimate", () => {
+  it("runs only when animating, tab visible and hero on screen", () => {
+    expect(shouldAnimate({ animate: true, tabHidden: false, onScreen: true })).toBe(true);
+    expect(shouldAnimate({ animate: true, tabHidden: false, onScreen: false })).toBe(false);
+    expect(shouldAnimate({ animate: true, tabHidden: true, onScreen: true })).toBe(false);
+    expect(shouldAnimate({ animate: false, tabHidden: false, onScreen: true })).toBe(false);
+  });
+});
+
+describe("nextAction", () => {
+  const q = { scale: 1, steps: 300, animate: true };
+  it("keeps going when quality did not change", () => {
+    expect(nextAction(q, q)).toBe("keep");
+  });
+  it("resizes when quality dropped but still animating", () => {
+    expect(nextAction(q, { scale: 0.6, steps: 210, animate: true })).toBe("resize");
+  });
+  it("shows the fallback image when giving up (never a blank or blurry hero)", () => {
+    expect(nextAction(q, { ...q, animate: false })).toBe("fallback");
   });
 });

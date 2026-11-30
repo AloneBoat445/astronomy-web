@@ -1,5 +1,6 @@
 // ส่วนแสดงผลของเกม: วาด canvas, รับแป้นพิมพ์, จัดการ leaderboard
-import { createState, step, typeChar } from "./logic.js";
+import { createState, step, typeChar, cancelTarget } from "./logic.js";
+import { labelY, isInteractive, newChars } from "./view.js";
 import { getTop, submitScore } from "../../lib/scores.js";
 
 const GAME = "meteor";
@@ -101,7 +102,7 @@ export function startMeteorGame(root) {
       const done = m.word.slice(0, m.typed), rest = m.word.slice(m.typed);
       const tw = ctx.measureText(m.word).width;
       let lx = Math.min(Math.max(x - tw / 2, 6), W - tw - 6);
-      const ly = y + r + 20;
+      const ly = labelY(y, r, H);
       ctx.fillStyle = i === target ? "rgba(124,108,255,.35)" : "rgba(5,6,15,.6)";
       ctx.fillRect(lx - 6, ly - 15, tw + 12, 21);
       ctx.fillStyle = "#38bdf8"; ctx.fillText(done, lx, ly);
@@ -167,11 +168,26 @@ export function startMeteorGame(root) {
   }
 
   // รับตัวอักษรจากช่อง input ที่ซ่อนไว้ (ใช้ได้ทั้งคอมและมือถือ)
-  input.addEventListener("input", () => { handleText(input.value); input.value = ""; });
+  // มือถือบางเครื่องส่งข้อความสะสมระหว่าง composition -> อ่านเฉพาะตัวที่เพิ่มมา
+  let seen = "";
+  input.addEventListener("input", (e) => {
+    const v = input.value;
+    handleText(newChars(seen, v));
+    if (e.isComposing) seen = v;
+    else { input.value = ""; seen = ""; }
+  });
+  input.addEventListener("compositionend", () => { input.value = ""; seen = ""; });
+  // Backspace / Escape = เลิกเล็งอุกกาบาตลูกนี้
+  input.addEventListener("keydown", (e) => {
+    if (playing && (e.key === "Backspace" || e.key === "Escape")) {
+      e.preventDefault();
+      state = cancelTarget(state);
+    }
+  });
   ui.stage.addEventListener("pointerdown", () => playing && input.focus({ preventScroll: true }));
   root.querySelectorAll("[data-play]").forEach((b) => b.addEventListener("click", play));
   addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !playing && !ui.start.hidden) { e.preventDefault(); play(); }
+    if (e.key === "Enter" && !playing && !ui.start.hidden && !isInteractive(e.target)) { e.preventDefault(); play(); }
   });
   ui.form.addEventListener("submit", (e) => {
     e.preventDefault();

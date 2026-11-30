@@ -1,8 +1,13 @@
 ---
 // ข้อมูลสดจาก API (อัปเดตวันละครั้ง) ถ้ายังไม่มีข้อมูล แสดงข้อความรอ
 import exo from "../data/exoplanets.json";
-import neo from "../data/neows.json";
-import launches from "../data/launches.json";
+import neoRaw from "../data/neows.json";
+import launchesRaw from "../data/launches.json";
+import { upcomingOnly, notPassed } from "../lib/live.js";
+
+// กรองสิ่งที่ผ่านไปแล้วออก ตอน build
+const neo = notPassed(neoRaw);
+const launches = upcomingOnly(launchesRaw);
 
 const fmtInt = (n) => Math.round(n).toLocaleString("en-US");
 const fmtDate = (s) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";
@@ -20,7 +25,7 @@ const pending = "Data appears after the daily update runs.";
           {neo.map((a) => (
             <li>
               <span>{a.name}{a.hazardous && <em title="Potentially hazardous asteroid (classification, not a threat)"> PHA</em>}</span>
-              <small>{(a.missKm / LD_KM).toFixed(1)}× Moon distance · up to {a.diameterMax ? fmtInt(a.diameterMax) : "?"} m</small>
+              <small>{a.date} · {(a.missKm / LD_KM).toFixed(1)}× Moon distance · up to {a.diameterMax ? fmtInt(a.diameterMax) : "?"} m</small>
             </li>
           ))}
         </ul>

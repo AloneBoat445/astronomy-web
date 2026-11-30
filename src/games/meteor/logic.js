@@ -88,3 +88,9 @@ export function typeChar(state, ch) {
     destroyed: state.destroyed + 1,
   };
 }
+
+// ยกเลิกคำที่กำลังพิมพ์ (Backspace / Escape) เพื่อเลือกอุกกาบาตลูกอื่น
+export function cancelTarget(state) {
+  if (!state.meteors.some((m) => m.typed > 0)) return state;
+  return { ...state, meteors: state.meteors.map((m) => (m.typed > 0 ? { ...m, typed: 0 } : m)) };
+}

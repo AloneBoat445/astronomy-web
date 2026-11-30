@@ -1,6 +1,6 @@
 // วาดหลุมดำแบบ real-time ด้วย WebGL2
 import frag from "../shaders/blackhole.frag.glsl?raw";
-import { chooseQuality, isSoftwareGpu, adjustQuality } from "../lib/quality.js";
+import { chooseQuality, isSoftwareGpu, adjustQuality, shouldAnimate, nextAction } from "../lib/quality.js";
 
 const VERT = `#version 300 es
 in vec2 aPos;
@@ -103,35 +103,56 @@ export function initBlackHole(canvas, opts = {}) {
     if (count < 30) return;
     const next = adjustQuality(q, sum / count);
     sum = 0; count = 0; lastNow = 0;
-    if (next === q) return;
+    const action = nextAction(q, next);
+    if (action === "keep") return;
+    if (action === "fallback") {
+      // เครื่องช้าเกินไป: หยุดและกลับไปใช้ภาพนิ่ง (ไม่ปล่อยจอดำหรือภาพแตก)
+      alive = false;
+      cancelAnimationFrame(raf);
+      opts.onLost?.();
+      return;
+    }
     q = next;
     gl.uniform1i(u.steps, q.steps);
     resize();
   }
 
+  let onScreen = true; // hero อยู่บนจอหรือไม่
+  const running = () => shouldAnimate({ animate: q.animate, tabHidden: document.hidden, onScreen });
+
   function loop(now) {
     if (!alive) return;
     draw(now);
     monitor(now);
-    if (!q.animate) return;
+    if (!alive || !running()) return;
     raf = requestAnimationFrame(loop);
   }
 
   function play() {
     cancelAnimationFrame(raf);
-    if (q.animate && !document.hidden) raf = requestAnimationFrame(loop);
+    if (!alive) return;
+    lastNow = 0; sum = 0; count = 0;
+    if (running()) raf = requestAnimationFrame(loop);
     else draw(performance.now());
   }
+
+  // เลื่อนจอผ่าน hero ไปแล้ว = หยุดวาด (ประหยัดแบตมือถือ)
+  const io = "IntersectionObserver" in globalThis
+    ? new IntersectionObserver(([e]) => {
+        const was = onScreen;
+        onScreen = e.isIntersecting;
+        if (onScreen && !was) play();
+        if (!onScreen) cancelAnimationFrame(raf);
+      })
+    : null;
+  io?.observe(canvas);
 
   const onMove = (e) => {
     mouse.tx = (e.clientX / innerWidth) * 2 - 1;
     mouse.ty = -((e.clientY / innerHeight) * 2 - 1);
   };
-  const onVis = () => {
-    lastNow = 0; sum = 0; count = 0;
-    document.hidden ? cancelAnimationFrame(raf) : play();
-  };
-  const onResize = () => { resize(); play(); };
+  const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : play());
+  const onResize = () => { if (alive) { resize(); play(); } };
   const onLost = (e) => {
     e.preventDefault();
     alive = false;
@@ -150,6 +171,7 @@ export function initBlackHole(canvas, opts = {}) {
     destroy() {
       alive = false;
       cancelAnimationFrame(raf);
+      io?.disconnect();
       removeEventListener("resize", onResize);
       removeEventListener("pointermove", onMove);
       document.removeEventListener("visibilitychange", onVis);
