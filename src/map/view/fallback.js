@@ -5,7 +5,14 @@ import { cardInfo } from "../card.js";
 import { parseHash, hashFor } from "../route.js";
 import { el, destList, renderCard } from "./ui.js";
 
-export function renderFallback(root, now = new Date()) {
+// ข้อความหัวหน้า: GPU ไม่พอ vs เบราว์เซอร์หยุด WebGL ชั่วคราว
+export function fallbackNote(lost) {
+  return lost
+    ? "The 3D view was paused by the browser. Reload to restore it. Meanwhile, here is the list version."
+    : "This device can't show the 3D map smoothly, so here is the list version. Distances are for today.";
+}
+
+export function renderFallback(root, now = new Date(), lost = false) {
   const slot = el("div", { class: "m-fslot" });
   const list = destList((id) => show(id, true));
   const node = el(
@@ -15,7 +22,8 @@ export function renderFallback(root, now = new Date()) {
       "div",
       { class: "m-fhead" },
       el("h1", {}, "Solar System map"),
-      el("p", { class: "muted" }, "This device can't show the 3D map smoothly, so here is the list version. Distances are for today."),
+      el("p", { class: "muted" }, fallbackNote(lost)),
+      lost ? el("button", { type: "button", class: "m-reload", onclick: () => location.reload() }, "Reload") : null,
     ),
     el("div", { class: "m-fgrid" }, el("nav", { class: "m-flist", "aria-label": "Destinations" }, list.node), slot),
   );

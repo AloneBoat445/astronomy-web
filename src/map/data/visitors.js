@@ -1,7 +1,7 @@
 // วัตถุระหว่างดาว (วงโคจรไฮเพอร์โบลา) — ธาตุวงโคจรจาก JPL SBDB
 // ที่มา: https://ssd-api.jpl.nasa.gov/sbdb.api?sstr=1I และ ?sstr=3I
 // (หน้าเว็บ: https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html) ดึงเมื่อ 2026-12-01
-// ค่าตามที่ API ส่งมา (ความละเอียดตามที่ SBDB ให้); i, node, peri = ecliptic J2000 (องศา)
+// ค่าปัดเหลือ ~3 หลักนัยสำคัญ (ไม่ใช่ความละเอียดเต็มของ SBDB); i, node, peri = ecliptic J2000 (องศา)
 // tp = JD (TDB) แปลงเป็น UTC ISO (ต่างกัน ~69 วินาที ไม่นับ)
 //   1I: tp JD 2458006.007 ; 3I: tp JD 2460977.942
 export const VISITORS = [

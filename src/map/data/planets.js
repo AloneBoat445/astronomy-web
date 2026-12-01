@@ -1,6 +1,6 @@
 // ธาตุวงโคจรจาก JPL "Approximate Positions of the Planets" ตาราง 1 (1800–2050 AD)
 // https://ssd.jpl.nasa.gov/planets/approx_pos.html
-// รัศมีเฉลี่ย (km) = เส้นผ่านศูนย์กลาง/2 จาก NASA Planetary Fact Sheet
+// รัศมีที่เส้นศูนย์สูตร (km) = เส้นผ่านศูนย์กลาง/2 จาก NASA Planetary Fact Sheet
 // https://nssdc.gsfc.nasa.gov/planetary/factsheet/
 // หน่วย: a เป็น AU, มุมเป็นองศา, d* คืออัตราต่อศตวรรษ (Earth = แถว "EM Bary")
 export const PLANETS = [

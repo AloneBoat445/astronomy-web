@@ -15,6 +15,11 @@ describe("search", () => {
     expect(searchDestinations("red planet")[0].id).toBe("mars");
     expect(searchDestinations("3i")[0].id).toBe("3i-atlas");
   });
+  it("ignores apostrophe variants in queries", () => {
+    for (const q of ["'Oumuamua", "\u2019Oumuamua", "\u2018Oumuamua", "\u02BCOumuamua", "1I/'Oumuamua"]) {
+      expect(searchDestinations(q)[0]?.id, q).toBe("oumuamua");
+    }
+  });
   it("ranks prefix matches before substring matches", () => {
     expect(searchDestinations("ur")[0].id).toBe("uranus");
   });

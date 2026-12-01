@@ -112,12 +112,15 @@ export function buildUi(root, h) {
 
   // ตัวบอกระยะตอน warp (แตะ = ข้าม)
   const readMain = el("span", { class: "m-rmain" });
-  const readSub = el("span", { class: "m-rsub" });
+  const readSub = el("span", { class: "m-rsub", "aria-hidden": "true" }); // เปลี่ยนทุกเฟรม ห้ามอ่านออกเสียง
+  // ประกาศครั้งเดียวต่อ warp (เช่น "Travelling to Mars")
+  const announce = el("span", { class: "m-sr", role: "status", "aria-live": "polite" });
   const readout = el(
     "button",
-    { class: "m-read", type: "button", hidden: true, "aria-live": "polite", title: "Skip (Esc)", onclick: () => h.onSkip() },
+    { class: "m-read", type: "button", hidden: true, title: "Skip (Esc)", onclick: () => h.onSkip() },
     readMain, readSub, el("span", { class: "m-rskip" }, "Skip ⏭"),
   );
+  stage.append(announce);
 
   // แผงจุดหมาย + ค้นหา
   const list = destList((id) => {
@@ -217,9 +220,12 @@ export function buildUi(root, h) {
     canvas, stage, labels,
     narrow,
     setReadout(main, sub) {
-      if (main == null) { readout.hidden = true; return; }
+      if (main == null) { readout.hidden = true; announce.textContent = ""; return; }
       readout.hidden = false;
-      readMain.textContent = main;
+      if (readMain.textContent !== main) {
+        readMain.textContent = main;
+        announce.textContent = `Travelling to ${main.split(" · ")[0]}`;
+      }
       readSub.textContent = sub || "";
     },
     setFade(f) { fade.style.opacity = String(f); },

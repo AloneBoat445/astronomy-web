@@ -10,7 +10,7 @@ export const DESTINATIONS = [
     id: "sun", name: "Sun", aliases: ["sol", "star"], layer: "solar", kind: "star",
     type: "Yellow dwarf star (G2 V)", radiusKm: 700000,
     facts: [
-      "The Sun is a huge ball of hydrogen and helium, about 4.6 billion years old.",
+      "The Sun is a huge ball of hydrogen and helium, about 4.5 billion years old.",
       "More than 330,000 Earths would be needed to match its mass.",
     ],
     sources: [{ label: "NASA Science: Sun Facts", url: "https://science.nasa.gov/sun/facts/" }],
@@ -73,7 +73,7 @@ export const DESTINATIONS = [
     sources: [FS],
   },
   {
-    id: "oumuamua", name: "ʻOumuamua", aliases: ["1I", "1I/2017 U1", "ʻOumuamua", "interstellar visitor"],
+    id: "oumuamua", name: "ʻOumuamua", aliases: ["1I", "1I/2017 U1", "1I/ʻOumuamua", "ʻOumuamua", "interstellar visitor"],
     layer: "solar", kind: "visitor", type: "Interstellar object", radiusKm: null,
     facts: [
       "Discovered on Oct. 19, 2017 by the Pan-STARRS1 telescope, it was the first known interstellar visitor.",

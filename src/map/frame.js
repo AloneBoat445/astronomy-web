@@ -28,4 +28,10 @@ export function fitDistance(R, fovDeg, aspect, elDeg, margin = 1.08) {
   return Math.max(dh, dv) * margin;
 }
 
+// ระยะภาพรวมทั้งระบบ พอดีกับพื้นที่ w×h ที่แผง (insets l,r,t,b) ไม่บัง
+export function overviewDist(sysR, fov, w, h, ins) {
+  const fw = Math.max(200, w - ins.l - ins.r), fh = Math.max(200, h - ins.t - ins.b);
+  return fitDistance(sysR, fov * Math.min(1, fh / h), fw / fh, 25);
+}
+
 export const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);

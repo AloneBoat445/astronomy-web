@@ -18,6 +18,8 @@ export function createLabels(layer, onPick) {
   const measure = () => {
     for (const it of items) { it.w = it.node.offsetWidth; it.h = it.node.offsetHeight; }
   };
+  let gone = false;
+  document.fonts?.ready.then(() => { if (!gone) measure(); });
 
   // project(id) → { x, y, r, front }; W, H = ขนาดจอ
   function update(project, selId, W, H) {
@@ -49,5 +51,5 @@ export function createLabels(layer, onPick) {
     });
   }
 
-  return { update, measure, destroy: () => items.forEach((it) => it.node.remove()) };
+  return { update, measure, destroy: () => { gone = true; items.forEach((it) => it.node.remove()); } };
 }

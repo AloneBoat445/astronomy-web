@@ -8,7 +8,7 @@ import { createClock, tick, setRate, toNow, replay } from "../clock.js";
 import { isSoftwareGpu } from "../../lib/quality.js?map";
 import { AU_KM, formatDistance } from "../units.js";
 import { arrivalDist, bodyPos, SUN_ARRIVE } from "../bodies.js";
-import { dirFrom, azEl, fitDistance, dist3 } from "../frame.js";
+import { dirFrom, azEl, overviewDist, dist3 } from "../frame.js";
 import { cardInfo, distRow } from "../card.js";
 import { parseHash, hashFor } from "../route.js";
 import { buildUi } from "./ui.js";
@@ -38,9 +38,9 @@ function gpuOk() {
 export function startMap(root) {
   let impl = null;
   let dead = false;
-  const fallback = () => {
+  const fallback = (lost = false) => {
     impl?.destroy();
-    impl = dead ? null : renderFallback(root);
+    impl = dead ? null : renderFallback(root, new Date(), lost);
   };
   if (!gpuOk()) fallback();
   else {
@@ -90,9 +90,7 @@ function run(root, createScene, onLost) {
   // ภาพรวมทั้งระบบ พอดีกับพื้นที่ที่แผงไม่บัง
   const overview = () => {
     const { w, h } = size();
-    const i = ui.insets;
-    const fw = Math.max(200, w - i.l - i.r), fh = Math.max(200, h - i.t - i.b);
-    return fitDistance(SYS_R, sc.fov * Math.min(1, fh / h), fw / fh, 25);
+    return overviewDist(SYS_R, sc.fov, w, h, ui.insets);
   };
   // ขอบเขตซูม 0.5×–4× ระยะถึง; ดวงอาทิตย์ถอยได้ถึงภาพรวมทั้งระบบ
   const limits = (id) => {
@@ -315,12 +313,25 @@ function run(root, createScene, onLost) {
   const onEnd = () => { clearTimeout(idle); idle = setTimeout(() => { sc.controls.autoRotate = spinOn(); }, 3000); };
   const onVis = () => (document.hidden ? pause() : schedule());
   const onMotion = () => { reduced = mqMotion.matches; sc.controls.autoRotate = spinOn(); };
-  const onLostCtx = (e) => { e.preventDefault(); destroy(); onLost(); };
+  // บริบท WebGL หาย: preventDefault เพื่อให้กู้คืนได้ (three.js ตั้งค่าใหม่เอง) ถ้าไม่กลับใน 4 วินาที → รายการ + ปุ่ม Reload
+  let lostT = 0;
+  const onLostCtx = (e) => {
+    e.preventDefault();
+    pause();
+    clearTimeout(lostT);
+    lostT = setTimeout(() => { destroy(); onLost(true); }, 4000);
+  };
+  const onRestoredCtx = () => {
+    clearTimeout(lostT);
+    last = 0;
+    schedule();
+  };
 
   ui.canvas.addEventListener("pointerdown", onDown);
   ui.canvas.addEventListener("pointerup", onUp);
   ui.canvas.addEventListener("pointermove", onHover);
   ui.canvas.addEventListener("webglcontextlost", onLostCtx);
+  ui.canvas.addEventListener("webglcontextrestored", onRestoredCtx);
   sc.controls.addEventListener("start", onStart);
   sc.controls.addEventListener("end", onEnd);
   addEventListener("keydown", onKey);
@@ -328,10 +339,24 @@ function run(root, createScene, onLost) {
   document.addEventListener("visibilitychange", onVis);
   mqMotion.addEventListener?.("change", onMotion);
 
+  let ovDist = overview(); // ระยะภาพรวมล่าสุด
   const ro = new ResizeObserver(() => {
     const { w, h } = size();
+    // กล้องพักที่ภาพรวม (ก่อน resize) หรือไม่
+    const atOv = !warp && cam === "sun" && Math.abs(sc.pose().dist / ovDist - 1) < 0.01;
     sc.resize(w, h);
     labels.measure();
+    if (!warp) {
+      // ขอบเขตซูมใหม่ + ภาพรวมพอดีจอใหม่ (เช่น หมุนจอมือถือ)
+      const [mn, mx] = limits(cam);
+      sc.controls.minDistance = mn;
+      sc.controls.maxDistance = mx;
+      if (atOv) {
+        const p = sc.pose();
+        sc.place(p.target, overview(), p.dir);
+      }
+    }
+    ovDist = overview();
     if (!raf) { sc.render(); }
   });
   ro.observe(ui.stage);
@@ -355,6 +380,8 @@ function run(root, createScene, onLost) {
     ui.canvas.removeEventListener("pointerup", onUp);
     ui.canvas.removeEventListener("pointermove", onHover);
     ui.canvas.removeEventListener("webglcontextlost", onLostCtx);
+    ui.canvas.removeEventListener("webglcontextrestored", onRestoredCtx);
+    clearTimeout(lostT);
     removeEventListener("keydown", onKey);
     removeEventListener("hashchange", onHash);
     document.removeEventListener("visibilitychange", onVis);

@@ -159,6 +159,7 @@ import Base from "../layouts/Base.astro";
     display: flex; flex-direction: column; align-items: center; gap: .1rem;
     padding: .45rem 1.1rem; cursor: pointer; font: inherit; color: var(--text); min-width: 210px;
   }
+  .m-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .m-rmain { font: 600 1rem var(--font-head); }
   .m-rsub { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .m-rskip { font-size: .68rem; color: var(--accent-2); }
@@ -191,6 +192,7 @@ import Base from "../layouts/Base.astro";
   .m-fb { width: min(100% - 2rem, var(--max)); margin-inline: auto; padding-block: 2rem 3rem; }
   .m-fhead h1 { margin: 0 0 .4rem; font-size: clamp(1.6rem, 4vw, 2.3rem); }
   .m-fhead p { margin: 0 0 1.4rem; max-width: 60ch; }
+  .m-reload { margin: 0 0 1.4rem; padding: .5rem 1rem; border-radius: 999px; border: 1px solid var(--muted); background: transparent; color: inherit; font: inherit; cursor: pointer; }
   .m-fgrid { display: grid; grid-template-columns: 240px 1fr; gap: 1.2rem; align-items: start; }
   .m-flist { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: .4rem .6rem .8rem; }
   .m-fslot .m-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; max-width: 560px; }

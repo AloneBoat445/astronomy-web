@@ -1,11 +1,11 @@
-// ค้นหาจุดหมาย — ไม่สนตัวพิมพ์/สำเนียง/ʻokina
+// ค้นหาจุดหมาย — ไม่สนตัวพิมพ์/สำเนียง/ʻokina/อะพอสทรอฟี
 import { DESTINATIONS } from "./data/destinations.js";
 
 export { DESTINATIONS };
 
 // ทำให้ข้อความเทียบกันได้
 const norm = (s) =>
-  String(s).normalize("NFD").replace(/[̀-ͯʻ]/g, "").toLowerCase().trim();
+  String(s).normalize("NFD").replace(/[̀-ͯʻ'’‘ʼ]/g, "").toLowerCase().trim();
 
 export function findDestination(id) {
   return DESTINATIONS.find((d) => d.id === id) ?? null;

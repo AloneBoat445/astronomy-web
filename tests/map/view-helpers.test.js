@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { toWorld, dirFrom, azEl, fitDistance, dist3 } from "../../src/map/frame.js";
+import { toWorld, dirFrom, azEl, fitDistance, overviewDist, dist3 } from "../../src/map/frame.js";
 import {
   displayRadius, drawRadius, arrivalDist, moonDrawDist, moonLongitude, moonOffset,
   bodyPos, distanceFromEarthKm, orbitPoints, MOON_KM, VISITOR_R,
@@ -184,5 +184,29 @@ describe("card", () => {
       expect(new Set(c.sources.map((s) => s.url)).size).toBe(c.sources.length);
       expect(c.rows[0].value).not.toBe("—");
     }
+  });
+});
+
+describe("overviewDist", () => {
+  const ins = { l: 0, r: 0, t: 0, b: 0 };
+  it("portrait needs a larger distance than landscape", () => {
+    const land = overviewDist(31, 50, 844, 390, ins);
+    const port = overviewDist(31, 50, 390, 844, ins);
+    expect(port).toBeGreaterThan(land);
+  });
+  it("shrinks the free area by the insets", () => {
+    const free = overviewDist(31, 50, 800, 600, ins);
+    const cut = overviewDist(31, 50, 800, 600, { l: 300, r: 0, t: 0, b: 0 });
+    expect(cut).toBeGreaterThan(free);
+  });
+});
+
+describe("fallbackNote", () => {
+  it("uses a different message when the context was lost", async () => {
+    const { fallbackNote } = await import("../../src/map/view/fallback.js");
+    expect(fallbackNote(false)).toMatch(/can't show the 3D map smoothly/);
+    const lost = fallbackNote(true);
+    expect(lost).toMatch(/paused by the browser/);
+    expect(lost).not.toMatch(/smoothly/);
   });
 });
