@@ -1,0 +1,55 @@
+// ป้ายชื่อ HTML ที่ตามวัตถุบนจอทุกเฟรม; ซ่อนตัวที่ทับกันตามลำดับความสำคัญ
+import { DESTINATIONS } from "../search.js";
+import { declutter, labelPriority, labelSpots } from "../declutter.js";
+import { el } from "./ui.js";
+
+export function createLabels(layer, onPick) {
+  const items = DESTINATIONS.map((d) => {
+    const node = el(
+      "button",
+      { type: "button", class: `m-label k-${d.kind}`, tabindex: "-1", "data-id": d.id, onclick: () => onPick(d.id) },
+      d.name,
+    );
+    layer.append(node);
+    return { id: d.id, pri: labelPriority(d.kind), node, w: 0, h: 0 };
+  });
+
+  // วัดขนาดใหม่เมื่อฟอนต์โหลด/จอเปลี่ยน
+  const measure = () => {
+    for (const it of items) { it.w = it.node.offsetWidth; it.h = it.node.offsetHeight; }
+  };
+  let gone = false;
+  document.fonts?.ready.then(() => { if (!gone) measure(); });
+
+  // project(id) → { x, y, r, front }; W, H = ขนาดจอ
+  function update(project, selId, W, H) {
+    if (!items[0].w) measure();
+    const ps = items.map((it) => project(it.id));
+    // จุดของดาวทุกดวงเป็นที่ห้ามวางป้ายทับ
+    const blocks = ps
+      .filter((p) => p.front)
+      .map((p) => {
+        const d = Math.max(p.r, 3) + 1;
+        return { x: p.x - d, y: p.y - d, w: 2 * d, h: 2 * d };
+      });
+    // ดวงจันทร์ชิดโลกบนจอ (มองจากไกล) → ไม่ต้องมีป้ายแยก
+    const at = (id) => ps[items.findIndex((it) => it.id === id)];
+    const e = at("earth"), m = at("moon");
+    const moonNear = e && m && Math.hypot(e.x - m.x, e.y - m.y) < 24;
+    const boxes = items.map((it, i) => {
+      const p = ps[i];
+      const show = p.front && p.x > -40 && p.x < W + 40 && p.y > -40 && p.y < H + 40 &&
+        !(it.id === "moon" && moonNear && selId !== "moon");
+      return { id: it.id, spots: labelSpots(p.x, p.y, p.r, it.w, it.h), w: it.w, h: it.h, pri: it.pri, show };
+    });
+    const vis = declutter(boxes, selId, W, H, blocks);
+    items.forEach((it) => {
+      const at = vis.get(it.id);
+      if (at) it.node.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+      it.node.classList.toggle("off", !at);
+      it.node.classList.toggle("sel", it.id === selId);
+    });
+  }
+
+  return { update, measure, destroy: () => { gone = true; items.forEach((it) => it.node.remove()); } };
+}

@@ -1,0 +1,257 @@
+// ส่วน UI แบบ HTML ทับฉาก 3D: แผงจุดหมาย + ค้นหา, การ์ด, แถบเวลา, ตัวบอกระยะตอน warp
+// ไม่มีคณิต — รับค่าที่คำนวณแล้วจากโมดูลล้วน
+import { DESTINATIONS, searchDestinations } from "../search.js";
+import { RATES, RATE_LABELS } from "../clock.js";
+import { fmtDate } from "../card.js";
+
+// สร้าง element แบบสั้น (ใช้ textContent เสมอ ไม่ใช้ innerHTML)
+export function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (k === "hidden") n.hidden = true;
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) n.append(c);
+  return n;
+}
+
+export const GROUPS = [
+  ["star", "Star"],
+  ["planet", "Planets"],
+  ["moon", "Moon"],
+  ["visitor", "Interstellar visitors"],
+];
+
+// การ์ดข้อมูล (ใช้ทั้งโหมด 3D และโหมดรายการ)
+export function renderCard(info, { onClose, onReplay } = {}) {
+  const rowEls = {};
+  const rows = info.rows.map((r) => {
+    const dd = el("dd", {}, r.value, r.note ? el("small", {}, ` ${r.note}`) : null);
+    rowEls[r.key] = dd;
+    return el("div", { class: r.pending ? "m-row pending" : "m-row" }, el("dt", {}, r.label), dd);
+  });
+  const node = el(
+    "section",
+    { class: "m-card", "aria-label": `About ${info.name}` },
+    el(
+      "header",
+      { class: "m-ch" },
+      el("div", {}, el("p", { class: "m-type" }, info.type), el("h2", {}, info.name)),
+      onClose ? el("button", { class: "m-x", type: "button", "aria-label": "Close card", onclick: onClose }, "×") : null,
+    ),
+    el("dl", { class: "m-rows" }, rows),
+    info.note ? el("p", { class: "m-cnote" }, info.note) : null,
+    el("ul", { class: "m-facts" }, info.facts.map((f) => el("li", {}, f))),
+    info.replay && onReplay || info.readMore
+      ? el(
+          "div",
+          { class: "m-actions" },
+          info.replay && onReplay
+            ? el("button", { class: "m-btn", type: "button", onclick: () => onReplay(info.id) }, "Replay flyby")
+            : null,
+          info.readMore ? el("a", { class: "m-btn ghost", href: info.readMore }, "Read more →") : null,
+        )
+      : null,
+    el(
+      "div",
+      { class: "m-src" },
+      el("p", {}, "Sources"),
+      el("ul", {}, info.sources.map((s) => el("li", {}, el("a", { href: s.url, target: "_blank", rel: "noopener" }, s.label)))),
+    ),
+  );
+  // อัปเดตเฉพาะแถวระยะ (ไม่วาดการ์ดใหม่ทั้งใบ)
+  const setRow = (r) => {
+    const dd = rowEls[r.key];
+    if (!dd) return;
+    dd.replaceChildren(r.value, r.note ? el("small", {}, ` ${r.note}`) : "");
+  };
+  return { node, setRow };
+}
+
+// รายการจุดหมายแยกกลุ่ม: คืน { node, filter(q), setSelected(id) }
+export function destList(onPick) {
+  const btns = new Map();
+  const groups = GROUPS.map(([kind, title]) => {
+    const items = DESTINATIONS.filter((d) => d.kind === kind);
+    const ul = el(
+      "ul",
+      {},
+      items.map((d) => {
+        const b = el("button", { type: "button", class: "m-item", "data-id": d.id, onclick: () => onPick(d.id) }, d.name);
+        btns.set(d.id, b);
+        return el("li", {}, b);
+      }),
+    );
+    return { node: el("div", { class: "m-group" }, el("h3", {}, title), ul), items };
+  });
+  const none = el("p", { class: "m-none", hidden: true }, "No matches");
+  const node = el("div", { class: "m-list" }, groups.map((g) => g.node), none);
+
+  function filter(q) {
+    const hits = searchDestinations(q);
+    const set = new Set(hits.map((d) => d.id));
+    for (const [id, b] of btns) b.parentElement.hidden = !set.has(id);
+    for (const g of groups) g.node.hidden = !g.items.some((d) => set.has(d.id));
+    none.hidden = hits.length > 0;
+    return hits;
+  }
+  function setSelected(id) {
+    for (const [k, b] of btns) b.setAttribute("aria-current", k === id ? "true" : "false");
+  }
+  return { node, filter, setSelected };
+}
+
+export function buildUi(root, h) {
+  const canvas = el("canvas", { class: "m-canvas", "aria-label": "3D map of the Solar System. Use the destination list to travel." });
+  const labels = el("div", { class: "m-labels" });
+  const fade = el("div", { class: "m-fade", "aria-hidden": "true" });
+  const stage = el("div", { class: "m-stage" }, canvas, labels, fade);
+
+  // ตัวบอกระยะตอน warp (แตะ = ข้าม)
+  const readMain = el("span", { class: "m-rmain" });
+  const readSub = el("span", { class: "m-rsub", "aria-hidden": "true" }); // เปลี่ยนทุกเฟรม ห้ามอ่านออกเสียง
+  // ประกาศครั้งเดียวต่อ warp (เช่น "Travelling to Mars")
+  const announce = el("span", { class: "m-sr", role: "status", "aria-live": "polite" });
+  const readout = el(
+    "button",
+    { class: "m-read", type: "button", hidden: true, title: "Skip (Esc)", onclick: () => h.onSkip() },
+    readMain, readSub, el("span", { class: "m-rskip" }, "Skip ⏭"),
+  );
+  stage.append(announce);
+
+  // แผงจุดหมาย + ค้นหา
+  const list = destList((id) => {
+    if (narrow()) setPanel(false);
+    h.onSelect(id);
+  });
+  const search = el("input", {
+    type: "search", class: "m-search", placeholder: "Search: Mars, red planet…",
+    "aria-label": "Search destinations", autocomplete: "off", spellcheck: "false",
+  });
+  const tog = el("button", { class: "m-tog", type: "button", "aria-expanded": "true", "aria-controls": "m-list" }, "Hide");
+  list.node.id = "m-list";
+  const panel = el(
+    "aside",
+    { class: "m-panel", "aria-label": "Destinations" },
+    el("div", { class: "m-ph" }, el("div", {}, el("h2", {}, "Solar System"), el("p", { class: "m-scale" }, "Sizes not to scale")), tog),
+    search,
+    list.node,
+  );
+  function setPanel(open) {
+    panel.dataset.open = open ? "true" : "false";
+    tog.setAttribute("aria-expanded", String(open));
+    tog.textContent = open ? "Hide" : "List";
+  }
+  tog.addEventListener("click", () => setPanel(panel.dataset.open !== "true"));
+  search.addEventListener("input", () => {
+    list.filter(search.value);
+    setPanel(true);
+  });
+  search.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const top = searchDestinations(search.value)[0];
+    if (!top) return;
+    // ไปแล้วล้างช่องค้นหา ให้รายการกลับมาครบ
+    search.value = "";
+    list.filter("");
+    search.blur();
+    if (narrow()) setPanel(false);
+    h.onSelect(top.id);
+  });
+
+  // การ์ด
+  const slot = el("div", { class: "m-slot" });
+  const info = el("button", { class: "m-info", type: "button", hidden: true, onclick: () => h.onInfo() }, "ⓘ Info");
+  let card = null;
+
+  // แถบเวลา
+  const dateOut = el("output", { class: "m-date" });
+  const rateBtns = RATES.map((r, i) =>
+    el("button", { type: "button", class: "m-rate", "aria-pressed": "false", onclick: () => h.onRate(r) }, RATE_LABELS[i]),
+  );
+  const time = el(
+    "div",
+    { class: "m-time", role: "group", "aria-label": "Time control" },
+    dateOut,
+    el("div", { class: "m-rates" }, rateBtns),
+    el("button", { type: "button", class: "m-now", onclick: () => h.onNow() }, "Now"),
+  );
+  const hud = el("div", { class: "m-hud" }, readout, panel, slot, info, time);
+  root.replaceChildren(stage, hud);
+  root.classList.add("m-live");
+
+  const mq = globalThis.matchMedia?.("(max-width: 759px)");
+  const narrow = () => !!mq?.matches;
+  setPanel(!narrow()); // มือถือ: เริ่มแบบพับ
+  // ข้ามขนาดจอ (หมุนจอ/ย่อหน้าต่าง) → พับ/กางแผงให้เหมาะ
+  const onMq = () => setPanel(!narrow());
+  mq?.addEventListener?.("change", onMq);
+
+  // ส่วนของจอที่ถูกแผงบัง (px) → ให้แอปเลื่อนภาพไปกลางพื้นที่ว่าง
+  let ins = { l: 0, r: 0, t: 0, b: 0 };
+  const measureIns = () => {
+    const S = stage.getBoundingClientRect();
+    const R = (n) => {
+      const r = n.getBoundingClientRect();
+      return r.width && r.height ? r : null;
+    };
+    const p = R(panel), c = R(slot), t = R(time);
+    if (narrow()) {
+      ins = {
+        l: 0, r: 0,
+        t: t ? t.bottom - S.top : 0,
+        b: Math.max(p ? S.bottom - p.top : 0, c ? S.bottom - c.top : 0),
+      };
+    } else {
+      ins = { l: p ? p.right - S.left : 0, r: c ? S.right - c.left : 0, t: 0, b: 0 };
+    }
+  };
+  measureIns();
+  const ro = new ResizeObserver(measureIns);
+  for (const n of [stage, panel, slot, time]) ro.observe(n);
+
+  let lastDate = "";
+  return {
+    get insets() { return ins; },
+    canvas, stage, labels,
+    narrow,
+    setReadout(main, sub) {
+      if (main == null) { readout.hidden = true; announce.textContent = ""; return; }
+      readout.hidden = false;
+      if (readMain.textContent !== main) {
+        readMain.textContent = main;
+        announce.textContent = `Travelling to ${main.split(" · ")[0]}`;
+      }
+      readSub.textContent = sub || "";
+    },
+    setFade(f) { fade.style.opacity = String(f); },
+    showCard(ci) {
+      card = renderCard(ci, { onClose: () => h.onClose(), onReplay: (id) => h.onReplay(id) });
+      slot.replaceChildren(card.node);
+      hud.classList.add("card-open");
+      info.hidden = true;
+      if (narrow()) setPanel(false);
+    },
+    hideCard(showInfo = true) {
+      card = null;
+      slot.replaceChildren();
+      hud.classList.remove("card-open");
+      info.hidden = !showInfo;
+    },
+    get cardOpen() { return !!card; },
+    setCardRow(r) { card?.setRow(r); },
+    setDate(d) {
+      const s = fmtDate(d);
+      if (s !== lastDate) dateOut.textContent = lastDate = s;
+    },
+    setRate(rate) {
+      rateBtns.forEach((b, i) => b.setAttribute("aria-pressed", String(RATES[i] === rate)));
+    },
+    setSelected: list.setSelected,
+    destroy() { ro.disconnect(); mq?.removeEventListener?.("change", onMq); root.replaceChildren(); root.classList.remove("m-live"); },
+  };
+}

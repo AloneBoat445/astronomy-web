@@ -1,0 +1,202 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Space Map" description="An interactive 3D map of the Solar System." noindex>
+  <div id="map-root">
+    <noscript><p class="map-msg muted">The space map needs JavaScript.</p></noscript>
+  </div>
+</Base>
+
+<script>
+  // ความสูง nav จริง (มือถือ nav ขึ้นสองบรรทัด) → ให้แผนที่เต็มจอพอดี
+  const nav = document.querySelector("header.nav");
+  const setNav = () =>
+    document.documentElement.style.setProperty("--nav-h", `${nav ? nav.offsetHeight : 0}px`);
+  setNav();
+  if (nav && "ResizeObserver" in window) new ResizeObserver(setNav).observe(nav);
+
+  // โหลดโค้ดแผนที่ (รวม Three.js) เฉพาะหน้านี้
+  const root = document.getElementById("map-root");
+  if (root) {
+    const msg = document.createElement("p");
+    msg.className = "map-msg muted";
+    msg.textContent = "Loading the Solar System…";
+    root.replaceChildren(msg);
+    import("../map/view/app.js")
+      .then(({ startMap }) => startMap(root))
+      .catch(() => {
+        msg.textContent = "The map could not load. Please reload the page.";
+      });
+  }
+</script>
+
+<style is:global>
+  /* ---- กรอบแผนที่: เต็มจอใต้ nav ---- */
+  #map-root {
+    position: relative;
+    height: calc(100svh - var(--nav-h, 64px));
+    min-height: 420px;
+    overflow: hidden;
+    background: var(--bg);
+    display: grid;
+    place-items: center;
+  }
+  #map-root.m-live { display: block; }
+  #map-root.m-fallback { height: auto; min-height: calc(100svh - var(--nav-h, 64px)); overflow: visible; display: block; }
+  .map-msg { margin: 0; }
+
+  /* ---- ฉาก ---- */
+  .m-stage { position: absolute; inset: 0; }
+  .m-canvas { width: 100%; height: 100%; max-width: none; display: block; touch-action: none; cursor: grab; }
+  .m-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .m-label {
+    position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer;
+    font: 500 12px/1 var(--font-body); color: #dfe3ff; white-space: nowrap;
+    padding: 3px 7px; border-radius: 999px;
+    background: rgba(5, 6, 15, .55); border: 1px solid rgba(140, 150, 255, .18);
+  }
+  .m-label:hover { color: #fff; border-color: rgba(140, 150, 255, .5); }
+  .m-label.off { visibility: hidden; }
+  .m-label.k-star { color: #ffd59a; }
+  .m-label.k-visitor { color: #9fdcff; border-style: dashed; }
+  .m-label.sel { color: #fff; border-color: var(--accent-2); background: rgba(56, 189, 248, .2); }
+  .m-fade { position: absolute; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; }
+
+  /* ---- แผงลอย ---- */
+  .m-hud { position: absolute; inset: 0; pointer-events: none; }
+  .m-hud > * { pointer-events: auto; }
+  .m-panel, .m-card, .m-time, .m-read, .m-info {
+    background: rgba(12, 15, 34, .84);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 14px; color: var(--text);
+  }
+  .m-hud button { font-family: var(--font-body); }
+
+  .m-panel {
+    position: absolute; top: 14px; left: 14px; width: 250px; max-height: calc(100% - 100px);
+    display: flex; flex-direction: column; padding: 12px;
+  }
+  .m-ph { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; margin-bottom: .55rem; }
+  .m-ph h2 { font-size: 1rem; margin: 0; }
+  .m-scale { margin: .1rem 0 0; font-size: .72rem; color: var(--muted); }
+  .m-tog {
+    border: 1px solid var(--border); background: none; color: var(--muted);
+    font-size: .75rem; padding: .25rem .6rem; border-radius: 999px; cursor: pointer;
+  }
+  .m-tog:hover { color: var(--text); }
+  .m-search {
+    width: 100%; font: inherit; font-size: .9rem; color: var(--text);
+    background: rgba(255, 255, 255, .05); border: 1px solid var(--border);
+    border-radius: 10px; padding: .45rem .7rem;
+  }
+  .m-search::placeholder { color: #6f7598; }
+  .m-list { overflow: auto; margin-top: .35rem; overscroll-behavior: contain; }
+  .m-panel[data-open="false"] .m-list { display: none; }
+  .m-group h3 {
+    font: 600 .68rem/1 var(--font-body); text-transform: uppercase; letter-spacing: .09em;
+    color: var(--muted); margin: .75rem 0 .3rem .45rem;
+  }
+  .m-group ul, .m-src ul { list-style: none; margin: 0; padding: 0; }
+  .m-item {
+    width: 100%; text-align: left; background: none; border: 0; color: var(--text);
+    font-size: .9rem; padding: .32rem .5rem; border-radius: 8px; cursor: pointer;
+  }
+  .m-item:hover { background: rgba(124, 108, 255, .15); }
+  .m-item[aria-current="true"] { background: rgba(56, 189, 248, .18); color: #fff; }
+  .m-none { color: var(--muted); font-size: .88rem; margin: .6rem .5rem; }
+
+  /* ---- การ์ด ---- */
+  .m-slot { position: absolute; top: 14px; right: 14px; width: 320px; max-height: calc(100% - 100px); display: flex; }
+  .m-slot:empty { display: none; }
+  .m-card { width: 100%; overflow: auto; padding: 14px 16px; overscroll-behavior: contain; }
+  .m-ch { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
+  .m-type { margin: 0; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-2); }
+  .m-card h2 { margin: .15rem 0 .65rem; font-size: 1.35rem; }
+  .m-x {
+    flex: none; width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+    border: 1px solid var(--border); background: none; color: var(--muted); font-size: 1.1rem; line-height: 1;
+  }
+  .m-x:hover { color: var(--text); }
+  .m-rows { display: grid; gap: .4rem; margin: 0 0 .75rem; }
+  .m-row {
+    display: flex; justify-content: space-between; gap: .8rem; font-size: .88rem;
+    padding-bottom: .4rem; border-bottom: 1px solid rgba(140, 150, 255, .1);
+  }
+  .m-row dt { color: var(--muted); }
+  .m-row dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .m-row small { display: block; color: var(--muted); font-size: .72rem; }
+  .m-row.pending dd { color: var(--muted); }
+  .m-cnote { margin: 0 0 .7rem; font-size: .8rem; color: var(--muted); font-style: italic; }
+  .m-facts { margin: 0 0 .85rem; padding-left: 1.1rem; font-size: .88rem; color: #cfd3ea; line-height: 1.5; }
+  .m-facts li + li { margin-top: .35rem; }
+  .m-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .85rem; }
+  .m-btn {
+    display: inline-flex; align-items: center; padding: .42rem .9rem; border-radius: 999px;
+    background: var(--grad); color: #fff; font-weight: 600; font-size: .83rem;
+    border: 0; text-decoration: none; cursor: pointer;
+  }
+  .m-btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .m-src p { margin: 0 0 .25rem; font-size: .68rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+  .m-src li { font-size: .78rem; line-height: 1.45; }
+  .m-info { position: absolute; top: 14px; right: 14px; padding: .45rem .9rem; font-size: .85rem; font-weight: 600; cursor: pointer; }
+
+  /* ---- แถบเวลา + ตัวบอกระยะ ---- */
+  .m-time {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: .6rem; padding: 5px 6px 5px 14px; white-space: nowrap;
+  }
+  .m-date { font: 600 .9rem var(--font-head); min-width: 6.8em; font-variant-numeric: tabular-nums; }
+  .m-rates { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(255, 255, 255, .04); }
+  .m-rate, .m-now {
+    border: 0; background: none; color: var(--muted); font-size: .8rem; font-weight: 500;
+    padding: .35rem .65rem; border-radius: 999px; cursor: pointer;
+  }
+  .m-rate:hover, .m-now:hover { color: var(--text); }
+  .m-rate[aria-pressed="true"] { background: rgba(124, 108, 255, .38); color: #fff; }
+  .m-now { border: 1px solid var(--border); color: var(--text); }
+  .m-read {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: .1rem;
+    padding: .45rem 1.1rem; cursor: pointer; font: inherit; color: var(--text); min-width: 210px;
+  }
+  .m-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .m-rmain { font: 600 1rem var(--font-head); }
+  .m-rsub { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .m-rskip { font-size: .68rem; color: var(--accent-2); }
+  .m-read[hidden], .m-info[hidden] { display: none; }
+
+  /* ---- มือถือ: แผงเป็น bottom sheet ---- */
+  @media (max-width: 759px) {
+    .m-panel {
+      top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 58%;
+      border-radius: 16px 16px 0 0; border-bottom: 0; padding: 10px 12px 12px;
+    }
+    .m-ph { margin-bottom: .45rem; }
+    .m-ph > div { display: flex; align-items: baseline; gap: .6rem; }
+    .m-hud.card-open .m-panel { display: none; }
+    .m-slot { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 46%; }
+    .m-card { border-radius: 16px 16px 0 0; border-bottom: 0; }
+    .m-time {
+      top: 8px; bottom: auto; left: 8px; right: 8px; transform: none;
+      flex-wrap: wrap; justify-content: center; gap: .25rem .4rem; padding: 6px; white-space: normal;
+    }
+    .m-date { min-width: 0; }
+    .m-now { order: 1; }
+    .m-rates { order: 2; flex-basis: 100%; justify-content: center; }
+    .m-rate, .m-now { padding: .32rem .55rem; font-size: .76rem; }
+    .m-read { top: 92px; min-width: 0; max-width: calc(100% - 120px); }
+    .m-info { top: 92px; right: 8px; }
+  }
+
+  /* ---- โหมดรายการ (ไม่มี 3D) ---- */
+  .m-fb { width: min(100% - 2rem, var(--max)); margin-inline: auto; padding-block: 2rem 3rem; }
+  .m-fhead h1 { margin: 0 0 .4rem; font-size: clamp(1.6rem, 4vw, 2.3rem); }
+  .m-fhead p { margin: 0 0 1.4rem; max-width: 60ch; }
+  .m-reload { margin: 0 0 1.4rem; padding: .5rem 1rem; border-radius: 999px; border: 1px solid var(--muted); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .m-fgrid { display: grid; grid-template-columns: 240px 1fr; gap: 1.2rem; align-items: start; }
+  .m-flist { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: .4rem .6rem .8rem; }
+  .m-fslot .m-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; max-width: 560px; }
+  @media (max-width: 759px) {
+    .m-fgrid { grid-template-columns: 1fr; }
+  }
+</style>
