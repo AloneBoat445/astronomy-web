@@ -16,3 +16,17 @@ export function isInteractive(target) {
 export function newChars(prev, value) {
   return value.startsWith(prev) ? value.slice(prev.length) : value;
 }
+
+// เลขประจำคำ (คำเดิม = เลขเดิม) ใช้สร้างรูปทรงหินให้คงที่ทุกเฟรม
+export function hashWord(word) {
+  let h = 2166136261;
+  for (const ch of word) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
+// ขอบหินขรุขระ: คืนค่ารัศมีสัมพัทธ์ n จุด (0.72 - 1.08)
+export function meteorShape(seed, n) {
+  let s = seed || 1;
+  const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  return Array.from({ length: n }, () => 0.72 + rnd() * 0.36);
+}

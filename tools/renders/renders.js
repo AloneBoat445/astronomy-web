@@ -2,7 +2,7 @@
 // Each mode exposes drawAt(t) so frames can be captured deterministically.
 import frag from "../../src/shaders/blackhole.frag.glsl";
 
-const W = 640, H = 360;
+const W = +(new URLSearchParams(location.search).get('w') || 640), H = Math.round(W * 9 / 16);
 const mode = new URLSearchParams(location.search).get("m");
 const c = document.getElementById("c");
 c.width = W; c.height = H;
@@ -121,36 +121,160 @@ modes.comet = () => {
   };
 };
 
-// 4) Laniakea-style flow: galaxies drifting along streamlines into a basin
+// 4) Laniakea: river-like network of golden flow lines draining into one basin
 modes.laniakea = () => {
   const ctx = c.getContext("2d");
-  const r = rng(5);
-  const ax = W * 0.36, ay = H * 0.46;
-  const parts = Array.from({ length: 900 }, () => ({ x: r() * W, y: r() * H, h: r() }));
-  const flow = (x, y) => {
-    const dx = ax - x, dy = ay - y, d = Math.hypot(dx, dy) + 30;
-    const swirl = 0.35 * Math.sin(y * 0.02 + x * 0.013);
-    return [dx / d + -dy / d * swirl, dy / d + dx / d * swirl];
-  };
-  return (t) => {
-    ctx.fillStyle = "#04030c"; ctx.fillRect(0, 0, W, H);
-    // golden basin glow + blue neighbouring basins
-    const bg = ctx.createRadialGradient(ax, ay, 0, ax, ay, 260);
-    bg.addColorStop(0, "rgba(255,190,90,.28)"); bg.addColorStop(1, "rgba(255,190,90,0)");
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-    for (const p of parts) {
-      // integrate from the seed for time t (deterministic)
-      let x = p.x, y = p.y;
-      const steps = Math.floor(((t * 14 + p.h * 160) % 160));
-      for (let k = 0; k < steps; k++) { const [vx, vy] = flow(x, y); x += vx * 1.4; y += vy * 1.4; }
-      const [vx, vy] = flow(x, y);
-      const near = Math.hypot(ax - x, ay - y) < 230;
-      ctx.strokeStyle = near ? `rgba(255,205,120,${0.25 + p.h * 0.6})` : `rgba(110,160,255,${0.2 + p.h * 0.5})`;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - vx * 9, y - vy * 9); ctx.stroke();
+  const r = rng(2014);
+  const root = { x: W * 0.42, y: H * 0.52 };
+
+  // build a branching tree outward from the basin (like a river delta seen backwards)
+  function grow(from, ang, len, depth, out) {
+    const bend = (r() - 0.35) * 0.9; // curl mostly one way, like a vortex
+    const mid = { x: from.x + Math.cos(ang + bend * 0.5) * len * 0.5, y: from.y + Math.sin(ang + bend * 0.5) * len * 0.5 };
+    const end = { x: from.x + Math.cos(ang + bend) * len, y: from.y + Math.sin(ang + bend) * len };
+    const node = { pts: [mid, end], kids: [] };
+    out.push(node);
+    if (depth > 0) {
+      const n = 2 + (r() < 0.45 ? 1 : 0);
+      for (let i = 0; i < n; i++) {
+        const a = ang + bend + (i - (n - 1) / 2) * (0.55 + r() * 0.3);
+        node.kids.push(grow(end, a, len * (0.58 + r() * 0.18), depth - 1, []));
+      }
     }
-    ctx.fillStyle = "rgba(232,234,246,.85)"; ctx.font = "13px sans-serif";
-    ctx.fillText("Galaxies flowing toward a shared gravity basin · illustration", 16, H - 16);
+    return node;
+  }
+  // main arms fan out (mostly to the right/up/down, like the famous map)
+  const armSpec = [[-2.75, 1.25], [-2.2, 0.8], [-1.45, 1.1], [-0.6, 0.7], [0.25, 0.95], [1.05, 1.3], [1.75, 0.75], [2.45, 1.05]];
+  const arms = armSpec.map(([a, k]) => grow(root, a + (r() - 0.5) * 0.25, W * 0.12 * k, k > 1 ? 3 : 2, []));
+
+  // collect leaf→root paths
+  const paths = [];
+  function walk(node, trail) {
+    const t = trail.concat(node.pts);
+    if (!node.kids.length) paths.push([root, ...t].reverse());
+    node.kids.forEach((k) => walk(k, t));
+  }
+  arms.forEach((a) => walk(a, []));
+
+  // smooth a polyline with Catmull-Rom
+  function smooth(pts, per = 14) {
+    const out = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      for (let k = 0; k < per; k++) {
+        const t = k / per, t2 = t * t, t3 = t2 * t;
+        out.push({
+          x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+          y: 0.5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+        });
+      }
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+
+  // many fine strands per path: spread wide at the tips, bundled tight near the basin
+  const strands = [];
+  for (const p of paths) {
+    const base = smooth(p);
+    for (let s = 0; s < 34; s++) {
+      const amp = 3 + r() * 26, ph = r() * 6.28, fr = 0.3 + r() * 0.9;
+      const pts = base.map((q, i) => {
+        const u = i / (base.length - 1); // 0 = tip, 1 = basin
+        const spread = Math.pow(1 - u, 1.6) * amp;
+        const prev = base[Math.max(0, i - 1)], next = base[Math.min(base.length - 1, i + 1)];
+        let nx = -(next.y - prev.y), ny = next.x - prev.x; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+        const off = spread * Math.sin(ph + u * fr * 6);
+        return { x: q.x + nx * off, y: q.y + ny * off };
+      });
+      strands.push({ pts, a: 0.018 + r() * 0.04, pulse: r() });
+    }
+  }
+  // a smaller blue basin on the right: neighbours flowing elsewhere
+  const blue = [];
+  const broot = { x: W * 1.08, y: H * 0.18 };
+  for (let i = 0; i < 160; i++) {
+    const sy = r() * H, sx = W * (0.62 + r() * 0.38);
+    const pts = [];
+    for (let k = 0; k <= 40; k++) {
+      const u = k / 40;
+      pts.push({ x: sx + (broot.x - sx) * u + Math.sin(u * 3 + i) * 14 * (1 - u), y: sy + (broot.y - sy) * u * u });
+    }
+    blue.push(pts);
+  }
+  // galaxies sprinkled along the strands
+  const gal = [];
+  for (let i = 0; i < 1400; i++) {
+    const st = strands[Math.floor(r() * strands.length)].pts;
+    const q = st[Math.floor(r() * st.length)];
+    gal.push({ x: q.x + (r() - 0.5) * 18, y: q.y + (r() - 0.5) * 18, b: r() });
+  }
+  const you = strands[Math.floor(strands.length * 0.37)].pts;
+  const youPt = you[Math.floor(you.length * 0.55)];
+
+  return (t) => {
+    ctx.globalCompositeOperation = "source-over";
+    const bg = ctx.createRadialGradient(root.x, root.y, 0, root.x, root.y, W * 0.75);
+    bg.addColorStop(0, "#2a1a08"); bg.addColorStop(0.5, "#0b0816"); bg.addColorStop(1, "#04040c");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    starfield(ctx, 99, 600);
+
+    // gentle camera drift around the basin
+    ctx.save();
+    const rot = Math.sin(t * 0.35) * 0.03, z = 1.0 + 0.015 * Math.sin(t * 0.25);
+    ctx.translate(root.x, root.y); ctx.rotate(rot); ctx.scale(z, z); ctx.translate(-root.x, -root.y);
+
+    ctx.globalCompositeOperation = "lighter";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 1;
+    for (const pts of blue) {
+      ctx.strokeStyle = "rgba(90,150,255,0.11)";
+      ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
+    }
+    // soft golden haze under the strands
+    ctx.lineWidth = 7;
+    for (let i = 0; i < strands.length; i += 2) {
+      const s = strands[i];
+      ctx.strokeStyle = "rgba(255,150,50,0.006)";
+      ctx.beginPath(); s.pts.forEach((p, j) => (j ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
+    }
+    ctx.lineWidth = 1;
+    for (const s of strands) {
+      ctx.strokeStyle = `rgba(255,172,70,${s.a})`;
+      ctx.beginPath(); s.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
+    }
+    // pulses of light travelling down the streams toward the basin
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < strands.length; i += 3) {
+      const s = strands[i], n = s.pts.length;
+      const u = ((t / 8) + s.pulse) % 1;
+      const k = Math.floor(u * (n - 8));
+      ctx.strokeStyle = "rgba(255,225,170,0.35)";
+      ctx.beginPath(); ctx.moveTo(s.pts[k].x, s.pts[k].y);
+      for (let j = 1; j < 8; j++) ctx.lineTo(s.pts[k + j].x, s.pts[k + j].y);
+      ctx.stroke();
+    }
+    for (const g of gal) {
+      ctx.fillStyle = `rgba(255,${225 + g.b * 30},${200 + g.b * 55},${0.15 + g.b * 0.5})`;
+      ctx.fillRect(g.x, g.y, g.b > 0.9 ? 2 : 1.2, g.b > 0.9 ? 2 : 1.2);
+    }
+    const core = ctx.createRadialGradient(root.x, root.y, 0, root.x, root.y, 90);
+    core.addColorStop(0, "rgba(255,240,210,.9)"); core.addColorStop(0.25, "rgba(255,190,90,.35)"); core.addColorStop(1, "rgba(255,160,60,0)");
+    ctx.fillStyle = core; ctx.beginPath(); ctx.arc(root.x, root.y, 90, 0, 7); ctx.fill();
+    ctx.restore();
+
+    ctx.globalCompositeOperation = "source-over";
+    // you are here
+    ctx.save();
+    ctx.translate(root.x, root.y); ctx.rotate(rot); ctx.scale(z, z); ctx.translate(-root.x, -root.y);
+    ctx.fillStyle = "#ff3b3b"; ctx.beginPath(); ctx.arc(youPt.x, youPt.y, 5, 0, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(255,80,80,.6)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(youPt.x, youPt.y, 9 + 3 * Math.sin(t * 3), 0, 7); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = "rgba(232,234,246,.9)"; ctx.font = "15px sans-serif";
+    ctx.fillText("● Milky Way (you are here)", 20, 30);
+    ctx.fillStyle = "rgba(232,234,246,.7)"; ctx.font = "13px sans-serif";
+    ctx.fillText("Galaxy motions draining into one basin · artist's illustration", 20, H - 20);
   };
 };
 

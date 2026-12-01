@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { pickWord, scoreForWord, step, typeChar, createState, cancelTarget } from "../src/games/meteor/logic.js";
-import { labelY, isInteractive, newChars } from "../src/games/meteor/view.js";
+import { labelY, isInteractive, newChars, hashWord, meteorShape } from "../src/games/meteor/view.js";
 
 // rng แบบกำหนดผลได้ เพื่อให้เทสต์ซ้ำได้
 function seq(...vals) { let i = 0; return () => vals[i++ % vals.length]; }
@@ -180,5 +180,20 @@ describe("newChars", () => {
   it("returns the whole value when it does not extend the previous one", () => {
     expect(newChars("ecl", "x")).toBe("x");
     expect(newChars("abc", "")).toBe("");
+  });
+});
+
+describe("hashWord / meteorShape", () => {
+  it("gives the same rock shape for the same word", () => {
+    expect(hashWord("comet")).toBe(hashWord("comet"));
+    expect(hashWord("comet")).not.toBe(hashWord("orbit"));
+    expect(meteorShape(hashWord("comet"), 12)).toEqual(meteorShape(hashWord("comet"), 12));
+  });
+  it("makes a bumpy but round-ish outline", () => {
+    const s = meteorShape(hashWord("asteroid"), 14);
+    expect(s).toHaveLength(14);
+    expect(Math.min(...s)).toBeGreaterThanOrEqual(0.72);
+    expect(Math.max(...s)).toBeLessThanOrEqual(1.08);
+    expect(new Set(s.map((v) => v.toFixed(3))).size).toBeGreaterThan(5);
   });
 });

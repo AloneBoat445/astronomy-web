@@ -1,13 +1,14 @@
-// ส่วนแสดงผลของเกม: วาด canvas, รับแป้นพิมพ์, จัดการ leaderboard
+// ส่วนควบคุมเกม: รับแป้นพิมพ์, เดินเวลา, สั่งวาด (render.js), จัดการ leaderboard
 import { createState, step, typeChar, cancelTarget } from "./logic.js";
-import { labelY, isInteractive, newChars } from "./view.js";
+import { isInteractive, newChars } from "./view.js";
+import { createRenderer, createFx, updateFx, explode, fireBeam } from "./render.js";
 import { getTop, submitScore } from "../../lib/scores.js";
 
 const GAME = "meteor";
 
 export function startMeteorGame(root) {
   const canvas = root.querySelector("canvas");
-  const ctx = canvas.getContext("2d");
+  const gfx = createRenderer(canvas);
   const input = root.querySelector(".type-input");
   const ui = {
     score: root.querySelector("[data-score]"),
@@ -27,16 +28,16 @@ export function startMeteorGame(root) {
   let playing = false;
   let last = 0;
   let raf = 0;
-  let flash = 0;
-  let sparks = [];
-  const stars = Array.from({ length: 140 }, () => [Math.random(), Math.random(), Math.random()]);
-  let W = 0, H = 0;
+  let clock = 0;          // เวลาเกม (วินาที) ใช้กับอนิเมชัน
+  let fx = createFx();    // อนุภาคและเอฟเฟกต์ทั้งหมด
+  let muzzle = { x: 0, y: 0 }; // จุดยิงเลเซอร์บนดาวเคราะห์
+
+  function draw() {
+    muzzle = gfx.draw(state, fx, clock) || muzzle;
+  }
 
   function resize() {
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    W = canvas.clientWidth; H = canvas.clientHeight;
-    canvas.width = W * dpr; canvas.height = H * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gfx.resize();
     draw();
   }
 
@@ -65,74 +66,29 @@ export function startMeteorGame(root) {
     ui.level.textContent = state.level;
   }
 
-  function boom(m) {
-    const x = m.x * W, y = m.y * H;
-    for (let i = 0; i < 26; i++) {
-      const a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 180;
-      sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1 });
-    }
-  }
-
-  function draw() {
-    if (!W) return;
-    ctx.fillStyle = "#04050d"; ctx.fillRect(0, 0, W, H);
-    for (const [sx, sy, b] of stars) {
-      ctx.fillStyle = `rgba(220,225,255,${0.2 + b * 0.6})`;
-      ctx.fillRect(sx * W, sy * H, b > 0.85 ? 2 : 1, b > 0.85 ? 2 : 1);
-    }
-    // ดาวเคราะห์ที่ต้องปกป้อง
-    const g = ctx.createRadialGradient(W / 2, H * 1.9, H * 0.2, W / 2, H * 1.9, H);
-    g.addColorStop(0, "#1b3a7a"); g.addColorStop(0.92, "#2b6fd6"); g.addColorStop(1, "rgba(80,180,255,0)");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(W / 2, H * 1.9, H, 0, Math.PI * 2); ctx.fill();
-
-    const target = state.meteors.findIndex((m) => m.typed > 0);
-    state.meteors.forEach((m, i) => {
-      const x = m.x * W, y = m.y * H, r = 9 + m.word.length * 1.4;
-      // หางไฟ
-      const tg = ctx.createLinearGradient(x, y, x, y - r * 5);
-      tg.addColorStop(0, "rgba(255,150,70,.55)"); tg.addColorStop(1, "rgba(255,150,70,0)");
-      ctx.fillStyle = tg; ctx.beginPath();
-      ctx.moveTo(x - r * 0.8, y); ctx.lineTo(x + r * 0.8, y); ctx.lineTo(x, y - r * 5); ctx.fill();
-      // ก้อนหิน
-      const rg = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, 1, x, y, r);
-      rg.addColorStop(0, "#c9a07a"); rg.addColorStop(1, "#3a2a22");
-      ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-      // คำ
-      ctx.font = "600 16px 'Space Grotesk', system-ui, sans-serif";
-      const done = m.word.slice(0, m.typed), rest = m.word.slice(m.typed);
-      const tw = ctx.measureText(m.word).width;
-      let lx = Math.min(Math.max(x - tw / 2, 6), W - tw - 6);
-      const ly = labelY(y, r, H);
-      ctx.fillStyle = i === target ? "rgba(124,108,255,.35)" : "rgba(5,6,15,.6)";
-      ctx.fillRect(lx - 6, ly - 15, tw + 12, 21);
-      ctx.fillStyle = "#38bdf8"; ctx.fillText(done, lx, ly);
-      ctx.fillStyle = "#f4f5ff"; ctx.fillText(rest, lx + ctx.measureText(done).width, ly);
-    });
-
-    for (const s of sparks) {
-      ctx.fillStyle = `rgba(255,${180 + s.life * 60},120,${s.life})`;
-      ctx.fillRect(s.x, s.y, 3, 3);
-    }
-    if (flash > 0) { ctx.fillStyle = `rgba(255,60,60,${flash * 0.35})`; ctx.fillRect(0, 0, W, H); }
+  // ตำแหน่งจริงบนจอของอุกกาบาต
+  function at(m) {
+    const { W, H } = gfx.size();
+    return { x: m.x * W, y: m.y * H, r: 12 + m.word.length * 1.8 };
   }
 
   function frame(now) {
     const dt = Math.min(now - last, 100);
     last = now;
+    clock += dt / 1000;
     const before = state;
     state = step(state, dt);
-    if (state.lives < before.lives) flash = 1;
-    flash = Math.max(0, flash - dt / 400);
-    sparks = sparks
-      .map((s) => ({ ...s, x: s.x + (s.vx * dt) / 1000, y: s.y + (s.vy * dt) / 1000, life: s.life - dt / 700 }))
-      .filter((s) => s.life > 0);
+    if (state.lives < before.lives) { fx.hit = 1; fx.shake = 1; }
+    if (state.level > before.level) fx.banner = { text: `LEVEL ${state.level}`, life: 1.4 };
+    const { W, H } = gfx.size();
+    updateFx(fx, dt, state.meteors, W, H);
     draw(); hud();
     if (state.over) return gameOver();
     raf = requestAnimationFrame(frame);
   }
 
   function play() {
-    state = createState(); sparks = []; flash = 0;
+    state = createState(); fx = createFx(); clock = 0;
     playing = true;
     ui.start.hidden = true; ui.over.hidden = true;
     input.value = ""; input.focus({ preventScroll: true });
@@ -155,9 +111,19 @@ export function startMeteorGame(root) {
       if (/^[a-z]$/i.test(ch)) {
         const before = state;
         state = typeChar(state, ch);
+        if (state === before) continue;
         if (state.destroyed > before.destroyed) {
+          // พิมพ์ครบคำ: ยิงแล้วระเบิด
           const gone = before.meteors.find((m) => !state.meteors.includes(m) && m.typed === m.word.length - 1);
-          if (gone) boom(gone);
+          if (gone) {
+            const p = at(gone);
+            fireBeam(fx, muzzle, p.x, p.y);
+            explode(fx, p.x, p.y, p.r, state.score - before.score);
+          }
+        } else {
+          // พิมพ์ถูก 1 ตัว: ยิงเลเซอร์ใส่ลูกที่เล็งอยู่
+          const m = state.meteors.find((x) => x.typed > 0);
+          if (m) { const p = at(m); fireBeam(fx, muzzle, p.x, p.y); }
         }
         ui.hint.hidden = true;
       } else if (/\p{L}/u.test(ch)) {
