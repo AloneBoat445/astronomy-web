@@ -1,6 +1,7 @@
 // ดึงข้อมูลจาก API วันละครั้ง แล้วเขียนเป็น src/data/*.json
 // แต่ละงานแยกกัน: งานไหนพัง เก็บไฟล์เก่าไว้ ไม่กระทบงานอื่น
 import { writeFile, mkdir } from "node:fs/promises";
+import { apodUrls } from "../src/lib/apod.js";
 import { parseApod, parseSbdb, parseExoplanets, parseNeo, parseLaunches } from "../src/lib/parse.js";
 
 const KEY = process.env.NASA_API_KEY || "DEMO_KEY";
@@ -16,7 +17,7 @@ const exoQuery =
 export const jobs = [
   {
     file: "apod.json",
-    url: `https://api.nasa.gov/planetary/apod?api_key=${KEY}`,
+    urls: apodUrls(KEY),
     parse: parseApod,
   },
   {
@@ -42,19 +43,25 @@ export const jobs = [
   },
 ];
 
+// ลองทีละลิงก์ (บางงานมีลิงก์สำรอง) ลิงก์แรกที่ได้ข้อมูลถูกต้องคือคำตอบ
 async function runJob(job) {
-  try {
-    const res = await fetch(job.url, { signal: AbortSignal.timeout(30000), ...(job.init || {}) });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = job.parse(await res.json());
-    await writeFile(new URL(job.file, OUT), JSON.stringify(data, null, 2) + "\n");
-    console.log(`ok   ${job.file}`);
-    return true;
-  } catch (err) {
-    // ไม่เขียนทับไฟล์เดิม
-    console.warn(`skip ${job.file}: ${err.message}`);
-    return false;
+  const urls = job.urls || [job.url];
+  const errors = [];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(30000), ...(job.init || {}) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = job.parse(await res.json());
+      await writeFile(new URL(job.file, OUT), JSON.stringify(data, null, 2) + "\n");
+      console.log(`ok   ${job.file}${errors.length ? " (fallback)" : ""}`);
+      return true;
+    } catch (err) {
+      errors.push(err.message);
+    }
   }
+  // ไม่เขียนทับไฟล์เดิม
+  console.warn(`skip ${job.file}: ${errors.join(" | ")}`);
+  return false;
 }
 
 await mkdir(OUT, { recursive: true });
