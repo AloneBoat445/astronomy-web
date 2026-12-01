@@ -8,7 +8,9 @@ export function parseApod(json) {
   const title = str(json?.title);
   const url = str(json?.url);
   const mediaType = json?.media_type;
-  if (!title || !url || (mediaType !== "image" && mediaType !== "video")) {
+  // บางวัน API ส่งโลโก้/ชื่อเว็บมาแทนภาพจริง -> ถือว่าใช้ไม่ได้ ไปลองวันก่อนหน้า
+  const looksBroken = /logo/i.test(url) || title === "NASA Science";
+  if (!title || !url || looksBroken || (mediaType !== "image" && mediaType !== "video")) {
     throw new Error("bad apod");
   }
   return {
@@ -16,8 +18,11 @@ export function parseApod(json) {
     title,
     mediaType,
     url,
+    // ภาพความละเอียดสูง (มีเฉพาะวันที่เป็นรูป)
+    hd: mediaType === "image" ? str(json.hdurl) || null : null,
     credit: str(json.copyright).replace(/\s+/g, " ") || "NASA",
-    explanation: str(json.explanation),
+    // ตัดข้อความ "Tomorrow's picture: ..." ที่ติดมาท้ายคำอธิบาย
+    explanation: str(json.explanation).replace(/\s*Tomorrow's picture:.*$/s, "").trim(),
   };
 }
 

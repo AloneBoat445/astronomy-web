@@ -14,7 +14,15 @@ const short = ok && apod.explanation.length > 320 ? apod.explanation.slice(0, 32
   {ok ? (
     <>
       <div class="media">
-        {apod.mediaType === "image" && <img src={apod.url} alt={apod.title} loading="lazy" />}
+        {apod.mediaType === "image" && (
+          <img
+            src={apod.url}
+            srcset={apod.hd ? `${apod.url} 960w, ${apod.hd} 2048w` : undefined}
+            sizes="(max-width: 760px) 100vw, 55vw"
+            alt={apod.title}
+            loading="lazy"
+          />
+        )}
         {apod.mediaType === "video" && isEmbed && (
           <iframe src={apod.url} title={apod.title} loading="lazy" allowfullscreen></iframe>
         )}

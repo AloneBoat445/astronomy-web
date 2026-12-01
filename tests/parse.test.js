@@ -15,6 +15,7 @@ describe("parseApod", () => {
       title: "Test Nebula",
       mediaType: "image",
       url: "https://apod.nasa.gov/apod/image/2410/test_small.jpg",
+      hd: "https://apod.nasa.gov/apod/image/2410/test_big.jpg",
       credit: "NASA",
       explanation: "Fixture text for an image day.",
     });
@@ -33,6 +34,23 @@ describe("parseApod", () => {
   it("parseApod throws on missing url", () => {
     const { url, ...noUrl } = apodImage;
     expect(() => parseApod(noUrl)).toThrow("bad apod");
+  });
+
+  it("parseApod prefers the sharper hdurl for images", () => {
+    expect(parseApod(apodImage).hd).toBe("https://apod.nasa.gov/apod/image/2410/test_big.jpg");
+    expect(parseApod(apodVideo).hd).toBeNull();
+  });
+
+  it("parseApod rejects a site logo instead of the real picture", () => {
+    const broken = { ...apodImage, title: "NASA Science",
+      url: "https://science.nasa.gov/wp-content/themes/nasa-child/assets/images/nasa-logo@2x.png" };
+    expect(() => parseApod(broken)).toThrow("bad apod");
+    expect(() => parseApod({ ...apodImage, url: broken.url })).toThrow("bad apod");
+  });
+
+  it("parseApod removes the trailing 'Tomorrow's picture' note", () => {
+    const r = parseApod({ ...apodImage, explanation: "A supermoon.Tomorrow's picture: open space" });
+    expect(r.explanation).toBe("A supermoon.");
   });
 
   it("parseApod throws on missing title or unknown media type", () => {
