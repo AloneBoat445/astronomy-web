@@ -1,0 +1,367 @@
+// ต่อทุกส่วนเข้าด้วยกัน: ตรวจ GPU, ฉาก, UI, warp, นาฬิกา, ลิงก์ #/map/<id>, ลูปวาด
+import sbdb from "../../data/sbdb.json";
+import { findDestination } from "../search.js";
+import { VISITORS } from "../data/visitors.js";
+import { planWarp, poseAt, skipWarp } from "../warp.js";
+import { createClock, tick, setRate, toNow, replay } from "../clock.js";
+// "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
+import { isSoftwareGpu } from "../../lib/quality.js?map";
+import { AU_KM, formatDistance } from "../units.js";
+import { arrivalDist, bodyPos, SUN_ARRIVE } from "../bodies.js";
+import { dirFrom, azEl, fitDistance, dist3 } from "../frame.js";
+import { cardInfo, distRow } from "../card.js";
+import { parseHash, hashFor } from "../route.js";
+import { buildUi } from "./ui.js";
+import { createLabels } from "./labels.js";
+import { renderFallback } from "./fallback.js";
+
+const EL = (25 * Math.PI) / 180; // มุมกล้องเหนือระนาบ ecliptic
+const AZ0 = 0.6; // มุมเริ่มต้นรอบแกน
+const SYS_R = 31; // AU: วงโคจรเนปจูน + เผื่อ (ภาพรวม)
+const REPLAY_DIST = 4; // AU: ระยะกล้องจากดวงอาทิตย์ตอนรีเพลย์
+
+// มี WebGL2 และไม่ใช่ GPU ซอฟต์แวร์?
+function gpuOk() {
+  try {
+    const c = document.createElement("canvas");
+    const gl = c.getContext("webgl2");
+    if (!gl) return false;
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return !isSoftwareGpu(name);
+  } catch {
+    return false;
+  }
+}
+
+export function startMap(root) {
+  let impl = null;
+  let dead = false;
+  const fallback = () => {
+    impl?.destroy();
+    impl = dead ? null : renderFallback(root);
+  };
+  if (!gpuOk()) fallback();
+  else {
+    import("./scene.js")
+      .then(({ createScene }) => {
+        if (dead) return;
+        try {
+          impl = run(root, createScene, fallback);
+        } catch (err) {
+          console.warn("3D map disabled:", err?.message);
+          fallback();
+        }
+      })
+      .catch(() => fallback());
+  }
+  return {
+    destroy() {
+      dead = true;
+      impl?.destroy();
+      impl = null;
+    },
+  };
+}
+
+function run(root, createScene, onLost) {
+  const mqMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let reduced = mqMotion.matches;
+  let clock = createClock(new Date());
+
+  const ui = buildUi(root, {
+    onSelect: select, onSkip: skip, onInfo: openCard, onClose: closeCard,
+    onRate: (r) => { clock = setRate(clock, r); ui.setRate(clock.rate); },
+    onNow: () => setClock(toNow(clock, new Date())),
+    onReplay: startReplay,
+  });
+  const sc = createScene(ui.canvas, { date: clock.date });
+  const labels = createLabels(ui.labels, select);
+
+  let sel = "sun"; // วัตถุของการ์ด
+  let cam = "sun"; // วัตถุที่กล้องเล็ง
+  let warp = null; // { plan, t, fromId, srcId, toId, az, el0 }
+  let wantCard = false; // เปิดการ์ดเมื่อถึง
+  const shift = { x: 0, y: 0 };
+  let dead = false;
+
+  const size = () => ({ w: ui.stage.clientWidth || 1, h: ui.stage.clientHeight || 1 });
+  // ภาพรวมทั้งระบบ พอดีกับพื้นที่ที่แผงไม่บัง
+  const overview = () => {
+    const { w, h } = size();
+    const i = ui.insets;
+    const fw = Math.max(200, w - i.l - i.r), fh = Math.max(200, h - i.t - i.b);
+    return fitDistance(SYS_R, sc.fov * Math.min(1, fh / h), fw / fh, 25);
+  };
+  // ขอบเขตซูม 0.5×–4× ระยะถึง; ดวงอาทิตย์ถอยได้ถึงภาพรวมทั้งระบบ
+  const limits = (id) => {
+    if (id === "sun") return [0.5 * SUN_ARRIVE, Math.max(4 * SUN_ARRIVE, overview() * 1.15)];
+    const a = arrivalDist(findDestination(id));
+    return [0.5 * a, 4 * a];
+  };
+  const spinOn = () => !reduced && !warp;
+
+  function setClock(c) {
+    clock = c;
+    sc.setDate(clock.date);
+    ui.setDate(clock.date);
+    ui.setRate(clock.rate);
+    if (ui.cardOpen) ui.setCardRow(distRow(findDestination(sel), clock.date));
+  }
+
+  // ---- การ์ด ----
+  function openCard() {
+    ui.showCard(cardInfo(findDestination(sel), clock.date, sbdb));
+  }
+  function closeCard() {
+    ui.hideCard(true);
+  }
+
+  // ---- warp ----
+  function goTo(id, dist) {
+    const p = sc.pose();
+    const { az, el } = azEl(p.dir);
+    warp = {
+      plan: planWarp({ target: p.target, dist: p.dist }, { target: sc.pos(id), dist }, { reduced }),
+      t: 0,
+      fromId: warp ? null : cam, // เริ่มใหม่กลางทาง = เริ่มจากท่าปัจจุบัน
+      srcId: cam, // ใช้คำนวณระยะจริงบนตัวบอกระยะ
+      toId: id, az, el0: el,
+    };
+    cam = id;
+    sc.controls.enabled = false;
+    sc.controls.autoRotate = false;
+  }
+
+  function select(id) {
+    const d = findDestination(id);
+    if (!d) return;
+    sel = d.id;
+    history.replaceState(null, "", hashFor(d.id));
+    ui.setSelected(sel);
+    sc.setSelected(sel);
+    if (d.id === cam && !warp) {
+      openCard();
+      return;
+    }
+    ui.hideCard(false);
+    wantCard = true;
+    goTo(d.id, arrivalDist(d));
+  }
+
+  function startReplay(id) {
+    const v = VISITORS.find((x) => x.id === id);
+    if (!v) return;
+    setClock(replay(clock, v));
+    goTo("sun", REPLAY_DIST); // มองจากดวงอาทิตย์ให้เห็นวัตถุโค้งผ่าน; การ์ดยังเปิดอยู่
+  }
+
+  function stepWarp(dt) {
+    const w = warp;
+    const pl = w.plan;
+    w.t = Math.min(pl.duration, w.t + dt);
+    // เป้าเคลื่อนตามเวลา → อัปเดตปลายทาง (และต้นทางถ้าเป็นวัตถุ)
+    pl.to.target = sc.pos(w.toId);
+    if (w.fromId) pl.from.target = sc.pos(w.fromId);
+    const pose = poseAt(pl, w.t);
+    const u = pl.duration > 0 ? w.t / pl.duration : 1;
+    const k = pl.fade ? (u < 0.5 ? 0 : 1) : u; // โหมด fade: ตัดมุมตอนจอมืด
+    sc.place(pose.target, pose.dist, dirFrom(w.az, w.el0 + (EL - w.el0) * k));
+    ui.setFade(pose.fade);
+
+    // ระยะจริงระหว่างสองเป้า (ไม่ใช่ระยะที่วาด) + ส่วนที่เดินทางไปแล้ว
+    const a = bodyPos(w.srcId, clock.date), b = bodyPos(w.toId, clock.date);
+    const total = dist3(a, b) * AU_KM;
+    const span = dist3(pl.from.target, pl.to.target);
+    const f = span > 0 ? Math.min(1, dist3(pose.target, pl.from.target) / span) : 1;
+    ui.setReadout(
+      `${findDestination(w.toId).name} · ${formatDistance(total)}`,
+      `${formatDistance(total * f)} travelled`,
+    );
+    if (w.t >= pl.duration) arrive();
+  }
+
+  function arrive() {
+    const w = warp;
+    const end = skipWarp(w.plan);
+    warp = null;
+    sc.place(sc.pos(w.toId), end.dist, dirFrom(w.az, EL));
+    const [mn, mx] = limits(w.toId);
+    sc.rest(mn, mx, spinOn());
+    ui.setReadout(null);
+    ui.setFade(0);
+    if (wantCard) {
+      wantCard = false;
+      openCard();
+    }
+  }
+
+  // Esc / แตะตัวบอกระยะ → ถึงทันที
+  function skip() {
+    if (warp) arrive();
+  }
+
+  // ---- เริ่มต้นจากลิงก์ ----
+  {
+    const hid = parseHash(location.hash);
+    const d = hid && findDestination(hid);
+    const { w, h } = size();
+    sc.resize(w, h);
+    if (d) {
+      sel = cam = d.id;
+      sc.place(sc.pos(cam), arrivalDist(d), dirFrom(AZ0, EL));
+      openCard();
+    } else {
+      // ไม่รู้จัก/ไม่มี → ภาพรวมที่ดวงอาทิตย์
+      if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+      sc.place(sc.pos("sun"), overview(), dirFrom(AZ0, EL));
+      ui.hideCard(true);
+    }
+    const [mn, mx] = limits(cam);
+    sc.rest(mn, mx, spinOn());
+    ui.setSelected(sel);
+    sc.setSelected(sel);
+    ui.setDate(clock.date);
+    ui.setRate(clock.rate);
+  }
+
+  // ---- ลูปวาด ----
+  let raf = 0, last = 0, lastRow = 0, onScreen = true;
+  function frame(now) {
+    raf = 0;
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+    last = now;
+    const prev = clock;
+    clock = tick(clock, dt * 1000);
+    if (clock !== prev) {
+      sc.setDate(clock.date);
+      ui.setDate(clock.date);
+      if (clock.rate !== prev.rate) ui.setRate(clock.rate);
+      if (ui.cardOpen && now - lastRow > 120) {
+        lastRow = now;
+        ui.setCardRow(distRow(findDestination(sel), clock.date));
+      }
+    }
+    if (warp) stepWarp(dt);
+    else sc.follow(cam, dt);
+    if (!reduced) sc.spin(dt);
+
+    // เลื่อนภาพนุ่ม ๆ ไปกลางพื้นที่ที่แผง/การ์ดไม่บัง
+    const ins = ui.insets;
+    const gx = (ins.l - ins.r) / 2, gy = (ins.t - ins.b) / 2;
+    const k = reduced ? 1 : Math.min(1, dt * 5 || 1); // ลดการเคลื่อนไหว = ขยับทันที
+    shift.x += (gx - shift.x) * k;
+    shift.y += (gy - shift.y) * k;
+    if (Math.abs(gx - shift.x) < 0.5) shift.x = gx;
+    if (Math.abs(gy - shift.y) < 0.5) shift.y = gy;
+    sc.setShift(shift.x, shift.y);
+
+    sc.render();
+    const { w, h } = sc.size;
+    labels.update(sc.project, sel, w, h);
+    schedule();
+  }
+  // หยุดวาดเมื่อแท็บซ่อนหรือเลื่อนหน้าออกไป
+  function schedule() {
+    if (dead || raf || document.hidden || !onScreen) return;
+    raf = requestAnimationFrame(frame);
+  }
+  function pause() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    last = 0;
+  }
+
+  // ---- อินพุต ----
+  let down = null;
+  const onDown = (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; };
+  const onUp = (e) => {
+    if (!down) return;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    const quick = performance.now() - down.t < 600;
+    down = null;
+    if (moved > 6 || !quick) return;
+    const r = ui.canvas.getBoundingClientRect();
+    const id = sc.pick(e.clientX - r.left, e.clientY - r.top);
+    if (id) select(id);
+  };
+  const onHover = (e) => {
+    if (e.buttons) return;
+    const r = ui.canvas.getBoundingClientRect();
+    ui.canvas.style.cursor = sc.pick(e.clientX - r.left, e.clientY - r.top) ? "pointer" : "grab";
+  };
+  const onKey = (e) => {
+    if (e.key !== "Escape") return;
+    if (warp) skip();
+    else if (ui.cardOpen && !(e.target instanceof HTMLInputElement)) closeCard();
+  };
+  const onHash = () => {
+    const d = findDestination(parseHash(location.hash) ?? "");
+    if (d) select(d.id);
+    else {
+      // ลิงก์ไม่รู้จัก → ภาพรวม
+      sel = "sun";
+      wantCard = false;
+      ui.setSelected(sel);
+      sc.setSelected(sel);
+      ui.hideCard(true);
+      goTo("sun", overview());
+    }
+  };
+  // หยุดหมุนอัตโนมัติขณะผู้ใช้ลาก แล้วกลับมาหมุนหลัง 3 วินาที
+  let idle = 0;
+  const onStart = () => { clearTimeout(idle); sc.controls.autoRotate = false; };
+  const onEnd = () => { clearTimeout(idle); idle = setTimeout(() => { sc.controls.autoRotate = spinOn(); }, 3000); };
+  const onVis = () => (document.hidden ? pause() : schedule());
+  const onMotion = () => { reduced = mqMotion.matches; sc.controls.autoRotate = spinOn(); };
+  const onLostCtx = (e) => { e.preventDefault(); destroy(); onLost(); };
+
+  ui.canvas.addEventListener("pointerdown", onDown);
+  ui.canvas.addEventListener("pointerup", onUp);
+  ui.canvas.addEventListener("pointermove", onHover);
+  ui.canvas.addEventListener("webglcontextlost", onLostCtx);
+  sc.controls.addEventListener("start", onStart);
+  sc.controls.addEventListener("end", onEnd);
+  addEventListener("keydown", onKey);
+  addEventListener("hashchange", onHash);
+  document.addEventListener("visibilitychange", onVis);
+  mqMotion.addEventListener?.("change", onMotion);
+
+  const ro = new ResizeObserver(() => {
+    const { w, h } = size();
+    sc.resize(w, h);
+    labels.measure();
+    if (!raf) { sc.render(); }
+  });
+  ro.observe(ui.stage);
+  const io = new IntersectionObserver(([e]) => {
+    onScreen = e.isIntersecting;
+    if (onScreen) schedule();
+    else pause();
+  });
+  io.observe(root);
+
+  schedule();
+
+  function destroy() {
+    if (dead) return;
+    dead = true;
+    pause();
+    clearTimeout(idle);
+    ro.disconnect();
+    io.disconnect();
+    ui.canvas.removeEventListener("pointerdown", onDown);
+    ui.canvas.removeEventListener("pointerup", onUp);
+    ui.canvas.removeEventListener("pointermove", onHover);
+    ui.canvas.removeEventListener("webglcontextlost", onLostCtx);
+    removeEventListener("keydown", onKey);
+    removeEventListener("hashchange", onHash);
+    document.removeEventListener("visibilitychange", onVis);
+    mqMotion.removeEventListener?.("change", onMotion);
+    labels.destroy();
+    sc.dispose();
+    ui.destroy();
+  }
+  return { destroy };
+}
