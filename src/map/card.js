@@ -46,7 +46,8 @@ function liveRow(dest, sbdb) {
   };
 }
 
-export function cardInfo(dest, date, sbdb = null) {
+// trueScale = โหมดสเกลจริง (ข้อความดวงจันทร์ต้องตรงกับที่วาด)
+export function cardInfo(dest, date, sbdb = null, trueScale = false) {
   const rows = [distRow(dest, date)];
   if (dest.radiusKm) rows.push({ key: "radius", label: "Radius", value: `${nf(dest.radiusKm)} km` });
   const live = liveRow(dest, sbdb);
@@ -70,6 +71,8 @@ export function cardInfo(dest, date, sbdb = null) {
     sources,
     readMore: dest.articleSlug ? `/explore/${dest.articleSlug}/` : null,
     replay: dest.kind === "visitor",
-    note: dest.id === "moon" ? "Drawn much closer to Earth than it really is (not to scale)." : null,
+    note: dest.id !== "moon" ? null
+      : trueScale ? "Shown at its real size and distance."
+      : "Drawn much closer to Earth than it really is (not to scale).",
   };
 }

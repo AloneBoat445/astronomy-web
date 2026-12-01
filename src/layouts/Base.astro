@@ -3,11 +3,11 @@ import Nav from "../components/Nav.astro";
 import "../styles/theme.css";
 
 // props ของทุกหน้า
-const { title, description = "Strange and enormous things in our universe.", noindex = false } = Astro.props;
+const { title, description = "Strange and enormous things in our universe.", noindex = false, fullscreen = false } = Astro.props;
 const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web`;
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" class={fullscreen ? "fs" : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -24,9 +24,10 @@ const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap"
     />
   </head>
-  <body>
+  <body class={fullscreen ? "fs" : undefined}>
     <Nav />
     <main><slot /></main>
+    {!fullscreen && (
     <footer class="foot">
       <div class="wrap">
         <p class="muted">
@@ -35,10 +36,14 @@ const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web
         </p>
       </div>
     </footer>
+    )}
   </body>
 </html>
 
 <style>
   main { min-height: 70vh; }
+  /* เต็มจอ: ไม่มี footer ไม่มี scroll ของหน้า */
+  :global(html.fs), :global(body.fs) { height: 100%; overflow: hidden; }
+  body.fs main { min-height: 0; }
   .foot { border-top: 1px solid var(--border); padding-block: 2rem; font-size: .9rem; }
 </style>

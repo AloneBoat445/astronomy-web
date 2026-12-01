@@ -8,6 +8,7 @@ import { DESTINATIONS } from "../search.js";
 import { visitorPath } from "../hyperbolic.js";
 import { bodyPos, drawRadius, moonOffset, moonDrawDist, orbitPoints } from "../bodies.js";
 import { toWorld } from "../frame.js";
+import { surfaceColor, cloudAlpha, ringColor, RING, CLOUD } from "../surface.js";
 
 const YEAR = 365.25 * 864e5;
 const FOV = 50;
@@ -50,6 +51,48 @@ function faceColors(geo, hex, seed, bands = 0) {
   return geo;
 }
 
+// จุดกลางหน้า (พิกัด mesh: Y = เหนือ) → เวกเตอร์หนึ่งหน่วยแบบ z = เหนือ (กลับด้านของ toWorld)
+function faceDirs(geo) {
+  const pos = geo.attributes.position;
+  const out = [];
+  for (let i = 0; i < pos.count; i += 3) {
+    const x = pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2);
+    const y = pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2);
+    const z = pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2);
+    const l = Math.hypot(x, y, z) || 1;
+    out.push({ x: x / l, y: -z / l, z: y / l });
+  }
+  return out;
+}
+
+// ระบายสีต่อหน้าตามพื้นผิวของดาว (surface.js)
+function paint(geo, id) {
+  const c = new THREE.Color();
+  const dirs = faceDirs(geo);
+  const arr = new Float32Array(dirs.length * 9);
+  dirs.forEach((p, f) => {
+    c.setHex(surfaceColor(id, p));
+    for (let k = 0; k < 3; k++) arr.set([c.r, c.g, c.b], f * 9 + k * 3);
+  });
+  geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+  return geo;
+}
+
+// ระบายสีวงแหวนต่อหน้าตามระยะจากศูนย์กลาง (หน่วยรัศมีดาว R)
+function paintRing(geo, R) {
+  const pos = geo.attributes.position;
+  const c = new THREE.Color();
+  const arr = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 3) {
+    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
+    const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+    c.setHex(ringColor(Math.hypot(x, y) / R, i / 3));
+    for (let k = 0; k < 3; k++) arr.set([c.r, c.g, c.b], (i + k) * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+  return geo;
+}
+
 // ภาพวงกลมเรืองแสงสำหรับ sprite / จุด
 function glowTex(inner, outer) {
   const s = 128;
@@ -76,6 +119,7 @@ export function createScene(canvas, { date }) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.001, 5000);
+  let S = 0; // สเกล 0 = พอดีตา, 1 = จริง
   scene.add(new THREE.AmbientLight(0x9aa0d0, 0.45));
   scene.add(new THREE.PointLight(0xfff2e0, 3.2, 0, 0)); // แสงจากดวงอาทิตย์ ไม่จางตามระยะ
 
@@ -83,13 +127,14 @@ export function createScene(canvas, { date }) {
   const keep = (...xs) => (disposables.push(...xs), xs[0]);
 
   // ดาวพื้นหลัง (ตกแต่ง)
+  let stars;
   {
     const rand = rng("stars");
     const n = 1600;
     const pos = new Float32Array(n * 3);
     const col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const u = rand() * 2 - 1, a = rand() * Math.PI * 2, r = 2000;
+      const u = rand() * 2 - 1, a = rand() * Math.PI * 2, r = 400; // ติดกล้อง (ในระยะ far เสมอ)
       const q = Math.sqrt(1 - u * u);
       pos.set([r * q * Math.cos(a), r * u, r * q * Math.sin(a)], i * 3);
       const b = 0.35 + rand() * 0.5;
@@ -99,7 +144,7 @@ export function createScene(canvas, { date }) {
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
     const m = keep(new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
-    const stars = new THREE.Points(g, m);
+    stars = new THREE.Points(g, m);
     stars.renderOrder = -1;
     scene.add(stars);
   }
@@ -107,14 +152,17 @@ export function createScene(canvas, { date }) {
   // วัตถุทั้งหมด: id → { obj, r, kind, mesh }
   const bodies = new Map();
   const meshes = [];
+  let clouds = null; // เปลือกเมฆโลก { geo, dirs }
   const dotTex = keep(glowTex("rgba(255,255,255,1)", "rgba(255,255,255,0)"));
 
   for (const d of DESTINATIONS) {
     const r = drawRadius(d);
     const obj = new THREE.Group();
+    const g = new THREE.Group(); // ส่วนที่ย่อ/ขยายตามสเกล
+    obj.add(g);
     let mesh;
     if (d.kind === "star") {
-      const geo = keep(faceColors(new THREE.IcosahedronGeometry(r, 2), SUN_GOLD, d.id));
+      const geo = keep(paint(new THREE.IcosahedronGeometry(r, 2), d.id));
       // ดวงอาทิตย์สว่างในตัว (ไม่ต้องรับแสง)
       mesh = new THREE.Mesh(geo, keep(new THREE.MeshBasicMaterial({ vertexColors: true })));
       const glow = new THREE.Sprite(
@@ -130,32 +178,60 @@ export function createScene(canvas, { date }) {
       far.material.sizeAttenuation = false;
       far.material.opacity = 0.7;
       far.scale.setScalar(0.07);
-      obj.add(glow, far);
+      g.add(glow);
+      obj.add(far);
     } else if (d.kind === "visitor") {
       const geo = keep(faceColors(new THREE.IcosahedronGeometry(r, 0), 0xb9c4d8, d.id));
       mesh = new THREE.Mesh(geo, keep(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 })));
-      mesh.scale.set(1.6, 0.6, 0.6); // ทรงยาว (ภาพประกอบ)
+      g.scale.set(1.6, 0.6, 0.6); // ทรงยาว (ภาพประกอบ)
     } else {
-      const p = PLANETS.find((x) => x.id === d.id);
-      const hex = p ? p.color : "#9aa0a6";
-      const detail = d.radiusKm > 20000 ? 2 : 1;
-      const bands = d.id === "jupiter" ? 4 : d.id === "saturn" ? 3 : 0;
-      const geo = keep(faceColors(new THREE.IcosahedronGeometry(r, detail), hex, d.id, bands));
+      // ความละเอียด: โลก 4, ดาวที่มีลวดลายมาก 3, ที่เหลือ 2
+      const detail = d.id === "earth" ? 4 : ["mars", "venus", "jupiter", "saturn"].includes(d.id) ? 3 : 2;
+      const geo = keep(paint(new THREE.IcosahedronGeometry(r, detail), d.id));
       mesh = new THREE.Mesh(geo, keep(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 })));
+      if (d.id === "earth") {
+        // เปลือกเมฆโปร่งแสง (ลูกของโลก → หมุน/ย่อขยายตาม) อัปเดตแค่ค่า alpha
+        const cg = keep(new THREE.IcosahedronGeometry(r * 1.02, 4));
+        const dirs = faceDirs(cg);
+        const ct = new THREE.Color(CLOUD.tint);
+        const ca = new Float32Array(dirs.length * 12);
+        for (let i = 0; i < ca.length; i += 4) ca.set([ct.r, ct.g, ct.b, 1], i);
+        cg.setAttribute("color", new THREE.BufferAttribute(ca, 4));
+        clouds = { geo: cg, dirs, t: 0, wait: 0 };
+        setClouds(0);
+        mesh.add(new THREE.Mesh(cg, keep(new THREE.MeshStandardMaterial({
+          vertexColors: true, flatShading: true, roughness: 1, transparent: true, depthWrite: false,
+        }))));
+      }
       if (d.id === "saturn") {
-        const rg0 = new THREE.RingGeometry(r * 1.3, r * 2.25, 64, 1);
-        const rg = keep(faceColors(rg0.toNonIndexed(), "#bfae84", "ring"));
-        rg0.dispose();
-        const ring = new THREE.Mesh(rg, keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })));
-        ring.rotation.x = -Math.PI / 2 + 0.47; // เอียง ~27°
-        obj.add(ring);
+        // วงแหวน 2 ชิ้น เว้นช่องว่างตรงกลาง
+        const rm = keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.7, depthWrite: false }));
+        for (const [a, b] of [[RING.inner, RING.gapIn], [RING.gapOut, RING.outer]]) {
+          const rg0 = new THREE.RingGeometry(r * a, r * b, 64, 2);
+          const rg = keep(paintRing(rg0.toNonIndexed(), r));
+          rg0.dispose();
+          const ring = new THREE.Mesh(rg, rm);
+          ring.rotation.x = -Math.PI / 2 + 0.47; // เอียง ~27°
+          g.add(ring);
+        }
+        mesh.rotation.x = 0.47; // แกนดาวเอียงเท่าวงแหวน
       }
     }
     mesh.userData.id = d.id;
-    obj.add(mesh);
+    g.add(mesh);
     scene.add(obj);
     meshes.push(mesh);
-    bodies.set(d.id, { obj, mesh, r, kind: d.kind });
+    bodies.set(d.id, { obj, g, mesh, r, r0: r, k0: g.scale.clone(), dest: d, kind: d.kind });
+  }
+
+  // อัปเดต alpha ของเมฆตามเวลา t (วินาที)
+  function setClouds(t) {
+    const a = clouds.geo.attributes.color;
+    clouds.dirs.forEach((p, f) => {
+      const v = cloudAlpha(p, t) * CLOUD.alpha;
+      for (let k = 0; k < 3; k++) a.array[(f * 3 + k) * 4 + 3] = v;
+    });
+    a.needsUpdate = true;
   }
 
   // จุดขนาดคงที่บนจอ ให้เห็นดาวเคราะห์ตอนมองไกล
@@ -225,14 +301,16 @@ export function createScene(canvas, { date }) {
   controls.enabled = false;
 
   // ---- ตำแหน่งตามวันที่ ----
+  let lastDate = date;
   function setDate(d) {
+    lastDate = d;
     for (const [id, b] of bodies) {
       if (id === "moon") continue;
       const p = bodyPos(id, d);
       if (p) b.obj.position.copy(v3(toWorld(p)));
     }
     const e = bodies.get("earth").obj.position;
-    bodies.get("moon").obj.position.copy(e).add(v3(toWorld(moonOffset(d, moonDrawDist()))));
+    bodies.get("moon").obj.position.copy(e).add(v3(toWorld(moonOffset(d, moonDrawDist(S)))));
     const arr = dotGeo.attributes.position.array;
     ids.forEach((id, i) => {
       const p = bodies.get(id).obj.position;
@@ -242,6 +320,19 @@ export function createScene(canvas, { date }) {
     dotGeo.computeBoundingSphere();
   }
   setDate(date);
+
+  // เปลี่ยนสเกล: ย่อ/ขยายดาว + วงดวงจันทร์ แล้ววางตำแหน่งใหม่
+  const moonR0 = moonDrawDist(0);
+  function setScale(s) {
+    if (s === S) return;
+    S = s;
+    for (const b of bodies.values()) {
+      b.r = drawRadius(b.dest, s);
+      b.g.scale.copy(b.k0).multiplyScalar(b.r / b.r0);
+    }
+    orbits.get("moon").scale.setScalar(moonDrawDist(s) / moonR0);
+    setDate(lastDate);
+  }
 
   const pos = (id) => {
     const p = bodies.get(id)?.obj.position ?? new THREE.Vector3();
@@ -256,11 +347,14 @@ export function createScene(canvas, { date }) {
     fitClip(dist);
   }
 
-  // ระยะ near/far ตามระยะกล้อง (กันภาพกระพริบ)
+  // ระยะ near/far ตามระยะกล้อง (กันภาพกระพริบ/โดนตัด) — ดาวพื้นหลังตามกล้อง
   function fitClip(dist) {
-    const near = Math.min(1, Math.max(1e-4, dist * 0.02));
-    if (Math.abs(near - camera.near) / camera.near > 0.05) {
+    stars.position.copy(camera.position);
+    const near = Math.max(1e-7, dist * 0.01);
+    const far = Math.max(500, dist * 1e5);
+    if (Math.abs(near - camera.near) / camera.near > 0.05 || Math.abs(far - camera.far) / camera.far > 0.05) {
       camera.near = near;
+      camera.far = far;
       camera.updateProjectionMatrix();
     }
   }
@@ -355,6 +449,10 @@ export function createScene(canvas, { date }) {
   // หมุนรอบตัวเองช้า ๆ (แอปไม่เรียกเมื่อลดการเคลื่อนไหว)
   function spin(dt) {
     for (const b of bodies.values()) if (b.kind !== "star") b.mesh.rotation.y += dt * 0.25;
+    // เมฆเคลื่อนช้า ๆ: คำนวณใหม่ทุก ~0.5 วินาที
+    clouds.t += dt;
+    clouds.wait += dt;
+    if (clouds.wait >= 0.5) { clouds.wait = 0; setClouds(clouds.t); }
   }
 
   const render = () => renderer.render(scene, camera);
@@ -368,7 +466,7 @@ export function createScene(canvas, { date }) {
   return {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
-    setDate, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose,
+    setDate, setScale, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose,
     get size() { return { w: W, h: H }; },
   };
 }

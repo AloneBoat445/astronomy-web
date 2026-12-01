@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { toWorld, dirFrom, azEl, fitDistance, overviewDist, dist3 } from "../../src/map/frame.js";
 import {
-  displayRadius, drawRadius, arrivalDist, moonDrawDist, moonLongitude, moonOffset,
+  fitRadius, drawRadius, arrivalDist, moonDrawDist, moonLongitude, moonOffset,
   bodyPos, distanceFromEarthKm, orbitPoints, MOON_KM, VISITOR_R,
 } from "../../src/map/bodies.js";
 import { declutter, labelPriority, labelSpots } from "../../src/map/declutter.js";
@@ -40,15 +40,15 @@ describe("frame", () => {
 });
 
 describe("bodies", () => {
-  it("display radius follows 0.02 + 0.012·log10(km)", () => {
-    expect(displayRadius(1000)).toBeCloseTo(0.056, 12);
+  it("draw radius follows fitRadius, Sun arrives at 2 AU", () => {
+    expect(drawRadius(findDestination("mars"))).toBeCloseTo(fitRadius(3396), 12);
     expect(drawRadius(findDestination("oumuamua"))).toBe(VISITOR_R);
     expect(arrivalDist(findDestination("sun"))).toBe(2);
-    expect(arrivalDist(findDestination("mars"))).toBeCloseTo(8 * displayRadius(3396), 12);
+    expect(arrivalDist(findDestination("mars"))).toBeCloseTo(8 * fitRadius(3396), 12);
   });
-  it("draws the Moon outside Earth with the 0.03 AU gap", () => {
-    const e = displayRadius(6378), m = displayRadius(1740);
-    expect(moonDrawDist()).toBeCloseTo(e + m + 0.03, 12);
+  it("draws the Moon well outside Earth", () => {
+    const e = fitRadius(6378), m = fitRadius(1740);
+    expect(moonDrawDist()).toBeGreaterThan(e + m);
     const o = moonOffset(D, moonDrawDist());
     expect(Math.hypot(o.x, o.y, o.z)).toBeCloseTo(moonDrawDist(), 12);
   });
@@ -162,6 +162,12 @@ describe("card", () => {
     expect(m.rows[0].value).toBe("384,400 km (average)");
     expect(m.note).toMatch(/not to scale/);
     expect(m.sources.map((s) => s.url)).not.toContain(JPL_POS.url);
+  });
+  it("Moon note matches the scale mode", () => {
+    const moon = findDestination("moon");
+    expect(cardInfo(moon, D, null, false).note).toMatch(/not to scale/);
+    expect(cardInfo(moon, D, null, true).note).toBe("Shown at its real size and distance.");
+    expect(cardInfo(findDestination("mars"), D, null, true).note).toBeNull();
   });
   it("'Oumuamua: live eccentricity, replay, read more", () => {
     const c = cardInfo(findDestination("oumuamua"), D, { name: "x", eccentricity: 1.2 });

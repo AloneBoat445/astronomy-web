@@ -7,8 +7,8 @@ import { createClock, tick, setRate, toNow, replay } from "../clock.js";
 // "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
 import { isSoftwareGpu } from "../../lib/quality.js?map";
 import { AU_KM, formatDistance } from "../units.js";
-import { arrivalDist, bodyPos, SUN_ARRIVE } from "../bodies.js";
-import { dirFrom, azEl, overviewDist, dist3 } from "../frame.js";
+import { arrivalDist, bodyPos, scaleStep, zoomLimits } from "../bodies.js";
+import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz } from "../frame.js";
 import { cardInfo, distRow } from "../card.js";
 import { parseHash, hashFor } from "../route.js";
 import { buildUi } from "./ui.js";
@@ -75,9 +75,16 @@ function run(root, createScene, onLost) {
     onRate: (r) => { clock = setRate(clock, r); ui.setRate(clock.rate); },
     onNow: () => setClock(toNow(clock, new Date())),
     onReplay: startReplay,
+    onScale: toggleScale,
   });
   const sc = createScene(ui.canvas, { date: clock.date });
   const labels = createLabels(ui.labels, select);
+
+  // สเกล: S = ค่าปัจจุบัน (0..1), scaleTo = เป้า; ?scale=true = เริ่มที่สเกลจริง
+  let scaleTo = new URLSearchParams(location.search).get("scale") === "true" ? 1 : 0;
+  let S = scaleTo;
+  let glide = null; // { id, d0, s0 } เลื่อนกล้องไประยะถึงใหม่ตอนสลับสเกล
+  if (S) { sc.setScale(S); ui.setTrue(true); }
 
   let sel = "sun"; // วัตถุของการ์ด
   let cam = "sun"; // วัตถุที่กล้องเล็ง
@@ -92,11 +99,12 @@ function run(root, createScene, onLost) {
     const { w, h } = size();
     return overviewDist(SYS_R, sc.fov, w, h, ui.insets);
   };
-  // ขอบเขตซูม 0.5×–4× ระยะถึง; ดวงอาทิตย์ถอยได้ถึงภาพรวมทั้งระบบ
-  const limits = (id) => {
-    if (id === "sun") return [0.5 * SUN_ARRIVE, Math.max(4 * SUN_ARRIVE, overview() * 1.15)];
-    const a = arrivalDist(findDestination(id));
-    return [0.5 * a, 4 * a];
+  // ขอบเขตซูมตามสเกล (กฎอยู่ใน bodies.js)
+  const limits = (id) => zoomLimits(findDestination(id), S, overview());
+  const setLimits = () => {
+    const [mn, mx] = limits(cam);
+    sc.controls.minDistance = mn;
+    sc.controls.maxDistance = mx;
   };
   const spinOn = () => !reduced && !warp;
 
@@ -110,14 +118,36 @@ function run(root, createScene, onLost) {
 
   // ---- การ์ด ----
   function openCard() {
-    ui.showCard(cardInfo(findDestination(sel), clock.date, sbdb));
+    ui.showCard(cardInfo(findDestination(sel), clock.date, sbdb, !!scaleTo));
   }
   function closeCard() {
     ui.hideCard(true);
   }
 
   // ---- warp ----
-  function goTo(id, dist) {
+  // มุม az ที่ถึงโลกแล้วเห็นดวงจันทร์อยู่ข้าง ๆ
+  function earthAz() {
+    const e = sc.pos("earth"), m = sc.pos("moon");
+    const { w, h } = size();
+    const off = { x: m.x - e.x, y: m.y - e.y, z: m.z - e.z };
+    const el = Math.hypot(e.x, e.z) || 1;
+    const sun = { x: -e.x / el, z: -e.z / el }; // ทิศโลก→ดวงอาทิตย์
+    return moonSideAz(off, arrivalDist(findDestination("earth"), S), w / h, sc.fov, EL, sun);
+  }
+  // มุม az ตอนถึง: โลก = เห็นดวงจันทร์, ดาวเคราะห์อื่น = ฝั่งกลางวัน
+  function arriveAz(id, az) {
+    if (id === "earth") return earthAz();
+    return findDestination(id).kind === "planet" ? litAz(sc.pos(id), az) : az;
+  }
+  // มุม az ระหว่าง warp: หมุนทางสั้นจาก az ไป az1 ตาม k (0..1)
+  const azAt = (w, k) => {
+    const d = ((((w.az1 - w.az + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+    return w.az + d * k;
+  };
+
+  // fit = ระยะปลายทางคือระยะถึงตามสเกล (อัปเดตได้ถ้าสลับสเกลกลางทาง)
+  function goTo(id, dist, fit = false) {
+    glide = null;
     const p = sc.pose();
     const { az, el } = azEl(p.dir);
     warp = {
@@ -125,7 +155,8 @@ function run(root, createScene, onLost) {
       t: 0,
       fromId: warp ? null : cam, // เริ่มใหม่กลางทาง = เริ่มจากท่าปัจจุบัน
       srcId: cam, // ใช้คำนวณระยะจริงบนตัวบอกระยะ
-      toId: id, az, el0: el,
+      toId: id, az, el0: el, fit,
+      az1: fit ? arriveAz(id, az) : az,
     };
     cam = id;
     sc.controls.enabled = false;
@@ -145,7 +176,7 @@ function run(root, createScene, onLost) {
     }
     ui.hideCard(false);
     wantCard = true;
-    goTo(d.id, arrivalDist(d));
+    goTo(d.id, arrivalDist(d, S), true);
   }
 
   function startReplay(id) {
@@ -162,10 +193,11 @@ function run(root, createScene, onLost) {
     // เป้าเคลื่อนตามเวลา → อัปเดตปลายทาง (และต้นทางถ้าเป็นวัตถุ)
     pl.to.target = sc.pos(w.toId);
     if (w.fromId) pl.from.target = sc.pos(w.fromId);
+    if (w.fit) pl.to.dist = arrivalDist(findDestination(w.toId), S);
     const pose = poseAt(pl, w.t);
     const u = pl.duration > 0 ? w.t / pl.duration : 1;
     const k = pl.fade ? (u < 0.5 ? 0 : 1) : u; // โหมด fade: ตัดมุมตอนจอมืด
-    sc.place(pose.target, pose.dist, dirFrom(w.az, w.el0 + (EL - w.el0) * k));
+    sc.place(pose.target, pose.dist, dirFrom(azAt(w, k), w.el0 + (EL - w.el0) * k));
     ui.setFade(pose.fade);
 
     // ระยะจริงระหว่างสองเป้า (ไม่ใช่ระยะที่วาด) + ส่วนที่เดินทางไปแล้ว
@@ -184,7 +216,9 @@ function run(root, createScene, onLost) {
     const w = warp;
     const end = skipWarp(w.plan);
     warp = null;
-    sc.place(sc.pos(w.toId), end.dist, dirFrom(w.az, EL));
+    sc.place(sc.pos(w.toId), end.dist, dirFrom(azAt(w, 1), EL));
+    // สเกลยังเปลี่ยนไม่เสร็จ → เลื่อนกล้องต่อไปจนถึงระยะใหม่ (ไม่กระตุก)
+    if (S !== scaleTo) glide = { id: w.toId, d0: end.dist, s0: S };
     const [mn, mx] = limits(w.toId);
     sc.rest(mn, mx, spinOn());
     ui.setReadout(null);
@@ -192,6 +226,39 @@ function run(root, createScene, onLost) {
     if (wantCard) {
       wantCard = false;
       openCard();
+    }
+  }
+
+  // ---- สลับสเกลจริง ----
+  function toggleScale() {
+    scaleTo = scaleTo ? 0 : 1;
+    ui.setTrue(!!scaleTo);
+    const u = new URL(location.href);
+    if (scaleTo) u.searchParams.set("scale", "true");
+    else u.searchParams.delete("scale");
+    history.replaceState(null, "", u.pathname + u.search + u.hash);
+    if (ui.cardOpen) ui.refreshCard(cardInfo(findDestination(sel), clock.date, sbdb, !!scaleTo));
+    // พักอยู่ที่วัตถุ (ไม่ใช่ภาพรวม) → เลื่อนกล้องไประยะถึงใหม่พร้อมกัน
+    const d = sc.pose().dist;
+    const atOv = cam === "sun" && Math.abs(d / overview() - 1) < 0.01;
+    glide = !warp && !atOv ? { id: cam, d0: d, s0: S } : null;
+  }
+
+  // ขยับสเกลหนึ่งเฟรม
+  function stepScale(dt) {
+    const s = scaleStep(S, scaleTo, dt * 1000, reduced);
+    if (s === S) return;
+    S = s;
+    sc.setScale(S);
+    if (warp) return; // warp อ่าน S เอง
+    setLimits();
+    if (glide) {
+      const dest = findDestination(glide.id);
+      const p = glide.s0 === scaleTo ? 1 : (S - glide.s0) / (scaleTo - glide.s0);
+      const dist = arrivalDist(dest, S) * Math.pow(glide.d0 / arrivalDist(dest, glide.s0), 1 - p);
+      const ps = sc.pose();
+      sc.place(ps.target, dist, ps.dir);
+      if (S === scaleTo) glide = null;
     }
   }
 
@@ -208,7 +275,7 @@ function run(root, createScene, onLost) {
     sc.resize(w, h);
     if (d) {
       sel = cam = d.id;
-      sc.place(sc.pos(cam), arrivalDist(d), dirFrom(AZ0, EL));
+      sc.place(sc.pos(cam), arrivalDist(d, S), dirFrom(arriveAz(d.id, AZ0), EL));
       openCard();
     } else {
       // ไม่รู้จัก/ไม่มี → ภาพรวมที่ดวงอาทิตย์
@@ -241,6 +308,7 @@ function run(root, createScene, onLost) {
         ui.setCardRow(distRow(findDestination(sel), clock.date));
       }
     }
+    stepScale(dt);
     if (warp) stepWarp(dt);
     else sc.follow(cam, dt);
     if (!reduced) sc.spin(dt);
@@ -348,9 +416,7 @@ function run(root, createScene, onLost) {
     labels.measure();
     if (!warp) {
       // ขอบเขตซูมใหม่ + ภาพรวมพอดีจอใหม่ (เช่น หมุนจอมือถือ)
-      const [mn, mx] = limits(cam);
-      sc.controls.minDistance = mn;
-      sc.controls.maxDistance = mx;
+      setLimits();
       if (atOv) {
         const p = sc.pose();
         sc.place(p.target, overview(), p.dir);
