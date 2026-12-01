@@ -5,6 +5,8 @@ import {
 import { findDestination } from "../../src/map/search.js";
 import { PLANETS } from "../../src/map/data/planets.js";
 import { AU_KM } from "../../src/map/units.js";
+import { moonSideAz, dirFrom, toWorld } from "../../src/map/frame.js";
+import { moonOffset } from "../../src/map/bodies.js";
 
 describe("sizes and true scale", () => {
   it("keeps believable fit proportions", () => {
@@ -52,5 +54,52 @@ describe("sizes and true scale", () => {
     const mid = arrivalDist(sun, 0.5);
     expect(mid).toBeLessThan(arrivalDist(sun, 0));
     expect(mid).toBeGreaterThan(arrivalDist(sun, 1));
+  });
+  it("frames Earth and Moon together in both modes", () => {
+    const e = findDestination("earth");
+    for (const s of [0, 0.5, 1]) expect(arrivalDist(e, s)).toBeCloseTo(2.4 * moonDrawDist(s), 12);
+  });
+});
+
+// ฉายจุด p (โลกอยู่ที่จุดกำเนิด) จากกล้องที่ dir·dist → { x, y } NDC + ความลึก
+function proj(p, dir, dist, fov, aspect) {
+  const c = { x: dir.x * dist, y: dir.y * dist, z: dir.z * dist };
+  const f = { x: -dir.x, y: -dir.y, z: -dir.z };
+  let r = { x: -f.z, y: 0, z: f.x }; // f × up
+  const rl = Math.hypot(r.x, r.z); r = { x: r.x / rl, y: 0, z: r.z / rl };
+  const u = { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x };
+  const v = { x: p.x - c.x, y: p.y - c.y, z: p.z - c.z };
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const d = dot(v, f), t = Math.tan((fov * Math.PI) / 360);
+  return { x: dot(v, r) / d / (t * aspect), y: dot(v, u) / d / t, depth: d, perp: Math.hypot(dot(v, r), dot(v, u)) };
+}
+
+describe("Moon beside Earth on arrival", () => {
+  const EL = (25 * Math.PI) / 180;
+  const D0 = new Date("2026-12-01T00:00:00Z");
+  // fov แนวตั้งแบบเดียวกับฉาก: ไม่ต่ำกว่า 50° และมุมแนวนอนไม่ต่ำกว่า 36°
+  const fovFor = (a) => Math.max(50, (2 * Math.atan(Math.tan((18 * Math.PI) / 180) / a) * 180) / Math.PI);
+  it("keeps the Moon in frame and not behind Earth for every Moon longitude", () => {
+    const earth = findDestination("earth");
+    for (const aspect of [16 / 9, 390 / 844]) {
+      const fov = fovFor(aspect);
+      for (const s of [0, 1]) {
+        const dist = arrivalDist(earth, s), R = moonDrawDist(s), er = radiusAt(6378, s);
+        for (let deg = 0; deg < 360; deg += 15) {
+          // วันที่ที่ลองจิจูดดวงจันทร์ต่างกันทีละ ~15°
+          const date = new Date(D0.getTime() + (deg / 13.176396) * 864e5);
+          const off = toWorld(moonOffset(date, R));
+          const dir = dirFrom(moonSideAz(off, dist, aspect, fov, EL), EL);
+          const m = proj(off, dir, dist, fov, aspect);
+          expect(m.depth).toBeGreaterThan(0);
+          expect(Math.abs(m.x)).toBeLessThan(0.8);
+          expect(Math.abs(m.y)).toBeLessThan(0.8);
+          // ไม่ถูกโลกบัง: ห่างจากเส้นมองโลกเกินรัศมีโลก (เทียบที่ความลึกของดวงจันทร์) อย่างชัดเจน
+          const sep = Math.hypot(m.x * aspect, m.y);
+          const earthR = er / dist / Math.tan((fov * Math.PI) / 360);
+          expect(sep).toBeGreaterThan(2 * earthR + 0.1);
+        }
+      }
+    }
   });
 });

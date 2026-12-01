@@ -34,4 +34,33 @@ export function overviewDist(sysR, fov, w, h, ins) {
   return fitDistance(sysR, fov * Math.min(1, fh / h), fw / fh, 25);
 }
 
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+
+// มุม az ให้ดวงจันทร์อยู่ข้างโลกบนจอ (ไม่อยู่หน้า/หลังโลก)
+// off = เวกเตอร์โลก→ดวงจันทร์ (พิกัดโลกของ Three), dist = ระยะกล้องจากโลก
+// ลองทุก 5° เลือกที่ดวงจันทร์ห่างโลกบนจอมากสุด แต่ยังอยู่ในกรอบ (|x| < 0.45, |y| < 0.6 ของครึ่งจอ)
+export function moonSideAz(off, dist, aspect, fovDeg, el) {
+  const t = Math.tan((fovDeg / 2) * RAD);
+  const start = Math.atan2(off.x, off.z) + Math.PI / 2; // เริ่มที่มองตั้งฉากกับแนวโลก–ดวงจันทร์
+  let best = start, top = -Infinity;
+  for (let k = 0; k < 72; k++) {
+    const az = start + k * 5 * RAD;
+    const d = dirFrom(az, el);
+    const f = { x: -d.x, y: -d.y, z: -d.z };
+    const rl = Math.hypot(d.x, d.z) || 1;
+    const r = { x: d.z / rl, y: 0, z: -d.x / rl }; // f × ขึ้น
+    const u = cross(r, f);
+    const v = { x: off.x - d.x * dist, y: off.y - d.y * dist, z: off.z - d.z * dist };
+    const depth = dot(v, f);
+    if (depth <= 0) continue;
+    const x = dot(v, r) / depth / (t * aspect);
+    const y = dot(v, u) / depth / t;
+    if (Math.abs(x) > 0.45 || Math.abs(y) > 0.6) continue;
+    const sep = Math.hypot(x * aspect, y);
+    if (sep > top) { top = sep; best = az; }
+  }
+  return best;
+}
+
 export const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);

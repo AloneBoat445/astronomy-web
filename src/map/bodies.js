@@ -43,15 +43,17 @@ export const moonDrawDist = (s = 0) => logMix(7 * radiusAt(EARTH_KM, 0), MOON_KM
 
 // ระยะกล้องตอนถึงที่หมายแบบสเกลจริง
 function trueArrival(dest) {
-  if (dest.id === "earth") return (2.4 * MOON_KM) / AU_KM; // เห็นโลก+ดวงจันทร์
   if (dest.id === "moon") return 8 * trueRadius(MOON_R_KM);
   if (dest.id === "sun") return 8 * trueRadius(dest.radiusKm);
   return 8 * drawRadius(dest, 1);
 }
 
 // ระยะกล้องตอนถึงที่หมาย: พอดีตา = 8 เท่ารัศมีวาด (ดวงอาทิตย์ 2 AU)
+// โลก: 2.4 เท่าระยะดวงจันทร์ทุกสเกล (เห็นโลก+ดวงจันทร์เสมอ)
 export const arrivalDist = (dest, s = 0) =>
-  logMix(dest.id === "sun" ? SUN_ARRIVE : 8 * drawRadius(dest, 0), trueArrival(dest), s);
+  dest.id === "earth"
+    ? 2.4 * moonDrawDist(s)
+    : logMix(dest.id === "sun" ? SUN_ARRIVE : 8 * drawRadius(dest, 0), trueArrival(dest), s);
 
 // ขยับ s ไปหา target 1 หน่วย/วินาที; ลดการเคลื่อนไหว = ถึงทันที
 export function scaleStep(s, target, dtMs, reduced) {
