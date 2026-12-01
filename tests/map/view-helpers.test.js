@@ -163,6 +163,12 @@ describe("card", () => {
     expect(m.note).toMatch(/not to scale/);
     expect(m.sources.map((s) => s.url)).not.toContain(JPL_POS.url);
   });
+  it("Moon note matches the scale mode", () => {
+    const moon = findDestination("moon");
+    expect(cardInfo(moon, D, null, false).note).toMatch(/not to scale/);
+    expect(cardInfo(moon, D, null, true).note).toBe("Shown at its real size and distance.");
+    expect(cardInfo(findDestination("mars"), D, null, true).note).toBeNull();
+  });
   it("'Oumuamua: live eccentricity, replay, read more", () => {
     const c = cardInfo(findDestination("oumuamua"), D, { name: "x", eccentricity: 1.2 });
     expect(c.rows.find((r) => r.key === "live").value).toBe("1.200");

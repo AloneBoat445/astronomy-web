@@ -7,8 +7,8 @@ import { createClock, tick, setRate, toNow, replay } from "../clock.js";
 // "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
 import { isSoftwareGpu } from "../../lib/quality.js?map";
 import { AU_KM, formatDistance } from "../units.js";
-import { arrivalDist, bodyPos, scaleStep } from "../bodies.js";
-import { dirFrom, azEl, overviewDist, dist3, moonSideAz } from "../frame.js";
+import { arrivalDist, bodyPos, scaleStep, zoomLimits } from "../bodies.js";
+import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz } from "../frame.js";
 import { cardInfo, distRow } from "../card.js";
 import { parseHash, hashFor } from "../route.js";
 import { buildUi } from "./ui.js";
@@ -99,12 +99,8 @@ function run(root, createScene, onLost) {
     const { w, h } = size();
     return overviewDist(SYS_R, sc.fov, w, h, ui.insets);
   };
-  // ขอบเขตซูม 0.5×–4× ระยะถึง (ตามสเกล); ดวงอาทิตย์ถอยได้ถึงภาพรวมทั้งระบบ
-  const limits = (id) => {
-    const a = arrivalDist(findDestination(id), S);
-    if (id === "sun") return [0.5 * a, Math.max(4 * a, overview() * 1.15)];
-    return [0.5 * a, 4 * a];
-  };
+  // ขอบเขตซูมตามสเกล (กฎอยู่ใน bodies.js)
+  const limits = (id) => zoomLimits(findDestination(id), S, overview());
   const setLimits = () => {
     const [mn, mx] = limits(cam);
     sc.controls.minDistance = mn;
@@ -122,7 +118,7 @@ function run(root, createScene, onLost) {
 
   // ---- การ์ด ----
   function openCard() {
-    ui.showCard(cardInfo(findDestination(sel), clock.date, sbdb));
+    ui.showCard(cardInfo(findDestination(sel), clock.date, sbdb, !!scaleTo));
   }
   function closeCard() {
     ui.hideCard(true);
@@ -137,6 +133,11 @@ function run(root, createScene, onLost) {
     const el = Math.hypot(e.x, e.z) || 1;
     const sun = { x: -e.x / el, z: -e.z / el }; // ทิศโลก→ดวงอาทิตย์
     return moonSideAz(off, arrivalDist(findDestination("earth"), S), w / h, sc.fov, EL, sun);
+  }
+  // มุม az ตอนถึง: โลก = เห็นดวงจันทร์, ดาวเคราะห์อื่น = ฝั่งกลางวัน
+  function arriveAz(id, az) {
+    if (id === "earth") return earthAz();
+    return findDestination(id).kind === "planet" ? litAz(sc.pos(id), az) : az;
   }
   // มุม az ระหว่าง warp: หมุนทางสั้นจาก az ไป az1 ตาม k (0..1)
   const azAt = (w, k) => {
@@ -155,7 +156,7 @@ function run(root, createScene, onLost) {
       fromId: warp ? null : cam, // เริ่มใหม่กลางทาง = เริ่มจากท่าปัจจุบัน
       srcId: cam, // ใช้คำนวณระยะจริงบนตัวบอกระยะ
       toId: id, az, el0: el, fit,
-      az1: fit && id === "earth" ? earthAz() : az, // ถึงโลก: หันให้เห็นดวงจันทร์
+      az1: fit ? arriveAz(id, az) : az,
     };
     cam = id;
     sc.controls.enabled = false;
@@ -236,6 +237,7 @@ function run(root, createScene, onLost) {
     if (scaleTo) u.searchParams.set("scale", "true");
     else u.searchParams.delete("scale");
     history.replaceState(null, "", u.pathname + u.search + u.hash);
+    if (ui.cardOpen) ui.refreshCard(cardInfo(findDestination(sel), clock.date, sbdb, !!scaleTo));
     // พักอยู่ที่วัตถุ (ไม่ใช่ภาพรวม) → เลื่อนกล้องไประยะถึงใหม่พร้อมกัน
     const d = sc.pose().dist;
     const atOv = cam === "sun" && Math.abs(d / overview() - 1) < 0.01;
@@ -273,7 +275,7 @@ function run(root, createScene, onLost) {
     sc.resize(w, h);
     if (d) {
       sel = cam = d.id;
-      sc.place(sc.pos(cam), arrivalDist(d, S), dirFrom(d.id === "earth" ? earthAz() : AZ0, EL));
+      sc.place(sc.pos(cam), arrivalDist(d, S), dirFrom(arriveAz(d.id, AZ0), EL));
       openCard();
     } else {
       // ไม่รู้จัก/ไม่มี → ภาพรวมที่ดวงอาทิตย์

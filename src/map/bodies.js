@@ -55,6 +55,15 @@ export const arrivalDist = (dest, s = 0) =>
     ? 2.4 * moonDrawDist(s)
     : logMix(dest.id === "sun" ? SUN_ARRIVE : 8 * drawRadius(dest, 0), trueArrival(dest), s);
 
+// ขอบเขตซูม [ใกล้สุด, ไกลสุด] = 0.5×–4× ระยะถึง; ดวงอาทิตย์ถอยได้ถึงภาพรวม ov
+// โลก: ระยะถึงรวมดวงจันทร์ → ให้ซูมเข้าได้ถึง 4 เท่ารัศมี (เห็นทวีปที่สเกลจริง)
+export function zoomLimits(dest, s, ov) {
+  const a = arrivalDist(dest, s);
+  if (dest.id === "sun") return [0.5 * a, Math.max(4 * a, ov * 1.15)];
+  if (dest.id === "earth") return [Math.min(0.5 * a, 4 * drawRadius(dest, s)), 4 * a];
+  return [0.5 * a, 4 * a];
+}
+
 // ขยับ s ไปหา target 1 หน่วย/วินาที; ลดการเคลื่อนไหว = ถึงทันที
 export function scaleStep(s, target, dtMs, reduced) {
   if (reduced) return target;

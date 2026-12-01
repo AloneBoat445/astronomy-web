@@ -73,4 +73,13 @@ function pickAz(off, dist, aspect, fovDeg, el, sun) {
   return best;
 }
 
+// มุม az ฝั่งกลางวันของดาวที่ p (ดวงอาทิตย์ที่ 0): ทิศไปดวงอาทิตย์ ±35°
+// เลือกข้างที่ใกล้ az เดิม (หมุนน้อยกว่า)
+export function litAz(p, az) {
+  const base = Math.atan2(-p.x, -p.z);
+  const gap = (a) => Math.abs(Math.atan2(Math.sin(a - az), Math.cos(a - az)));
+  const a = base + 35 * RAD, b = base - 35 * RAD;
+  return gap(a) <= gap(b) ? a : b;
+}
+
 export const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);

@@ -246,6 +246,12 @@ export function buildUi(root, h) {
       hud.classList.remove("card-open");
       info.hidden = !showInfo;
     },
+    // วาดการ์ดที่เปิดอยู่ใหม่ (ไม่ยุ่งแผง)
+    refreshCard(ci) {
+      if (!card) return;
+      card = renderCard(ci, { onClose: () => h.onClose(), onReplay: (id) => h.onReplay(id) });
+      slot.replaceChildren(card.node);
+    },
     get cardOpen() { return !!card; },
     setCardRow(r) { card?.setRow(r); },
     setDate(d) {

@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import {
-  fitRadius, trueRadius, radiusAt, drawRadius, moonDrawDist, arrivalDist, scaleStep,
+  fitRadius, trueRadius, radiusAt, drawRadius, moonDrawDist, arrivalDist, scaleStep, zoomLimits,
 } from "../../src/map/bodies.js";
 import { findDestination } from "../../src/map/search.js";
 import { PLANETS } from "../../src/map/data/planets.js";
 import { AU_KM } from "../../src/map/units.js";
-import { moonSideAz, dirFrom, toWorld } from "../../src/map/frame.js";
+import { moonSideAz, dirFrom, toWorld, litAz } from "../../src/map/frame.js";
 import { moonOffset, bodyPos } from "../../src/map/bodies.js";
 
 describe("sizes and true scale", () => {
@@ -107,5 +107,49 @@ describe("Moon beside Earth on arrival", () => {
         }
       }
     }
+  });
+});
+
+describe("zoom limits", () => {
+  it("lets true-scale Earth zoom in close enough to fill the view", () => {
+    const earth = findDestination("earth");
+    for (const s of [0, 0.5, 1]) {
+      const [mn, mx] = zoomLimits(earth, s, 40);
+      // ซูมเข้าได้ถึง 4 เท่ารัศมีวาด (โลกเต็มจอ)
+      expect(mn).toBeLessThanOrEqual(4 * drawRadius(earth, s) * 1.0001);
+      expect(mx).toBeCloseTo(4 * arrivalDist(earth, s), 12);
+    }
+    expect(zoomLimits(earth, 1, 40)[0]).toBeLessThan(2e-4); // ~0.0031 AU เดิม
+  });
+  it("keeps 0.5x-4x arrival for other bodies and the overview for the Sun", () => {
+    for (const id of ["mars", "moon", "saturn", "oumuamua"]) {
+      const d = findDestination(id);
+      for (const s of [0, 1]) expect(zoomLimits(d, s, 40)).toEqual([0.5 * arrivalDist(d, s), 4 * arrivalDist(d, s)]);
+    }
+    const sun = findDestination("sun");
+    expect(zoomLimits(sun, 0, 40)).toEqual([0.5 * arrivalDist(sun, 0), 40 * 1.15]);
+  });
+});
+
+describe("sunlit close-ups", () => {
+  const EL = (25 * Math.PI) / 180;
+  it("views every planet from its day side, wherever it is around the Sun", () => {
+    for (let deg = 0; deg < 360; deg += 10) {
+      const a = (deg * Math.PI) / 180;
+      for (const r of [0.4, 5.2, 30]) {
+        const p = { x: r * Math.cos(a), y: 0.1, z: r * Math.sin(a) };
+        const sun = { x: -p.x / r, z: -p.z / r };
+        for (const az of [0, 1.3, -2.5, Math.PI]) {
+          const dir = dirFrom(litAz(p, az), EL);
+          expect(dir.x * sun.x + dir.z * sun.z).toBeGreaterThan(0.3);
+        }
+      }
+    }
+  });
+  it("turns the short way: picks the lit side nearer the approach angle", () => {
+    const p = { x: 0, y: 0, z: -10 }; // ดวงอาทิตย์อยู่ทาง +z → มุม 0
+    expect(Math.abs(litAz(p, 1))).toBeCloseTo((35 * Math.PI) / 180, 6);
+    expect(litAz(p, 1)).toBeGreaterThan(0);
+    expect(litAz(p, -1)).toBeLessThan(0);
   });
 });
