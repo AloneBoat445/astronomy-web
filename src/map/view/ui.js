@@ -133,10 +133,14 @@ export function buildUi(root, h) {
   });
   const tog = el("button", { class: "m-tog", type: "button", "aria-expanded": "true", "aria-controls": "m-list" }, "Hide");
   list.node.id = "m-list";
+  // ปุ่มสเกลจริง + ข้อความบอกสเกล
+  const trueBtn = el("button", { class: "m-tog m-true", type: "button", "aria-pressed": "false", onclick: () => h.onScale() }, "True scale");
+  const note = el("p", { class: "m-scale" }, "Sizes not to scale");
   const panel = el(
     "aside",
     { class: "m-panel", "aria-label": "Destinations" },
-    el("div", { class: "m-ph" }, el("div", {}, el("h2", {}, "Solar System"), el("p", { class: "m-scale" }, "Sizes not to scale")), tog),
+    el("div", { class: "m-ph" }, el("div", {}, el("h2", {}, "Solar System")), tog),
+    el("div", { class: "m-sc" }, note, trueBtn),
     search,
     list.node,
   );
@@ -252,6 +256,10 @@ export function buildUi(root, h) {
       rateBtns.forEach((b, i) => b.setAttribute("aria-pressed", String(RATES[i] === rate)));
     },
     setSelected: list.setSelected,
+    setTrue(on) {
+      trueBtn.setAttribute("aria-pressed", String(on));
+      note.textContent = on ? "True scale: real sizes and distances" : "Sizes not to scale";
+    },
     destroy() { ro.disconnect(); mq?.removeEventListener?.("change", onMq); root.replaceChildren(); root.classList.remove("m-live"); },
   };
 }

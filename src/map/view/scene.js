@@ -76,6 +76,7 @@ export function createScene(canvas, { date }) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.001, 5000);
+  let S = 0; // สเกล 0 = พอดีตา, 1 = จริง
   scene.add(new THREE.AmbientLight(0x9aa0d0, 0.45));
   scene.add(new THREE.PointLight(0xfff2e0, 3.2, 0, 0)); // แสงจากดวงอาทิตย์ ไม่จางตามระยะ
 
@@ -83,13 +84,14 @@ export function createScene(canvas, { date }) {
   const keep = (...xs) => (disposables.push(...xs), xs[0]);
 
   // ดาวพื้นหลัง (ตกแต่ง)
+  let stars;
   {
     const rand = rng("stars");
     const n = 1600;
     const pos = new Float32Array(n * 3);
     const col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const u = rand() * 2 - 1, a = rand() * Math.PI * 2, r = 2000;
+      const u = rand() * 2 - 1, a = rand() * Math.PI * 2, r = 400; // ติดกล้อง (ในระยะ far เสมอ)
       const q = Math.sqrt(1 - u * u);
       pos.set([r * q * Math.cos(a), r * u, r * q * Math.sin(a)], i * 3);
       const b = 0.35 + rand() * 0.5;
@@ -99,7 +101,7 @@ export function createScene(canvas, { date }) {
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
     const m = keep(new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, depthWrite: false }));
-    const stars = new THREE.Points(g, m);
+    stars = new THREE.Points(g, m);
     stars.renderOrder = -1;
     scene.add(stars);
   }
@@ -112,6 +114,8 @@ export function createScene(canvas, { date }) {
   for (const d of DESTINATIONS) {
     const r = drawRadius(d);
     const obj = new THREE.Group();
+    const g = new THREE.Group(); // ส่วนที่ย่อ/ขยายตามสเกล
+    obj.add(g);
     let mesh;
     if (d.kind === "star") {
       const geo = keep(faceColors(new THREE.IcosahedronGeometry(r, 2), SUN_GOLD, d.id));
@@ -130,11 +134,12 @@ export function createScene(canvas, { date }) {
       far.material.sizeAttenuation = false;
       far.material.opacity = 0.7;
       far.scale.setScalar(0.07);
-      obj.add(glow, far);
+      g.add(glow);
+      obj.add(far);
     } else if (d.kind === "visitor") {
       const geo = keep(faceColors(new THREE.IcosahedronGeometry(r, 0), 0xb9c4d8, d.id));
       mesh = new THREE.Mesh(geo, keep(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 })));
-      mesh.scale.set(1.6, 0.6, 0.6); // ทรงยาว (ภาพประกอบ)
+      g.scale.set(1.6, 0.6, 0.6); // ทรงยาว (ภาพประกอบ)
     } else {
       const p = PLANETS.find((x) => x.id === d.id);
       const hex = p ? p.color : "#9aa0a6";
@@ -148,14 +153,14 @@ export function createScene(canvas, { date }) {
         rg0.dispose();
         const ring = new THREE.Mesh(rg, keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })));
         ring.rotation.x = -Math.PI / 2 + 0.47; // เอียง ~27°
-        obj.add(ring);
+        g.add(ring);
       }
     }
     mesh.userData.id = d.id;
-    obj.add(mesh);
+    g.add(mesh);
     scene.add(obj);
     meshes.push(mesh);
-    bodies.set(d.id, { obj, mesh, r, kind: d.kind });
+    bodies.set(d.id, { obj, g, mesh, r, r0: r, k0: g.scale.clone(), dest: d, kind: d.kind });
   }
 
   // จุดขนาดคงที่บนจอ ให้เห็นดาวเคราะห์ตอนมองไกล
@@ -225,14 +230,16 @@ export function createScene(canvas, { date }) {
   controls.enabled = false;
 
   // ---- ตำแหน่งตามวันที่ ----
+  let lastDate = date;
   function setDate(d) {
+    lastDate = d;
     for (const [id, b] of bodies) {
       if (id === "moon") continue;
       const p = bodyPos(id, d);
       if (p) b.obj.position.copy(v3(toWorld(p)));
     }
     const e = bodies.get("earth").obj.position;
-    bodies.get("moon").obj.position.copy(e).add(v3(toWorld(moonOffset(d, moonDrawDist()))));
+    bodies.get("moon").obj.position.copy(e).add(v3(toWorld(moonOffset(d, moonDrawDist(S)))));
     const arr = dotGeo.attributes.position.array;
     ids.forEach((id, i) => {
       const p = bodies.get(id).obj.position;
@@ -242,6 +249,19 @@ export function createScene(canvas, { date }) {
     dotGeo.computeBoundingSphere();
   }
   setDate(date);
+
+  // เปลี่ยนสเกล: ย่อ/ขยายดาว + วงดวงจันทร์ แล้ววางตำแหน่งใหม่
+  const moonR0 = moonDrawDist(0);
+  function setScale(s) {
+    if (s === S) return;
+    S = s;
+    for (const b of bodies.values()) {
+      b.r = drawRadius(b.dest, s);
+      b.g.scale.copy(b.k0).multiplyScalar(b.r / b.r0);
+    }
+    orbits.get("moon").scale.setScalar(moonDrawDist(s) / moonR0);
+    setDate(lastDate);
+  }
 
   const pos = (id) => {
     const p = bodies.get(id)?.obj.position ?? new THREE.Vector3();
@@ -256,11 +276,14 @@ export function createScene(canvas, { date }) {
     fitClip(dist);
   }
 
-  // ระยะ near/far ตามระยะกล้อง (กันภาพกระพริบ)
+  // ระยะ near/far ตามระยะกล้อง (กันภาพกระพริบ/โดนตัด) — ดาวพื้นหลังตามกล้อง
   function fitClip(dist) {
-    const near = Math.min(1, Math.max(1e-4, dist * 0.02));
-    if (Math.abs(near - camera.near) / camera.near > 0.05) {
+    stars.position.copy(camera.position);
+    const near = Math.max(1e-7, dist * 0.01);
+    const far = Math.max(500, dist * 1e5);
+    if (Math.abs(near - camera.near) / camera.near > 0.05 || Math.abs(far - camera.far) / camera.far > 0.05) {
       camera.near = near;
+      camera.far = far;
       camera.updateProjectionMatrix();
     }
   }
@@ -368,7 +391,7 @@ export function createScene(canvas, { date }) {
   return {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
-    setDate, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose,
+    setDate, setScale, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose,
     get size() { return { w: W, h: H }; },
   };
 }
