@@ -1,7 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 ---
-<Base title="Space Map" description="An interactive 3D map of the Solar System." noindex>
+<Base title="Space Map" description="An interactive 3D map of the Solar System." noindex fullscreen>
   <div id="map-root">
     <noscript><p class="map-msg muted">The space map needs JavaScript.</p></noscript>
   </div>
@@ -42,7 +42,8 @@ import Base from "../layouts/Base.astro";
     place-items: center;
   }
   #map-root.m-live { display: block; }
-  #map-root.m-fallback { height: auto; min-height: calc(100svh - var(--nav-h, 64px)); overflow: visible; display: block; }
+  /* โหมดรายการ: ให้ root เลื่อนเอง ไม่ใช่ทั้งหน้า */
+  #map-root.m-fallback { overflow: auto; display: block; }
   .map-msg { margin: 0; }
 
   /* ---- ฉาก ---- */
