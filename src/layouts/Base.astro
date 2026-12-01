@@ -3,7 +3,7 @@ import Nav from "../components/Nav.astro";
 import "../styles/theme.css";
 
 // props ของทุกหน้า
-const { title, description = "Strange and enormous things in our universe." } = Astro.props;
+const { title, description = "Strange and enormous things in our universe.", noindex = false } = Astro.props;
 const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web`;
 ---
 <!doctype html>
@@ -13,6 +13,7 @@ const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

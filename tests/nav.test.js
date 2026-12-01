@@ -13,4 +13,8 @@ describe("navItems", () => {
       "Home", "Explore", "News", "Games", "About", "Credits",
     ]);
   });
+
+  it("map stays hidden in phase 1", () => {
+    expect(navItems.some((i) => i.href === "/map/")).toBe(false);
+  });
 });

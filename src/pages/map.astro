@@ -1,0 +1,14 @@
+---
+import Base from "../layouts/Base.astro";
+---
+<Base title="Space Map" description="An interactive 3D map of space." noindex>
+  <div id="map-root">
+    <p class="muted">Space map coming soon.</p>
+    <noscript><p class="muted">The space map needs JavaScript.</p></noscript>
+  </div>
+</Base>
+
+<style>
+  /* เต็มจอใต้ nav */
+  #map-root { height: calc(100vh - 64px); min-height: 480px; display: grid; place-items: center; }
+</style>
