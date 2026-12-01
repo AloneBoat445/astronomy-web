@@ -4,6 +4,16 @@
 // รัศมีวงแหวนดาวเสาร์ (หน่วย = รัศมีดาวเสาร์), มีช่องว่าง (Cassini)
 export const RING = { inner: 1.24, gapIn: 1.92, gapOut: 2.03, outer: 2.27 };
 
+// เมฆโลก: สี + ความทึบสูงสุด (คูณกับ cloudAlpha)
+export const CLOUD = { tint: 0xffffff, alpha: 0.7 };
+
+// สีวงแหวนที่ระยะ r (รัศมีดาวเสาร์); seed ต่างกัน = สีต่างกันเล็กน้อยต่อหน้า (ดู low-poly)
+export function ringColor(r, seed = 1) {
+  let k = r < RING.gapIn ? 1 : r < RING.gapOut ? 0.25 : 0.93; // ใน / ช่องว่าง / นอก (นอกมืดกว่า)
+  k *= 1 + (noise3(r * 9, seed, 0, 7) * 2 - 1) * 0.04;
+  return pack(shade(rgb(0xc9b68a), k));
+}
+
 // hash จุดกริด → [0,1)
 function hash(x, y, z, seed) {
   let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647) ^ Math.imul(seed, 1274126177);

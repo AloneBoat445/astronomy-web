@@ -8,7 +8,7 @@ import { DESTINATIONS } from "../search.js";
 import { visitorPath } from "../hyperbolic.js";
 import { bodyPos, drawRadius, moonOffset, moonDrawDist, orbitPoints } from "../bodies.js";
 import { toWorld } from "../frame.js";
-import { surfaceColor, cloudAlpha, RING } from "../surface.js";
+import { surfaceColor, cloudAlpha, ringColor, RING, CLOUD } from "../surface.js";
 
 const YEAR = 365.25 * 864e5;
 const FOV = 50;
@@ -74,6 +74,21 @@ function paint(geo, id) {
     c.setHex(surfaceColor(id, p));
     for (let k = 0; k < 3; k++) arr.set([c.r, c.g, c.b], f * 9 + k * 3);
   });
+  geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+  return geo;
+}
+
+// ระบายสีวงแหวนต่อหน้าตามระยะจากศูนย์กลาง (หน่วยรัศมีดาว R)
+function paintRing(geo, R) {
+  const pos = geo.attributes.position;
+  const c = new THREE.Color();
+  const arr = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i += 3) {
+    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
+    const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+    c.setHex(ringColor(Math.hypot(x, y) / R, i / 3));
+    for (let k = 0; k < 3; k++) arr.set([c.r, c.g, c.b], (i + k) * 3);
+  }
   geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
   return geo;
 }
@@ -178,7 +193,10 @@ export function createScene(canvas, { date }) {
         // เปลือกเมฆโปร่งแสง (ลูกของโลก → หมุน/ย่อขยายตาม) อัปเดตแค่ค่า alpha
         const cg = keep(new THREE.IcosahedronGeometry(r * 1.02, 4));
         const dirs = faceDirs(cg);
-        cg.setAttribute("color", new THREE.BufferAttribute(new Float32Array(dirs.length * 12).fill(1), 4));
+        const ct = new THREE.Color(CLOUD.tint);
+        const ca = new Float32Array(dirs.length * 12);
+        for (let i = 0; i < ca.length; i += 4) ca.set([ct.r, ct.g, ct.b, 1], i);
+        cg.setAttribute("color", new THREE.BufferAttribute(ca, 4));
         clouds = { geo: cg, dirs, t: 0, wait: 0 };
         setClouds(0);
         mesh.add(new THREE.Mesh(cg, keep(new THREE.MeshStandardMaterial({
@@ -188,9 +206,9 @@ export function createScene(canvas, { date }) {
       if (d.id === "saturn") {
         // วงแหวน 2 ชิ้น เว้นช่องว่างตรงกลาง
         const rm = keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.7, depthWrite: false }));
-        for (const [a, b, k] of [[RING.inner, RING.gapIn, 1], [RING.gapOut, RING.outer, 0.85]]) {
+        for (const [a, b] of [[RING.inner, RING.gapIn], [RING.gapOut, RING.outer]]) {
           const rg0 = new THREE.RingGeometry(r * a, r * b, 64, 2);
-          const rg = keep(faceColors(rg0.toNonIndexed(), new THREE.Color("#c9b68a").multiplyScalar(k), "ring" + a));
+          const rg = keep(paintRing(rg0.toNonIndexed(), r));
           rg0.dispose();
           const ring = new THREE.Mesh(rg, rm);
           ring.rotation.x = -Math.PI / 2 + 0.47; // เอียง ~27°
@@ -210,7 +228,7 @@ export function createScene(canvas, { date }) {
   function setClouds(t) {
     const a = clouds.geo.attributes.color;
     clouds.dirs.forEach((p, f) => {
-      const v = cloudAlpha(p, t) * 0.7;
+      const v = cloudAlpha(p, t) * CLOUD.alpha;
       for (let k = 0; k < 3; k++) a.array[(f * 3 + k) * 4 + 3] = v;
     });
     a.needsUpdate = true;

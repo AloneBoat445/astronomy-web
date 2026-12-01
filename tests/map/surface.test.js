@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { noise3, surfaceColor, isLand, cloudAlpha, RING } from "../../src/map/surface.js";
+import { noise3, surfaceColor, isLand, cloudAlpha, RING, ringColor, CLOUD } from "../../src/map/surface.js";
 
 const sphere = (n) => Array.from({ length: n }, (_, i) => { // Fibonacci sphere
   const z = 1 - (2 * i + 1) / n, r = Math.sqrt(1 - z * z), a = i * 2.39996;
@@ -37,4 +37,13 @@ it("keeps clouds partial and moving", () => {
 it("returns a colour for every body", () => {
   for (const id of ["sun","mercury","venus","earth","moon","mars","jupiter","saturn","uranus","neptune"])
     expect(Number.isInteger(surfaceColor(id, { x: 0, y: 0.6, z: 0.8 }))).toBe(true);
+});
+it("shades Saturn's ring: inner brighter than outer, gap dark", () => {
+  const sum = (c) => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
+  const inner = ringColor((RING.inner + RING.gapIn) / 2, 1), outer = ringColor((RING.gapOut + RING.outer) / 2, 1);
+  const gap = ringColor((RING.gapIn + RING.gapOut) / 2, 1);
+  expect(ringColor(1.5, 3)).toBe(ringColor(1.5, 3));
+  expect(sum(inner)).toBeGreaterThan(sum(outer));
+  expect(sum(gap)).toBeLessThan(sum(outer) / 2);
+  expect(CLOUD.alpha).toBeGreaterThan(0); expect(CLOUD.alpha).toBeLessThanOrEqual(1);
 });
