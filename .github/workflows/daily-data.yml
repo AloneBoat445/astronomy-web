@@ -28,4 +28,6 @@ jobs:
           git add src/data
           git diff --cached --quiet && echo "no changes" && exit 0
           git commit -m "data: daily refresh"
+          # ดึงงานล่าสุดก่อน push กันชนกับ commit อื่น
+          git pull --rebase origin "${GITHUB_REF_NAME}"
           git push
