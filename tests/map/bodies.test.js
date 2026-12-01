@@ -6,7 +6,7 @@ import { findDestination } from "../../src/map/search.js";
 import { PLANETS } from "../../src/map/data/planets.js";
 import { AU_KM } from "../../src/map/units.js";
 import { moonSideAz, dirFrom, toWorld } from "../../src/map/frame.js";
-import { moonOffset } from "../../src/map/bodies.js";
+import { moonOffset, bodyPos } from "../../src/map/bodies.js";
 
 describe("sizes and true scale", () => {
   it("keeps believable fit proportions", () => {
@@ -79,7 +79,7 @@ describe("Moon beside Earth on arrival", () => {
   const D0 = new Date("2026-12-01T00:00:00Z");
   // fov แนวตั้งแบบเดียวกับฉาก: ไม่ต่ำกว่า 50° และมุมแนวนอนไม่ต่ำกว่า 36°
   const fovFor = (a) => Math.max(50, (2 * Math.atan(Math.tan((18 * Math.PI) / 180) / a) * 180) / Math.PI);
-  it("keeps the Moon in frame and not behind Earth for every Moon longitude", () => {
+  it("keeps the Moon in frame, not behind Earth, seen from the sunlit side, for every Moon longitude", () => {
     const earth = findDestination("earth");
     for (const aspect of [16 / 9, 390 / 844]) {
       const fov = fovFor(aspect);
@@ -89,15 +89,21 @@ describe("Moon beside Earth on arrival", () => {
           // วันที่ที่ลองจิจูดดวงจันทร์ต่างกันทีละ ~15°
           const date = new Date(D0.getTime() + (deg / 13.176396) * 864e5);
           const off = toWorld(moonOffset(date, R));
-          const dir = dirFrom(moonSideAz(off, dist, aspect, fov, EL), EL);
+          // ทิศจากโลกไปดวงอาทิตย์ (แนวนอน)
+          const ep = toWorld(bodyPos("earth", date)), el = Math.hypot(ep.x, ep.z);
+          const sun = { x: -ep.x / el, z: -ep.z / el };
+          const dir = dirFrom(moonSideAz(off, dist, aspect, fov, EL, sun), EL);
+          // มองจากฝั่งกลางวันของโลก
+          expect(dir.x * sun.x + dir.z * sun.z).toBeGreaterThan(0);
           const m = proj(off, dir, dist, fov, aspect);
           expect(m.depth).toBeGreaterThan(0);
           expect(Math.abs(m.x)).toBeLessThan(0.8);
           expect(Math.abs(m.y)).toBeLessThan(0.8);
-          // ไม่ถูกโลกบัง: ห่างจากเส้นมองโลกเกินรัศมีโลก (เทียบที่ความลึกของดวงจันทร์) อย่างชัดเจน
+          // ไม่ถูกโลกบัง: จานโลกกับจานดวงจันทร์บนจอห่างกันอย่างน้อย 0.1 ของครึ่งจอ
           const sep = Math.hypot(m.x * aspect, m.y);
-          const earthR = er / dist / Math.tan((fov * Math.PI) / 360);
-          expect(sep).toBeGreaterThan(2 * earthR + 0.1);
+          const t = Math.tan((fov * Math.PI) / 360);
+          const earthR = er / dist / t, moonR = radiusAt(1740, s) / m.depth / t;
+          expect(sep).toBeGreaterThan(earthR + moonR + 0.1);
         }
       }
     }

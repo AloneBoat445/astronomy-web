@@ -40,13 +40,23 @@ const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z
 // มุม az ให้ดวงจันทร์อยู่ข้างโลกบนจอ (ไม่อยู่หน้า/หลังโลก)
 // off = เวกเตอร์โลก→ดวงจันทร์ (พิกัดโลกของ Three), dist = ระยะกล้องจากโลก
 // ลองทุก 5° เลือกที่ดวงจันทร์ห่างโลกบนจอมากสุด แต่ยังอยู่ในกรอบ (|x| < 0.45, |y| < 0.6 ของครึ่งจอ)
-export function moonSideAz(off, dist, aspect, fovDeg, el) {
+// sun = ทิศโลก→ดวงอาทิตย์ {x, z}: เลือกเฉพาะมุมฝั่งกลางวันก่อน ถ้าไม่มีเลยใช้กฎเดิม
+export function moonSideAz(off, dist, aspect, fovDeg, el, sun = null) {
+  if (sun) {
+    const az = pickAz(off, dist, aspect, fovDeg, el, sun);
+    if (az != null) return az;
+  }
+  return pickAz(off, dist, aspect, fovDeg, el, null) ?? Math.atan2(off.x, off.z) + Math.PI / 2;
+}
+
+function pickAz(off, dist, aspect, fovDeg, el, sun) {
   const t = Math.tan((fovDeg / 2) * RAD);
   const start = Math.atan2(off.x, off.z) + Math.PI / 2; // เริ่มที่มองตั้งฉากกับแนวโลก–ดวงจันทร์
-  let best = start, top = -Infinity;
+  let best = null, top = -Infinity;
   for (let k = 0; k < 72; k++) {
     const az = start + k * 5 * RAD;
     const d = dirFrom(az, el);
+    if (sun && d.x * sun.x + d.z * sun.z <= 0) continue; // ฝั่งกลางคืน
     const f = { x: -d.x, y: -d.y, z: -d.z };
     const rl = Math.hypot(d.x, d.z) || 1;
     const r = { x: d.z / rl, y: 0, z: -d.x / rl }; // f × ขึ้น

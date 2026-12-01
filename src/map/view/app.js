@@ -134,7 +134,9 @@ function run(root, createScene, onLost) {
     const e = sc.pos("earth"), m = sc.pos("moon");
     const { w, h } = size();
     const off = { x: m.x - e.x, y: m.y - e.y, z: m.z - e.z };
-    return moonSideAz(off, arrivalDist(findDestination("earth"), S), w / h, sc.fov, EL);
+    const el = Math.hypot(e.x, e.z) || 1;
+    const sun = { x: -e.x / el, z: -e.z / el }; // ทิศโลก→ดวงอาทิตย์
+    return moonSideAz(off, arrivalDist(findDestination("earth"), S), w / h, sc.fov, EL, sun);
   }
   // มุม az ระหว่าง warp: หมุนทางสั้นจาก az ไป az1 ตาม k (0..1)
   const azAt = (w, k) => {
