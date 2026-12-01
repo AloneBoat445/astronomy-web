@@ -1,1 +1,58 @@
-[]
+[
+  {
+    "name": "(2019 XF2)",
+    "diameterMax": 22.5964377109,
+    "missKm": 1189881.052830532,
+    "hazardous": false,
+    "date": "2026-12-04"
+  },
+  {
+    "name": "(2013 BW15)",
+    "diameterMax": 49.435619262,
+    "missKm": 8346882.944056355,
+    "hazardous": false,
+    "date": "2026-12-04"
+  },
+  {
+    "name": "(2012 XM145)",
+    "diameterMax": 494.3561926196,
+    "missKm": 9633247.262821684,
+    "hazardous": false,
+    "date": "2026-12-03"
+  },
+  {
+    "name": "(2019 VS5)",
+    "diameterMax": 135.5314169419,
+    "missKm": 10320977.663278889,
+    "hazardous": false,
+    "date": "2026-12-07"
+  },
+  {
+    "name": "480883 (2001 YE4)",
+    "diameterMax": 392.6810818086,
+    "missKm": 10693016.331168853,
+    "hazardous": true,
+    "date": "2026-12-01"
+  },
+  {
+    "name": "(2006 VG13)",
+    "diameterMax": 303.4170480479,
+    "missKm": 12286643.036199894,
+    "hazardous": true,
+    "date": "2026-12-04"
+  },
+  {
+    "name": "499582 (2010 TH19)",
+    "diameterMax": 465.6289548051,
+    "missKm": 13004033.144197123,
+    "hazardous": true,
+    "date": "2026-12-02"
+  },
+  {
+    "name": "(2018 WE2)",
+    "diameterMax": 40.1827799216,
+    "missKm": 15321784.763574071,
+    "hazardous": false,
+    "date": "2026-12-04"
+  }
+]

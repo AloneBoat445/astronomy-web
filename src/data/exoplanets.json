@@ -1,1 +1,74 @@
-[]
+[
+  {
+    "name": "TOI-1758 b",
+    "hostStar": "TOI-1758",
+    "radiusEarth": 3.62,
+    "distanceLy": 315.14
+  },
+  {
+    "name": "TOI-1269 c",
+    "hostStar": "TOI-1269",
+    "radiusEarth": 2.22999162,
+    "distanceLy": 561.44
+  },
+  {
+    "name": "EPIC 211822797 b",
+    "hostStar": "EPIC 211822797",
+    "radiusEarth": 1.92,
+    "distanceLy": 607.29
+  },
+  {
+    "name": "Kepler-81 b",
+    "hostStar": "Kepler-81",
+    "radiusEarth": 2.42,
+    "distanceLy": 1135.97
+  },
+  {
+    "name": "Kepler-1040 b",
+    "hostStar": "Kepler-1040",
+    "radiusEarth": 2.08,
+    "distanceLy": 1572.46
+  },
+  {
+    "name": "Kepler-607 c",
+    "hostStar": "Kepler-607",
+    "radiusEarth": 2.76001201,
+    "distanceLy": 1693.15
+  },
+  {
+    "name": "Kepler-257 d",
+    "hostStar": "Kepler-257",
+    "radiusEarth": 4.95,
+    "distanceLy": 2544.85
+  },
+  {
+    "name": "Kepler-583 b",
+    "hostStar": "Kepler-583",
+    "radiusEarth": 2.28,
+    "distanceLy": 2828.66
+  },
+  {
+    "name": "Kepler-272 d",
+    "hostStar": "Kepler-272",
+    "radiusEarth": 2.25,
+    "distanceLy": 2901.51
+  },
+  {
+    "name": "Kepler-150 c",
+    "hostStar": "Kepler-150",
+    "radiusEarth": 3.69,
+    "distanceLy": 2906.35
+  },
+  {
+    "name": "Kepler-343 b",
+    "hostStar": "Kepler-343",
+    "radiusEarth": 2.41,
+    "distanceLy": 3024.1
+  },
+  {
+    "name": "Kepler-374 b",
+    "hostStar": "Kepler-374",
+    "radiusEarth": 1.03,
+    "distanceLy": 4127.86
+  }
+]
