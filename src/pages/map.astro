@@ -35,7 +35,7 @@ import Base from "../layouts/Base.astro";
   #map-root {
     position: relative;
     height: calc(100svh - var(--nav-h, 64px));
-    min-height: 420px;
+    min-height: 0; /* ไม่บังคับ 420px: จอแนวนอนเตี้ยจะได้ไม่โดนตัดปุ่มเวลา */
     overflow: hidden;
     background: var(--bg);
     display: grid;
