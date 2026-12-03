@@ -4,6 +4,8 @@ import apodImage from "./fixtures/apod-image.json";
 import apodVideo from "./fixtures/apod-video.json";
 import sbdb from "./fixtures/sbdb.json";
 import sbdbPhys from "./fixtures/sbdb-phys.json";
+import { mergeSystems } from "../src/map/stars.js";
+import { STARS } from "../src/map/data/stars.js";
 import exoRows from "./fixtures/exoplanets.json";
 import proximaB from "./fixtures/exo-proxima-b.json";
 import neo from "./fixtures/neows.json";
@@ -93,7 +95,8 @@ describe("parseExoplanets", () => {
   it("turns missing numbers into null, never NaN or 0", () => {
     const row = { ...proximaB, pl_rade: null, pl_orbsmax: "", st_teff: undefined, ra: "abc", st_spectype: "", discoverymethod: null };
     delete row.disc_year;
-    const [p] = parseExoplanets([row]);
+    // แถวดีอีกแถวให้ผ่านเงื่อนไขขั้นต่ำ
+    const p = parseExoplanets([row, { ...proximaB, pl_name: "Good b" }]).find((x) => x.name === "Proxima Cen b");
     for (const k of ["radiusEarth", "orbitAu", "starTempK", "ra", "discYear", "spectralType", "discMethod"]) {
       expect(p[k]).toBeNull();
     }
@@ -102,8 +105,8 @@ describe("parseExoplanets", () => {
   it("keeps only the 12 nearest systems, sorted by distance then period", () => {
     const rows = [];
     for (let h = 1; h <= 15; h++) {
-      rows.push({ ...proximaB, hostname: `H${h}`, pl_name: `H${h} b`, sy_dist: h, pl_orbper: 10 });
-      if (h % 2) rows.push({ ...proximaB, hostname: `H${h}`, pl_name: `H${h} c`, sy_dist: h, pl_orbper: 5 });
+      rows.push({ ...proximaB, hostname: `H${h}`, pl_name: `H${h} b`, sy_dist: h, sy_plx: null, pl_orbper: 10 });
+      if (h % 2) rows.push({ ...proximaB, hostname: `H${h}`, pl_name: `H${h} c`, sy_dist: h, sy_plx: null, pl_orbper: 5 });
     }
     const out = parseExoplanets(rows.reverse());
     expect(new Set(out.map((p) => p.hostStar)).size).toBe(12);
@@ -124,7 +127,7 @@ describe("parseExoplanets", () => {
   it("ranks systems by parallax distance", () => {
     const rows = [
       { ...proximaB, pl_name: "Far b", hostname: "Far", sy_dist: 1.0, sy_plx: 100 },
-      ...Array.from({ length: 12 }, (_, i) => ({ ...proximaB, pl_name: `N${i} b`, hostname: `N${i}`, sy_dist: 2 + i / 10 })),
+      ...Array.from({ length: 12 }, (_, i) => ({ ...proximaB, pl_name: `N${i} b`, hostname: `N${i}`, sy_dist: 2 + i / 10, sy_plx: null })),
     ];
     const out = parseExoplanets(rows);
     expect(out.map((p) => p.hostStar)).not.toContain("Far");
@@ -133,6 +136,27 @@ describe("parseExoplanets", () => {
     expect(() => parseExoplanets({})).toThrow("bad exoplanets");
     expect(() => parseExoplanets([])).toThrow("bad exoplanets");
     expect(() => parseExoplanets([{ pl_name: "" }])).toThrow("bad exoplanets");
+  });
+  it("throws when no row has finite ra, dec and distance", () => {
+    const { ra, dec, ...noPos } = proximaB;
+    expect(() => parseExoplanets([noPos])).toThrow("bad exoplanets");
+    expect(() => parseExoplanets([{ ...proximaB, ra: "abc" }])).toThrow("bad exoplanets");
+    expect(() => parseExoplanets([{ ...proximaB, sy_dist: null, sy_plx: null }])).toThrow("bad exoplanets");
+    expect(parseExoplanets([noPos, proximaB])).toHaveLength(2); // มีแถวดีอย่างน้อย 1 แถวก็ผ่าน
+  });
+  it("end to end: junk rows never reach the map as NaN", () => {
+    const { ra, ...noRa } = proximaB;
+    const rows = [
+      { pl_name: "Old b", hostname: "Old", distance: 5 }, // รูปแบบเก่า
+      { ...noRa, pl_name: "NoRa b", hostname: "NoRa" },
+      { ...proximaB, pl_name: "Nan b", hostname: "Nan", ra: "NaN", dec: "NaN", sy_dist: "NaN", sy_plx: "NaN" },
+      proximaB,
+    ];
+    const sys = mergeSystems(STARS, parseExoplanets(rows));
+    expect(JSON.stringify(sys)).not.toMatch(/NaN|Infinity/);
+    const px = sys.find((s) => s.id === "proxima-centauri");
+    expect(px.planets.map((p) => p.name)).toEqual(["Proxima Cen b"]);
+    for (const s of sys) for (const k of ["x", "y", "z"]) expect(Number.isFinite(s.pos[k]), `${s.id} ${k}`).toBe(true);
   });
 });
 

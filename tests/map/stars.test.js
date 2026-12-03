@@ -5,7 +5,16 @@ import {
 } from "../../src/map/stars.js";
 import { STARS } from "../../src/map/data/stars.js";
 import { AU_PER_LY } from "../../src/map/units.js";
-import exo from "../../src/data/exoplanets.json";
+import live from "../../src/data/exoplanets.json";
+import { parseExoplanets } from "../../src/lib/parse.js";
+import proximaB from "../fixtures/exo-proxima-b.json";
+
+// ข้อมูลคงที่จาก fixture (ไม่พึ่งไฟล์ที่บอตเขียนทับรายวัน)
+const exo = parseExoplanets([
+  proximaB,
+  { ...proximaB, pl_name: "Proxima Cen d", pl_rade: 0.692, pl_orbsmax: 0.02881, pl_orbper: 5.12338, disc_year: 2025 },
+  { ...proximaB, pl_name: "Barnard's star b", hostname: "Barnard's star", ra: 269.45, dec: 4.69, sy_dist: 1.83, sy_plx: 546.98, pl_orbper: 3.15 },
+]);
 
 const RAD = Math.PI / 180;
 const EPS = 23.4393 * RAD;
@@ -165,6 +174,20 @@ describe("mergeSystems", () => {
   });
 });
 
+describe("live archive file (shape only)", () => {
+  it("rows are usable and merge into unique ids", () => {
+    expect(live.length).toBeGreaterThan(0);
+    for (const r of live) {
+      expect(r.name).toBeTruthy();
+      for (const k of ["ra", "dec", "distanceLy"]) expect(Number.isFinite(r[k]), `${r.name} ${k}`).toBe(true);
+    }
+    const all = mergeSystems(STARS, live);
+    const ids = all.flatMap((s) => [s.id, ...s.planets.map((p) => p.id)]);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(all.reduce((n, s) => n + s.planets.length, 0)).toBe(live.length);
+  });
+});
+
 describe("systemLayout", () => {
   const sys = mergeSystems([], [
     rec({ name: "F b", hostStar: "F", orbitAu: 0.0485, starRadiusSun: 0.15 }),
@@ -198,7 +221,7 @@ describe("systemLayout", () => {
       expect(l.companion.r).toBeGreaterThan(0);
       expect(l.starR + l.companion.r).toBeLessThan(l.companion.offsetAu);
     }
-    expect(systemLayout(all.find((x) => x.id === "ross-128")).companion).toBeUndefined();
+    expect(systemLayout(all.find((x) => x.id === "proxima-centauri")).companion).toBeUndefined();
   });
   it("every real system obeys the rules", () => {
     for (const s of mergeSystems(STARS, exo)) {

@@ -1,6 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { cardInfo } from "../../src/map/card.js";
-import { findDestination, ALL } from "../../src/map/search.js";
+import { findDestination, ALL as LIVE } from "../../src/map/search.js";
+import { DESTINATIONS } from "../../src/map/data/destinations.js";
+import { STARS } from "../../src/map/data/stars.js";
+import { mergeSystems, starDestinations } from "../../src/map/stars.js";
+import { parseExoplanets } from "../../src/lib/parse.js";
+import proximaB from "../fixtures/exo-proxima-b.json";
+
+// ข้อมูลคงที่จาก fixture (ไม่พึ่งไฟล์ที่บอตเขียนทับรายวัน)
+const rows = [proximaB, { ...proximaB, pl_name: "Proxima Cen d", pl_rade: 0.692, pl_orbsmax: 0.02881, pl_orbper: 5.12338, disc_year: 2025 }];
+const ALL = [...DESTINATIONS, ...starDestinations(mergeSystems(STARS, parseExoplanets(rows)))];
 
 const d = new Date(Date.UTC(2026, 11, 3));
 const row = (c, key) => c.rows.find((r) => r.key === key);
@@ -61,5 +70,18 @@ describe("cardInfo — stars layer", () => {
     const s = cardInfo(find("sun"), d);
     expect(s.name).toBe("Sun");
     expect(row(s, "dist").value).toMatch(/AU|km/);
+  });
+});
+
+describe("cardInfo — live archive file (shape only)", () => {
+  it("every exoplanet card has well-formed rows", () => {
+    const planets = LIVE.filter((x) => x.kind === "exoplanet");
+    expect(planets.length).toBeGreaterThan(0);
+    for (const p of planets) {
+      const c = cardInfo(p, d);
+      expect(row(c, "radius").value, p.id).toMatch(/^\d[\d.,]* × Earth$|^unknown$/);
+      expect(row(c, "period").value, p.id).toMatch(/^\d[\d.,]* days$|^unknown$/);
+      expect(row(c, "orbit").value, p.id).toMatch(/^\d[\d.,]* AU$|^unknown$/);
+    }
   });
 });

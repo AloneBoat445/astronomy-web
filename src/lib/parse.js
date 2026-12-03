@@ -96,7 +96,9 @@ export function parseExoplanets(rows) {
         discMethod: str(r.discoverymethod) || null,
       };
     });
-  if (planets.length === 0) throw new Error("bad exoplanets");
+  // ต้องมีอย่างน้อย 1 แถวที่แผนที่ใช้ได้ (มี ra, dec, ระยะ) ไม่งั้นเก็บไฟล์เก่าไว้
+  const ok = (p) => p.ra !== null && p.dec !== null && p.distanceLy !== null;
+  if (!planets.some(ok)) throw new Error("bad exoplanets");
   return nearestSystems(planets);
 }
 
