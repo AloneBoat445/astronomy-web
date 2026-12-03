@@ -1,13 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { toWorld, dirFrom, azEl, fitDistance, overviewDist, dist3 } from "../../src/map/frame.js";
+import { toWorld, dirFrom, azEl, fitDistance, overviewDist, dist3, sideAz } from "../../src/map/frame.js";
 import {
   fitRadius, drawRadius, arrivalDist, moonDrawDist, moonLongitude, moonOffset,
   bodyPos, distanceFromEarthKm, orbitPoints, MOON_KM, VISITOR_R,
 } from "../../src/map/bodies.js";
-import { declutter, labelPriority, labelSpots } from "../../src/map/declutter.js";
-import { parseHash, hashFor } from "../../src/map/route.js";
+import { declutter, labelPriority, labelSpots, skyFlux } from "../../src/map/declutter.js";
+import { parseHash, hashFor, routeId, layerOf } from "../../src/map/route.js";
 import { cardInfo, JPL_POS, JPL_SBDB } from "../../src/map/card.js";
-import { findDestination, DESTINATIONS } from "../../src/map/search.js";
+import { findDestination, DESTINATIONS, ALL, STAR_DESTS } from "../../src/map/search.js";
+import { listGroups } from "../../src/map/view/ui.js";
 import { PLANETS } from "../../src/map/data/planets.js";
 import { AU_KM } from "../../src/map/units.js";
 
@@ -36,6 +37,21 @@ describe("frame", () => {
     expect(fitDistance(62, 50, 1, 25)).toBeCloseTo(2 * fitDistance(31, 50, 1, 25), 9);
     // 90° fov, ภาพจัตุรัส, มองจากระนาบ: ด้านข้างพอดี R
     expect(fitDistance(10, 90, 1, 0, 1)).toBeCloseTo(10, 9);
+  });
+});
+
+describe("sideAz", () => {
+  const ang = (az, off) => {
+    const d = dirFrom(az, 0), l = Math.hypot(off.x, off.z);
+    return (Math.acos((d.x * off.x + d.z * off.z) / l) * 180) / Math.PI;
+  };
+  it("puts the camera 75° from the direction to the object, on the side nearer the current az", () => {
+    const off = { x: 1, y: 0.2, z: 1 };
+    for (const az of [0, 1, 2, -2.5]) expect(ang(sideAz(off, az), off)).toBeCloseTo(75, 9);
+    const base = Math.atan2(1, 1);
+    expect(sideAz(off, base + 1)).toBeCloseTo(base + (75 * Math.PI) / 180, 12);
+    expect(sideAz(off, base - 1)).toBeCloseTo(base - (75 * Math.PI) / 180, 12);
+    expect(ang(sideAz(off, 0, 90), off)).toBeCloseTo(90, 9);
   });
 });
 
@@ -92,6 +108,33 @@ describe("bodies", () => {
 
 describe("declutter", () => {
   const box = (id, x, pri) => ({ id, spots: [{ x, y: 0 }], w: 40, h: 14, pri });
+  it("stars layer: anchor > named bundled stars > planet hosts (proper names first) > planets", () => {
+    const f = (id) => labelPriority(findDestination(id, ALL));
+    expect(f("solar-system")).toBeLessThan(f("sirius"));
+    expect(Math.floor(f("sirius"))).toBe(Math.floor(f("alpha-centauri")));
+    expect(Math.floor(f("betelgeuse"))).toBe(Math.floor(f("sirius")));
+    expect(f("sirius")).toBeLessThan(f("proxima-centauri")); // ดาวรวมมาที่มีดาวเคราะห์ = กลุ่มดาวมีดาวเคราะห์
+    expect(Math.floor(f("proxima-centauri"))).toBe(Math.floor(f("epsilon-eridani")));
+    expect(Math.floor(f("epsilon-eridani"))).toBe(Math.floor(f("tau-ceti")));
+    expect(f("epsilon-eridani")).toBeLessThan(f("lalande-21185"));
+    expect(f("gj-1061")).toBeLessThan(f("gj-1061-b"));
+    expect(f("lalande-21185")).toBeLessThan(f("proxima-cen-b"));
+    // กลุ่มเดียวกัน: สว่างบนฟ้ากว่าได้ก่อน แต่ไม่ข้ามกลุ่ม
+    expect(f("sirius")).toBeLessThan(f("alpha-centauri"));
+    expect(f("alpha-centauri")).toBeLessThan(2);
+    expect(f("epsilon-eridani")).toBeLessThan(f("proxima-centauri"));
+    expect(f("proxima-centauri")).toBeLessThan(3);
+    expect(Math.floor(f("gj-1061"))).toBe(3);
+  });
+  it("skyFlux: R²T⁴/d², 0 when a value is missing", () => {
+    expect(skyFlux({ star: { radiusSun: 1, tempK: 5772 }, distanceLy: 1 })).toBeCloseTo(1, 12);
+    expect(skyFlux({ star: { radiusSun: 2, tempK: 5772 }, distanceLy: 2 })).toBeCloseTo(1, 12);
+    expect(skyFlux({ star: { radiusSun: null, tempK: 5772 }, distanceLy: 2 })).toBe(0);
+    expect(skyFlux(null)).toBe(0);
+    // วัตถุชั้นสุริยะยังเรียงแบบเดิม
+    expect(labelPriority(findDestination("sun"))).toBe(labelPriority("star"));
+    expect(labelPriority(findDestination("moon"))).toBe(labelPriority("moon"));
+  });
   it("ranks sun > planet > moon > visitor", () => {
     const ks = ["star", "planet", "moon", "visitor"].map(labelPriority);
     expect([...ks].sort((a, b) => a - b)).toEqual(ks);
@@ -128,6 +171,15 @@ describe("declutter", () => {
     expect(t).toEqual({ x: 80, y: 70 });
     expect(b).toEqual({ x: 80, y: 116 });
   });
+  it("labelSpots can add four diagonal spots after the usual four", () => {
+    expect(labelSpots(100, 100, 10, 40, 14, 6)).toHaveLength(4);
+    const s = labelSpots(100, 100, 10, 40, 14, 6, true);
+    expect(s).toHaveLength(8);
+    expect(s.slice(0, 4)).toEqual(labelSpots(100, 100, 10, 40, 14, 6));
+    const k = 16 * 0.7;
+    expect(s[4]).toEqual({ x: 100 + k, y: 100 - k - 14 }); // ขวาบน
+    expect(s[7]).toEqual({ x: 100 - k - 40, y: 100 + k }); // ซ้ายล่าง
+  });
 });
 
 describe("route", () => {
@@ -137,6 +189,53 @@ describe("route", () => {
     expect(parseHash("#/map/Mars")).toBe("mars");
     for (const h of ["", "#", "#/map/", "#/map/a/b", "#mars", null, "#/map/<x>"]) expect(parseHash(h)).toBeNull();
     expect(hashFor("mars")).toBe("#/map/mars");
+  });
+  it("routeId: known ids, planet-like ids fall back to host then overview, others to the solar view", () => {
+    expect(routeId("mars", ALL)).toBe("mars");
+    expect(routeId("sun", ALL)).toBe("sun");
+    expect(routeId("solar-system", ALL)).toBe("solar-system");
+    expect(routeId("proxima-cen-b", ALL)).toBe("proxima-cen-b");
+    expect(routeId("stars-overview", ALL)).toBe("stars-overview");
+    expect(routeId("proxima-cen-z", ALL)).toBe("proxima-centauri"); // ดาวเคราะห์หายไป → ดาวแม่
+    expect(routeId("does-not-exist-b", ALL)).toBe("stars-overview");
+    expect(routeId("pluto", ALL)).toBeNull(); // แบบเฟส 1: ภาพรวมระบบสุริยะ
+    expect(routeId(null, ALL)).toBeNull();
+    expect(routeId("", ALL)).toBeNull();
+  });
+  it("layerOf: stars ids and the stars overview are in the stars layer; solar-system opens the solar overview", () => {
+    expect(layerOf("mars", ALL)).toBe("solar");
+    expect(layerOf("sun", ALL)).toBe("solar");
+    expect(layerOf("solar-system", ALL)).toBe("solar");
+    expect(layerOf("stars-overview", ALL)).toBe("stars");
+    expect(layerOf("sirius", ALL)).toBe("stars");
+    expect(layerOf("proxima-cen-b", ALL)).toBe("stars");
+    expect(layerOf("pluto", ALL)).toBe("solar");
+  });
+});
+
+describe("listGroups", () => {
+  const g = listGroups(ALL);
+  it("adds Nearby stars after Interstellar visitors", () => {
+    expect(g.map((x) => x.title)).toEqual(["Star", "Planets", "Moon", "Interstellar visitors", "Nearby stars"]);
+    const solar = g.slice(0, 4).flatMap((x) => x.items.map((i) => i.id));
+    expect(solar.sort()).toEqual(DESTINATIONS.map((d) => d.id).sort());
+  });
+  it("lists systems by distance with their planets indented under them", () => {
+    const n = g[4].items;
+    expect(n.map((i) => i.id)).toEqual(STAR_DESTS.map((d) => d.id));
+    expect(n[0]).toMatchObject({ id: "solar-system", sub: false });
+    const sys = STAR_DESTS.filter((d) => d.kind !== "exoplanet");
+    const dist = sys.map((d) => d.system.distanceLy);
+    expect([...dist].sort((a, b) => a - b)).toEqual(dist);
+    n.forEach((it, i) => {
+      const d = STAR_DESTS[i];
+      expect(it.sub).toBe(d.kind === "exoplanet");
+      if (it.sub) {
+        // อยู่ใต้ดาวแม่ของตัวเอง
+        const host = STAR_DESTS.slice(0, i).reverse().find((x) => x.kind !== "exoplanet");
+        expect(host.id).toBe(d.hostId);
+      }
+    });
   });
 });
 
@@ -204,6 +303,19 @@ describe("overviewDist", () => {
     const free = overviewDist(31, 50, 800, 600, ins);
     const cut = overviewDist(31, 50, 800, 600, { l: 300, r: 0, t: 0, b: 0 });
     expect(cut).toBeGreaterThan(free);
+  });
+});
+
+describe("fallbackId", () => {
+  it("shows the routed card, the Sun for overviews and unknown ids", async () => {
+    const { fallbackId } = await import("../../src/map/view/fallback.js");
+    expect(fallbackId("sirius")).toBe("sirius");
+    expect(fallbackId("proxima-cen-z")).toBe("proxima-centauri");
+    expect(fallbackId("does-not-exist-b")).toBe("sun");
+    expect(fallbackId("stars-overview")).toBe("sun");
+    expect(fallbackId("pluto")).toBe("sun");
+    expect(fallbackId(null)).toBe("sun");
+    expect(fallbackId("solar-system")).toBe("solar-system");
   });
 });
 

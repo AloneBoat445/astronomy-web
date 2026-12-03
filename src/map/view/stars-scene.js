@@ -298,6 +298,7 @@ export function createStarsScene(canvas, { date, systems }) {
     controls.dispose();
     for (const x of disposables) x.dispose?.();
     renderer.dispose();
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); // คืนบริบท WebGL ทันที (มีสองฉาก)
   }
 
   return {

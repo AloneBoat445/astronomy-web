@@ -1,6 +1,7 @@
 // ชั้นของแผนที่ (solar = AU, stars = ly) — คณิตล้วน ไม่มี Three.js
 import { planWarp, poseAt, warpDuration } from "./warp.js";
-import { AU_PER_LY } from "./units.js";
+import { AU_PER_LY, AU_KM, LY_KM } from "./units.js";
+import { bodyPos } from "./bodies.js";
 
 export const LAYERS = {
   solar: { unit: "AU", extent: 50 },
@@ -96,4 +97,53 @@ export function clipFor(dist, layer) {
     near: Math.max(FLOOR[layer], dist * 0.01),
     far: Math.max(FAR[layer], dist * 1e5),
   };
+}
+
+const clampT = (cross, t) => (Number.isFinite(t) ? Math.min(cross.duration, Math.max(0, t)) : 0);
+
+// น้ำหนักของชั้นปลายทางตอนครอสเฟด: 0 → 0.5 (จุดส่งต่อ) → 1; ลดการเคลื่อนไหว = ตัดตอนกึ่งกลาง
+export function mixAt(cross, t) {
+  if (cross.legs.length === 1) return 1;
+  const tt = clampT(cross, t);
+  const after = tt >= cross.fadeAt;
+  if (cross.reduced) return after ? 1 : 0;
+  const { fade } = crossPoseAt(cross, tt);
+  return after ? 1 - fade / 2 : fade / 2;
+}
+
+// ท่ากล้อง (เป้า + ระยะ) ในอีกชั้น: ดวงอาทิตย์เป็นจุดกำเนิดของทั้งสองชั้น
+export function convertPose(p, from, to) {
+  const k = toLayer(1, from, to);
+  return { target: { x: p.target.x * k, y: p.target.y * k, z: p.target.z * k }, dist: p.dist * k };
+}
+
+const KM = { solar: AU_KM, stars: LY_KM };
+const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+// ส่วนของทางที่เป้าเลื่อนไปแล้ว (0..1) นับเป็นกม.จริงของทุกขา
+export function crossDone(cross, t) {
+  const tt = clampT(cross, t);
+  if (cross.reduced && cross.legs.length > 1) return tt >= cross.fadeAt ? 1 : 0; // ขานิ่ง: ตัดตอนจอมืด
+  const spans = cross.legs.map((l) => d3(l.plan.from.target, l.plan.to.target) * KM[l.layer]);
+  const total = spans.reduce((a, b) => a + b, 0);
+  if (!(total > 0)) return 1;
+  const i = cross.legs.length > 1 && tt >= cross.fadeAt ? 1 : 0;
+  const leg = cross.legs[i];
+  const p = crossPoseAt(cross, tt);
+  const done = spans.slice(0, i).reduce((a, b) => a + b, 0) +
+    Math.min(spans[i], d3(p.target, leg.plan.from.target) * KM[leg.layer]);
+  return Math.min(1, done / total);
+}
+
+const O = () => ({ x: 0, y: 0, z: 0 });
+// ตำแหน่งจริง (กม., กรอบ ecliptic) ของจุดหมาย: ดาว = ระยะจริง (ดาวขอบก็ด้วย), ดาวเคราะห์นอกระบบ = ดาวแม่
+export function realKm(dest, date) {
+  if (!dest || dest.kind === "anchor") return O();
+  if (dest.layer === "stars") {
+    const p = dest.system.pos, r = Math.hypot(p.x, p.y, p.z);
+    const k = r > 0 ? (dest.system.distanceLy * LY_KM) / r : 0;
+    return { x: p.x * k, y: p.y * k, z: p.z * k };
+  }
+  const p = bodyPos(dest.id, date);
+  return p ? { x: p.x * AU_KM, y: p.y * AU_KM, z: p.z * AU_KM } : O();
 }

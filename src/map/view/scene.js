@@ -307,18 +307,28 @@ export function createScene(canvas, { date }) {
     if (clouds.wait >= 0.5) { clouds.wait = 0; setClouds(clouds.t); }
   }
 
-  const render = () => renderer.render(scene, camera);
+  let shown = true;
+  const render = () => { if (shown) renderer.render(scene, camera); };
+
+  // ครอสเฟดกับชั้นดาวใกล้: ซ่อน canvas (ไม่วาด) / ปรับความทึบ
+  function setVisible(v) {
+    shown = !!v;
+    canvas.style.visibility = shown ? "" : "hidden";
+  }
+  const setOpacity = (a) => { canvas.style.opacity = String(Math.min(1, Math.max(0, a))); };
 
   function dispose() {
     controls.dispose();
     for (const x of disposables) x.dispose?.();
     renderer.dispose();
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); // คืนบริบท WebGL ทันที (มีสองฉาก)
   }
 
   return {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
     setDate, setScale, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose,
+    setVisible, setOpacity,
     get size() { return { w: rig.w, h: rig.h }; },
   };
 }

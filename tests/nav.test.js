@@ -8,13 +8,15 @@ describe("navItems", () => {
     expect(new Set(hrefs).size).toBe(hrefs.length);
   });
 
-  it("lists the six sections in order", () => {
+  it("lists the seven sections in order", () => {
     expect(navItems.map((i) => i.label)).toEqual([
-      "Home", "Explore", "News", "Games", "About", "Credits",
+      "Home", "Explore", "Map", "News", "Games", "About", "Credits",
     ]);
   });
 
-  it("map stays hidden in phase 1", () => {
-    expect(navItems.some((i) => i.href === "/map/")).toBe(false);
+  it("Map links to /map/ right after Explore", () => {
+    const i = navItems.findIndex((x) => x.href === "/map/");
+    expect(navItems[i]).toEqual({ label: "Map", href: "/map/" });
+    expect(navItems[i - 1].label).toBe("Explore");
   });
 });

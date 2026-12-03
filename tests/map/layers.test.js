@@ -1,7 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { LAYERS, toLayer, planCross, crossPoseAt, clipFor } from "../../src/map/layers.js";
+import {
+  LAYERS, toLayer, planCross, crossPoseAt, clipFor, mixAt, convertPose, crossDone, realKm,
+} from "../../src/map/layers.js";
 import { planWarp } from "../../src/map/warp.js";
-import { AU_PER_LY } from "../../src/map/units.js";
+import { AU_PER_LY, AU_KM, LY_KM } from "../../src/map/units.js";
+import { findDestination, ALL } from "../../src/map/search.js";
+import { bodyPos } from "../../src/map/bodies.js";
 
 const A = { target: { x: 5.2, y: 0, z: 0 }, dist: 0.5 };
 const B = { target: { x: 3, y: 1, z: -2 }, dist: 4 };
@@ -110,5 +114,77 @@ describe("clipFor", () => {
     expect(k.near).toBeLessThan(8e-7 * 0.02);
     expect(clipFor(1, "stars").far).toBe(1e5);
     expect(clipFor(1e-9, "stars").far).toBe(1000);
+  });
+});
+
+describe("cross-fade helpers", () => {
+  const c = planCross(A, "solar", B, "stars");
+  it("mixAt: target weight 0 → 0.5 at hand-off → 1, monotonic", () => {
+    expect(mixAt(c, 0)).toBe(0);
+    expect(mixAt(c, c.fadeAt)).toBeCloseTo(0.5, 12);
+    expect(mixAt(c, c.duration)).toBe(1);
+    let last = -1;
+    for (let t = 0; t <= c.duration; t += 0.05) {
+      const m = mixAt(c, t);
+      expect(m).toBeGreaterThanOrEqual(last);
+      last = m;
+    }
+    expect(mixAt(c, c.fadeAt - 0.5)).toBe(0); // ก่อนหน้าต่างเฟด: เห็นชั้นเดียว
+    expect(mixAt(c, c.fadeAt + 0.5)).toBe(1);
+  });
+  it("mixAt: reduced = cut at the middle, same layer = 1", () => {
+    const r = planCross(A, "solar", B, "stars", { reduced: true });
+    expect(mixAt(r, 0.39)).toBe(0);
+    expect(mixAt(r, 0.41)).toBe(1);
+    expect(mixAt(planCross(A, "solar", A, "solar"), 0.3)).toBe(1);
+  });
+  it("convertPose scales target and distance between layers", () => {
+    const p = convertPose({ target: { x: AU_PER_LY, y: 0, z: -2 * AU_PER_LY }, dist: 2000 }, "solar", "stars");
+    expect(p.target.x).toBeCloseTo(1, 12);
+    expect(p.target.z).toBeCloseTo(-2, 12);
+    expect(p.dist).toBeCloseTo(2000 / AU_PER_LY, 12);
+    // ที่จุดส่งต่อ ท่ากล้องของสองชั้นตรงกัน
+    const a = crossPoseAt(c, c.fadeAt - 1e-9), b = crossPoseAt(c, c.fadeAt + 1e-9);
+    const q = convertPose(a, "solar", "stars");
+    expect(rel(q.dist, b.dist)).toBeLessThan(1e-9);
+    expect(q.target).toEqual(b.target);
+  });
+  it("crossDone: 0 → 1 by real km, tiny in the solar leg", () => {
+    expect(crossDone(c, 0)).toBe(0);
+    expect(crossDone(c, c.duration)).toBe(1);
+    // ขาแรกเลื่อนแค่ ~5.7 AU จากทั้งหมด ~4 ly
+    expect(crossDone(c, c.fadeAt - 1e-6)).toBeLessThan(1e-4);
+    expect(crossDone(c, c.fadeAt - 1e-6)).toBeGreaterThan(0);
+    let last = -1;
+    for (let t = 0; t <= c.duration; t += 0.05) {
+      const f = crossDone(c, t);
+      expect(f).toBeGreaterThanOrEqual(last - 1e-12);
+      last = f;
+    }
+    const same = planCross(A, "solar", { target: { x: 0, y: 0, z: 0 }, dist: 1 }, "solar");
+    expect(crossDone(same, same.duration / 2)).toBeGreaterThan(0);
+    expect(crossDone(planCross(A, "solar", A, "solar"), 0)).toBe(1); // ไม่ได้เลื่อน
+    const r = planCross(A, "solar", B, "stars", { reduced: true });
+    expect(crossDone(r, 0.39)).toBe(0);
+    expect(crossDone(r, 0.41)).toBe(1);
+  });
+});
+
+describe("realKm", () => {
+  const D = new Date("2026-12-01T00:00:00Z");
+  const find = (id) => findDestination(id, ALL);
+  it("solar bodies in AU, stars by their real distance (edge star too)", () => {
+    const m = realKm(find("mars"), D);
+    const b = bodyPos("mars", D);
+    expect(m.x).toBeCloseTo(b.x * AU_KM, 0);
+    const px = realKm(find("proxima-centauri"), D);
+    expect(Math.hypot(px.x, px.y, px.z) / LY_KM).toBeCloseTo(find("proxima-centauri").system.distanceLy, 9);
+    const bt = realKm(find("betelgeuse"), D);
+    expect(Math.hypot(bt.x, bt.y, bt.z) / LY_KM).toBeCloseTo(find("betelgeuse").system.distanceLy, 6);
+    expect(Math.hypot(bt.x, bt.y, bt.z) / LY_KM).toBeGreaterThan(500);
+    // ดาวเคราะห์ = ตำแหน่งดาวแม่
+    expect(realKm(find("proxima-cen-b"), D)).toEqual(px);
+    expect(realKm(find("solar-system"), D)).toEqual({ x: 0, y: 0, z: 0 });
+    expect(realKm(null, D)).toEqual({ x: 0, y: 0, z: 0 });
   });
 });

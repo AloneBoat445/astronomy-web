@@ -15,3 +15,9 @@ export function formatDistance(km) {
   if (ly < 1e6) return `${nf(ly, 2)} light-years`;
   return `${nf(ly / 1e6, 1)} million light-years`;
 }
+
+// ระยะตามชั้น: ชั้นดาวใกล้แสดงเป็นปีแสงเสมอ (ตัวบอกระยะสลับ AU → ly ตอนข้ามชั้น)
+export function formatIn(km, layer) {
+  if (layer !== "stars" || !Number.isFinite(km)) return formatDistance(km);
+  return `${nf(km / LY_KM, 2)} light-years`;
+}

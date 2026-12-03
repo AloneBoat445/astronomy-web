@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { AU_KM, LY_KM, AU_PER_LY, formatDistance } from "../../src/map/units.js";
+import { AU_KM, LY_KM, AU_PER_LY, formatDistance, formatIn } from "../../src/map/units.js";
 
 describe("units", () => {
   it("constants", () => {
@@ -15,5 +15,12 @@ describe("units", () => {
     expect(formatDistance(LY_KM * 2.5e6)).toBe("2.5 million light-years");
     expect(formatDistance(0)).toBe("0 km");
     expect(formatDistance(NaN)).toBe("—");
+  });
+  it("formatIn: stars layer always in light-years, solar as before", () => {
+    expect(formatIn(AU_KM * 1.5, "stars")).toBe("0.00 light-years");
+    expect(formatIn(LY_KM * 4.2, "stars")).toBe("4.20 light-years");
+    expect(formatIn(AU_KM * 1.5, "solar")).toBe("1.50 AU");
+    expect(formatIn(LY_KM * 4.2, "solar")).toBe("4.20 light-years");
+    expect(formatIn(NaN, "stars")).toBe("—");
   });
 });

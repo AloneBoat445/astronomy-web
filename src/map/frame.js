@@ -82,4 +82,13 @@ export function litAz(p, az) {
   return gap(a) <= gap(b) ? a : b;
 }
 
+// มุม az ที่เห็นวัตถุ off (เวกเตอร์จากเป้า, พิกัด Three) อยู่ด้านข้าง: ทิศกล้องทำมุม deg กับทิศไปวัตถุ
+// (< 90° = ค่อนมาฝั่งวัตถุ เช่นฝั่งที่ดาวแม่ส่องแสง) เลือกข้างที่ใกล้ az เดิม
+export function sideAz(off, az, deg = 75) {
+  const base = Math.atan2(off.x, off.z);
+  const gap = (a) => Math.abs(Math.atan2(Math.sin(a - az), Math.cos(a - az)));
+  const a = base + deg * RAD, b = base - deg * RAD;
+  return gap(a) <= gap(b) ? a : b;
+}
+
 export const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);

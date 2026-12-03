@@ -1,7 +1,30 @@
 // ซ่อนป้ายชื่อที่ทับกัน ตามลำดับความสำคัญ: ดวงอาทิตย์ > ดาวเคราะห์ > ดวงจันทร์ > วัตถุระหว่างดาว
-const PRI = { star: 0, planet: 1, moon: 2, visitor: 3 };
+// ชั้นดาวใกล้: ระบบสุริยะ > ดาวมีชื่อที่รวมมา (ไม่มีดาวเคราะห์) > ดาวที่มีดาวเคราะห์ (ชื่อเฉพาะก่อนเลขแคตตาล็อก) > ดาวเคราะห์นอกระบบ
+// ในกลุ่มเดียวกัน: ดาวที่สว่างบนฟ้าเรากว่าได้ก่อน (ฟลักซ์ ∝ R²T⁴/d² จากค่าจริงในข้อมูล)
+import { STARS } from "./data/stars.js";
 
-export const labelPriority = (kind) => PRI[kind] ?? 9;
+const PRI = { star: 0, planet: 1, moon: 2, visitor: 3 };
+const NAMED = new Set(STARS.map((s) => s.id));
+
+// ความสว่างเทียบดวงอาทิตย์ที่ 1 ปีแสง (ไม่รู้ค่า = 0)
+export function skyFlux(s) {
+  const r = s?.star?.radiusSun, t = s?.star?.tempK, d = s?.distanceLy;
+  if (!(r > 0 && t > 0 && d > 0)) return 0;
+  return (r * r * (t / 5772) ** 4) / (d * d);
+}
+
+function starPri(d) {
+  if (d.kind === "anchor") return 0;
+  if (d.kind === "exoplanet") return 4;
+  const hosts = d.system?.planets?.length > 0;
+  const tier = NAMED.has(d.id) && !hosts ? 1 // Sirius, Alpha Centauri, Betelgeuse
+    : /\d/.test(d.name) ? 3 : 2; // ชื่อมีตัวเลข = ชื่อแคตตาล็อก (Lalande 21185, GJ 1061)
+  return tier + 0.5 / (1 + 1000 * skyFlux(d.system)); // สว่างกว่า = เลขน้อยกว่า (ยังอยู่ในกลุ่มเดิม)
+}
+
+// รับ kind (ข้อความ) หรือจุดหมายทั้งก้อน
+export const labelPriority = (k) =>
+  typeof k === "string" ? PRI[k] ?? 9 : k?.layer === "stars" ? starPri(k) : PRI[k?.kind] ?? 9;
 
 const PAD = 2; // px เผื่อระหว่างป้าย
 const hit = (a, b) =>
@@ -9,13 +32,23 @@ const hit = (a, b) =>
 const inside = (r, W, H) => r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H;
 
 // ตำแหน่งที่ลองวางป้ายรอบจุด (cx, cy) รัศมี r: ขวา ซ้าย บน ล่าง
-export function labelSpots(cx, cy, r, w, h, gap = 6) {
+// diag = ลองมุมทแยงต่อท้ายด้วย (ชั้นดาว: ดาวหลายดวงอยู่ชิดกันบนจอมือถือ)
+export function labelSpots(cx, cy, r, w, h, gap = 6, diag = false) {
   const d = Math.max(r, 3) + gap;
-  return [
+  const out = [
     { x: cx + d, y: cy - h / 2 },
     { x: cx - d - w, y: cy - h / 2 },
     { x: cx - w / 2, y: cy - d - h },
     { x: cx - w / 2, y: cy + d },
+  ];
+  if (!diag) return out;
+  const k = d * 0.7;
+  return [
+    ...out,
+    { x: cx + k, y: cy - k - h },
+    { x: cx + k, y: cy + k },
+    { x: cx - k - w, y: cy - k - h },
+    { x: cx - k - w, y: cy + k },
   ];
 }
 
