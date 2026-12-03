@@ -111,6 +111,24 @@ describe("parseExoplanets", () => {
     expect(out[1].name).toBe("H1 b");
     expect(out.at(-1).hostStar).toBe("H12");
   });
+  it("uses parallax for distance when both values exist", () => {
+    // GJ 411: archive sy_dist 5.675773 pc แต่ sy_plx 392.4 mas -> 2.548 pc
+    const [p] = parseExoplanets([{ ...proximaB, pl_name: "GJ 411 b", hostname: "GJ 411", sy_dist: 5.675773, sy_plx: 392.4 }]);
+    expect(p.distanceLy).toBe(8.31);
+  });
+  it("falls back to sy_dist when parallax is null, 0 or negative", () => {
+    for (const sy_plx of [null, 0, -3, "", undefined]) {
+      expect(parseExoplanets([{ ...proximaB, sy_plx }])[0].distanceLy).toBe(4.24);
+    }
+  });
+  it("ranks systems by parallax distance", () => {
+    const rows = [
+      { ...proximaB, pl_name: "Far b", hostname: "Far", sy_dist: 1.0, sy_plx: 100 },
+      ...Array.from({ length: 12 }, (_, i) => ({ ...proximaB, pl_name: `N${i} b`, hostname: `N${i}`, sy_dist: 2 + i / 10 })),
+    ];
+    const out = parseExoplanets(rows);
+    expect(out.map((p) => p.hostStar)).not.toContain("Far");
+  });
   it("throws on non-array or empty input", () => {
     expect(() => parseExoplanets({})).toThrow("bad exoplanets");
     expect(() => parseExoplanets([])).toThrow("bad exoplanets");
@@ -153,7 +171,7 @@ describe("nearestSystems", () => {
 describe("exoQuery", () => {
   it("asks for the nearby systems without top/order by", () => {
     expect(exoQuery).toBe(
-      "select pl_name,hostname,ra,dec,sy_dist,pl_rade,pl_orbsmax,pl_orbper,st_teff,st_rad,st_mass,st_spectype,disc_year,discoverymethod from pscomppars where sy_dist < 30",
+      "select pl_name,hostname,ra,dec,sy_dist,sy_plx,pl_rade,pl_orbsmax,pl_orbper,st_teff,st_rad,st_mass,st_spectype,disc_year,discoverymethod from pscomppars where sy_dist < 30",
     );
   });
 });

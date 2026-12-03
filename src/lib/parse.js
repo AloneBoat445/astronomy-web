@@ -49,7 +49,13 @@ export function parseSbdb(json) {
 // NASA Exoplanet Archive (TAP, JSON rows)
 // ไม่ใช้ top/order by: TAP ของ archive ตัด top ก่อนเรียง -> ได้ 12 แถวสุ่ม (ดู docs/data-notes)
 export const exoQuery =
-  "select pl_name,hostname,ra,dec,sy_dist,pl_rade,pl_orbsmax,pl_orbper,st_teff,st_rad,st_mass,st_spectype,disc_year,discoverymethod from pscomppars where sy_dist < 30";
+  "select pl_name,hostname,ra,dec,sy_dist,sy_plx,pl_rade,pl_orbsmax,pl_orbper,st_teff,st_rad,st_mass,st_spectype,disc_year,discoverymethod from pscomppars where sy_dist < 30";
+
+// ระยะ (pc): ใช้ parallax ก่อน (sy_dist ของ archive ผิดบางดาว เช่น GJ 411) ไม่มีค่อยใช้ sy_dist
+const parsecs = (r) => {
+  const plx = num(r.sy_plx);
+  return plx !== null && plx > 0 ? 1000 / plx : num(r.sy_dist);
+};
 
 // ไม่รู้ระยะ -> ไว้ท้ายสุด
 const far = (d) => (d === null ? Infinity : d);
@@ -72,7 +78,7 @@ export function parseExoplanets(rows) {
   const planets = rows
     .filter((r) => str(r?.pl_name))
     .map((r) => {
-      const pc = num(r.sy_dist);
+      const pc = parsecs(r);
       return {
         name: str(r.pl_name),
         hostStar: str(r.hostname),
