@@ -47,19 +47,59 @@ export function parseSbdb(json) {
 }
 
 // NASA Exoplanet Archive (TAP, JSON rows)
+// ไม่ใช้ top/order by: TAP ของ archive ตัด top ก่อนเรียง -> ได้ 12 แถวสุ่ม (ดู docs/data-notes)
+export const exoQuery =
+  "select pl_name,hostname,ra,dec,sy_dist,sy_plx,pl_rade,pl_orbsmax,pl_orbper,st_teff,st_rad,st_mass,st_spectype,disc_year,discoverymethod from pscomppars where sy_dist < 30";
+
+// ระยะ (pc): ใช้ parallax ก่อน (sy_dist ของ archive ผิดบางดาว เช่น GJ 411) ไม่มีค่อยใช้ sy_dist
+const parsecs = (r) => {
+  const plx = num(r.sy_plx);
+  return plx !== null && plx > 0 ? 1000 / plx : num(r.sy_dist);
+};
+
+// ไม่รู้ระยะ -> ไว้ท้ายสุด
+const far = (d) => (d === null ? Infinity : d);
+
+// เก็บดาวเคราะห์ทุกดวงของ n ระบบที่ใกล้ที่สุด เรียงตามระยะ แล้วตามคาบโคจร
+export function nearestSystems(planets, n = 12) {
+  const dist = new Map();
+  for (const p of planets) dist.set(p.hostStar, Math.min(dist.get(p.hostStar) ?? Infinity, far(p.distanceLy)));
+  const hosts = new Set([...dist].sort((a, b) => a[1] - b[1]).slice(0, n).map(([h]) => h));
+  return planets
+    .filter((p) => hosts.has(p.hostStar))
+    .sort((a, b) =>
+      far(a.distanceLy) - far(b.distanceLy) ||
+      a.hostStar.localeCompare(b.hostStar) ||
+      far(a.periodDays) - far(b.periodDays));
+}
+
 export function parseExoplanets(rows) {
   if (!Array.isArray(rows) || rows.length === 0) throw new Error("bad exoplanets");
-  return rows
+  const planets = rows
     .filter((r) => str(r?.pl_name))
     .map((r) => {
-      const pc = num(r.sy_dist);
+      const pc = parsecs(r);
       return {
         name: str(r.pl_name),
         hostStar: str(r.hostname),
         radiusEarth: num(r.pl_rade),
         distanceLy: pc === null ? null : Math.round(pc * PC_TO_LY * 100) / 100,
+        ra: num(r.ra),
+        dec: num(r.dec),
+        orbitAu: num(r.pl_orbsmax),
+        periodDays: num(r.pl_orbper),
+        starTempK: num(r.st_teff),
+        starRadiusSun: num(r.st_rad),
+        starMassSun: num(r.st_mass),
+        spectralType: str(r.st_spectype) || null,
+        discYear: num(r.disc_year),
+        discMethod: str(r.discoverymethod) || null,
       };
     });
+  // ต้องมีอย่างน้อย 1 แถวที่แผนที่ใช้ได้ (มี ra, dec, ระยะ) ไม่งั้นเก็บไฟล์เก่าไว้
+  const ok = (p) => p.ra !== null && p.dec !== null && p.distanceLy !== null;
+  if (!planets.some(ok)) throw new Error("bad exoplanets");
+  return nearestSystems(planets);
 }
 
 // NASA NeoWs feed: ดาวเคราะห์น้อยที่ผ่านใกล้โลกช่วง 7 วัน เรียงจากใกล้สุด

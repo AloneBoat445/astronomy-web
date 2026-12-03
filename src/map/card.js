@@ -46,8 +46,64 @@ function liveRow(dest, sbdb) {
   };
 }
 
+// ตัวเลขแบบอ่านง่าย: ≥ 100 ไม่มีทศนิยม, ≥ 0.1 สองตำแหน่ง, เล็กกว่านั้น 3 หลักนัยสำคัญ
+const fx = (v) =>
+  v >= 100 ? nf(v)
+  : v >= 0.1 ? v.toLocaleString("en-US", { maximumFractionDigits: 2 })
+  : v.toLocaleString("en-US", { maximumSignificantDigits: 3 });
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+const ly = (v) => `${v >= 100 ? nf(v) : v.toFixed(2)} light-years`;
+const unknown = (key, label) => ({ key, label, value: "unknown" });
+
+export const ORBIT_NOTE = "Position along the orbit is illustrative.";
+
+// การ์ดชั้นดาวใกล้: ระบบดาว / ดาวเคราะห์นอกระบบ / จุดกลับบ้าน
+function starCard(dest) {
+  const s = dest.system;
+  const rows = [];
+  let note = null;
+  if (dest.kind === "anchor") {
+    rows.push({ key: "dist", label: "Distance from Earth", value: "You are here" });
+  } else if (dest.kind === "system") {
+    const st = s.star, c = s.companion;
+    rows.push({ key: "spec", label: "Spectral type", value: st.spectralType ?? "unknown" });
+    rows.push({ key: "dist", label: "Distance from Earth", value: ly(s.distanceLy), ...(s.edge ? { note: "drawn at the layer edge" } : {}) });
+    rows.push(isNum(st.tempK) ? { key: "temp", label: "Temperature", value: `${nf(st.tempK)} K` } : unknown("temp", "Temperature"));
+    rows.push(isNum(st.radiusSun) ? { key: "radius", label: "Radius", value: `${fx(st.radiusSun)} × Sun` } : unknown("radius", "Radius"));
+    if (c) {
+      const bits = [c.spectralType, isNum(c.tempK) ? `${nf(c.tempK)} K` : null, isNum(c.radiusSun) ? `${fx(c.radiusSun)} × Sun` : null];
+      rows.push({ key: "comp", label: "Companion", value: `${c.name} (${bits.filter(Boolean).join(", ")})` });
+      rows.push({ key: "sep", label: "Average separation", value: `${fx(c.sepAu)} AU` });
+    }
+    const n = s.planets.length;
+    rows.push({ key: "planets", label: "Planets", value: n ? `${n} known planet${n > 1 ? "s" : ""}` : "None known" });
+    if (s.edge) note = `Too far for this map: drawn at the layer edge in its real direction. Its real distance is about ${ly(s.distanceLy)}.`;
+  } else {
+    const p = dest.planet;
+    rows.push(isNum(p.radiusEarth) ? { key: "radius", label: "Radius", value: `${fx(p.radiusEarth)} × Earth` } : unknown("radius", "Radius"));
+    rows.push(isNum(p.periodDays)
+      ? { key: "period", label: "Orbital period", value: `${p.periodDays < 100 ? p.periodDays.toFixed(2) : nf(p.periodDays)} days` }
+      : unknown("period", "Orbital period"));
+    rows.push(isNum(p.orbitAu)
+      ? { key: "orbit", label: "Distance from its star", value: `${fx(p.orbitAu)} AU`,
+          ...(p.orbitEstimated ? { note: "estimated from its period and the star's mass" } : {}) }
+      : unknown("orbit", "Distance from its star"));
+    rows.push({ key: "host", label: "Host star", value: s.name });
+    rows.push({ key: "dist", label: "Distance from Earth", value: ly(s.distanceLy) });
+    if (isNum(p.discYear)) {
+      rows.push({ key: "disc", label: "Discovered", value: [p.discYear, p.discMethod].filter(Boolean).join(" · ") });
+    }
+    note = isNum(p.orbitAu) ? ORBIT_NOTE : `${ORBIT_NOTE} Its distance from the star is unknown, so the orbit is drawn for illustration.`;
+  }
+  return {
+    id: dest.id, name: dest.name, type: dest.type, rows,
+    facts: dest.facts, sources: dest.sources, readMore: null, replay: false, note,
+  };
+}
+
 // trueScale = โหมดสเกลจริง (ข้อความดวงจันทร์ต้องตรงกับที่วาด)
 export function cardInfo(dest, date, sbdb = null, trueScale = false) {
+  if (dest.layer === "stars") return starCard(dest);
   const rows = [distRow(dest, date)];
   if (dest.radiusKm) rows.push({ key: "radius", label: "Radius", value: `${nf(dest.radiusKm)} km` });
   const live = liveRow(dest, sbdb);

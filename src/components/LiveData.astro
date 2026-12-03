@@ -1,13 +1,15 @@
 ---
 // ข้อมูลสดจาก API (อัปเดตวันละครั้ง) ถ้ายังไม่มีข้อมูล แสดงข้อความรอ
-import exo from "../data/exoplanets.json";
+import exoRaw from "../data/exoplanets.json";
 import neoRaw from "../data/neows.json";
 import launchesRaw from "../data/launches.json";
-import { upcomingOnly, notPassed } from "../lib/live.js";
+import { upcomingOnly, notPassed, nearestPlanets } from "../lib/live.js";
 
 // กรองสิ่งที่ผ่านไปแล้วออก ตอน build
 const neo = notPassed(neoRaw);
 const launches = upcomingOnly(launchesRaw);
+// ไฟล์มีหลายระบบ -> การ์ดโชว์แค่ 12 ดวงที่ใกล้สุด
+const exo = nearestPlanets(exoRaw, 12);
 
 const fmtInt = (n) => Math.round(n).toLocaleString("en-US");
 const fmtDate = (s) => new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC";

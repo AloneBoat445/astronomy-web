@@ -1,17 +1,17 @@
 // ป้ายชื่อ HTML ที่ตามวัตถุบนจอทุกเฟรม; ซ่อนตัวที่ทับกันตามลำดับความสำคัญ
-import { DESTINATIONS } from "../search.js";
 import { declutter, labelPriority, labelSpots } from "../declutter.js";
 import { el } from "./ui.js";
 
-export function createLabels(layer, onPick) {
-  const items = DESTINATIONS.map((d) => {
+// dests = จุดหมายของชั้นนี้ (หนึ่งชุดป้ายต่อหนึ่งชั้น); diag = ลองวางป้ายมุมทแยงด้วย
+export function createLabels(layer, dests, onPick, diag = false) {
+  const items = dests.map((d) => {
     const node = el(
       "button",
       { type: "button", class: `m-label k-${d.kind}`, tabindex: "-1", "data-id": d.id, onclick: () => onPick(d.id) },
       d.name,
     );
     layer.append(node);
-    return { id: d.id, pri: labelPriority(d.kind), node, w: 0, h: 0 };
+    return { id: d.id, pri: labelPriority(d), node, w: 0, h: 0 };
   });
 
   // วัดขนาดใหม่เมื่อฟอนต์โหลด/จอเปลี่ยน
@@ -40,7 +40,7 @@ export function createLabels(layer, onPick) {
       const p = ps[i];
       const show = p.front && p.x > -40 && p.x < W + 40 && p.y > -40 && p.y < H + 40 &&
         !(it.id === "moon" && moonNear && selId !== "moon");
-      return { id: it.id, spots: labelSpots(p.x, p.y, p.r, it.w, it.h), w: it.w, h: it.h, pri: it.pri, show };
+      return { id: it.id, spots: labelSpots(p.x, p.y, p.r, it.w, it.h, 6, diag), w: it.w, h: it.h, pri: it.pri, show };
     });
     const vis = declutter(boxes, selId, W, H, blocks);
     items.forEach((it) => {

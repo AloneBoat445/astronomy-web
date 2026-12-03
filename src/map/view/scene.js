@@ -1,7 +1,6 @@
 // ฉาก Three.js ของชั้นระบบสุริยะ: กล้อง แสง ดาวแบบ low-poly วงโคจร เส้นทางวัตถุระหว่างดาว การคลิกเลือก
 // ตำแหน่งทั้งหมดมาจากโมดูลคณิต (bodies / hyperbolic) แล้วแปลงด้วย toWorld ที่เดียว
 import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { PLANETS } from "../data/planets.js";
 import { VISITORS } from "../data/visitors.js";
 import { DESTINATIONS } from "../search.js";
@@ -9,47 +8,13 @@ import { visitorPath } from "../hyperbolic.js";
 import { bodyPos, drawRadius, moonOffset, moonDrawDist, orbitPoints } from "../bodies.js";
 import { toWorld } from "../frame.js";
 import { surfaceColor, cloudAlpha, ringColor, RING, CLOUD } from "../surface.js";
+import { rng } from "../rng.js";
+import { faceColors, glowTex } from "./mesh.js";
+import { createRig } from "./rig.js";
 
 const YEAR = 365.25 * 864e5;
-const FOV = 50;
-const HFOV_MIN = (36 * Math.PI) / 180;
 const SUN_GOLD = 0xffc46b;
 const PATH_BLUE = 0x38bdf8;
-
-// สุ่มแบบกำหนด seed (ผลเหมือนเดิมทุกครั้ง)
-function rng(seed) {
-  let s = 0;
-  for (const ch of String(seed)) s = (s * 31 + ch.charCodeAt(0)) | 0;
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// สีต่อหน้า ±8% ให้ดู low-poly; bands > 0 = แถบตามละติจูด (ดาวแก๊ส)
-function faceColors(geo, hex, seed, bands = 0) {
-  const base = new THREE.Color(hex);
-  const rand = rng(seed);
-  const pos = geo.attributes.position;
-  const n = pos.count;
-  geo.computeBoundingSphere();
-  const R = geo.boundingSphere.radius || 1;
-  const arr = new Float32Array(n * 3);
-  const c = new THREE.Color();
-  for (let i = 0; i < n; i += 3) {
-    let f = 1 + (rand() * 2 - 1) * 0.08;
-    if (bands) {
-      const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3 / R;
-      f *= 1 + 0.1 * Math.sin(y * bands * Math.PI);
-    }
-    c.setRGB(Math.min(1, base.r * f), Math.min(1, base.g * f), Math.min(1, base.b * f));
-    for (let k = 0; k < 3; k++) arr.set([c.r, c.g, c.b], (i + k) * 3);
-  }
-  geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
-  return geo;
-}
 
 // จุดกลางหน้า (พิกัด mesh: Y = เหนือ) → เวกเตอร์หนึ่งหน่วยแบบ z = เหนือ (กลับด้านของ toWorld)
 function faceDirs(geo) {
@@ -93,23 +58,6 @@ function paintRing(geo, R) {
   return geo;
 }
 
-// ภาพวงกลมเรืองแสงสำหรับ sprite / จุด
-function glowTex(inner, outer) {
-  const s = 128;
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = s;
-  const g = cv.getContext("2d");
-  const grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-  grd.addColorStop(0, inner);
-  grd.addColorStop(0.25, inner);
-  grd.addColorStop(1, outer);
-  g.fillStyle = grd;
-  g.fillRect(0, 0, s, s);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
 export function createScene(canvas, { date }) {
@@ -118,7 +66,9 @@ export function createScene(canvas, { date }) {
   renderer.setClearColor(0x05060f, 1);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.001, 5000);
+  // กล้อง + การควบคุม (ระยะตัดภาพตาม clipFor ของชั้น solar) — ดาวพื้นหลังตามกล้อง
+  const rig = createRig(canvas, renderer, "solar", () => stars.position.copy(camera.position));
+  const { camera, controls, place, rest, pose, resize, setShift } = rig;
   let S = 0; // สเกล 0 = พอดีตา, 1 = จริง
   scene.add(new THREE.AmbientLight(0x9aa0d0, 0.45));
   scene.add(new THREE.PointLight(0xfff2e0, 3.2, 0, 0)); // แสงจากดวงอาทิตย์ ไม่จางตามระยะ
@@ -289,17 +239,6 @@ export function createScene(canvas, { date }) {
     orbits.set(v.id, line);
   }
 
-  // กล้อง + การหมุนรอบเป้า
-  const controls = new OrbitControls(camera, canvas);
-  controls.enablePan = false;
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.08;
-  controls.rotateSpeed = 0.6;
-  controls.minPolarAngle = 0.15;
-  controls.maxPolarAngle = Math.PI - 0.15;
-  controls.autoRotateSpeed = 1 / 3; // = 2°/วินาที เมื่อส่ง dt
-  controls.enabled = false;
-
   // ---- ตำแหน่งตามวันที่ ----
   let lastDate = date;
   function setDate(d) {
@@ -339,104 +278,17 @@ export function createScene(canvas, { date }) {
     return { x: p.x, y: p.y, z: p.z };
   };
 
-  // วางกล้องที่ target + dir·dist
-  function place(t, dist, dir) {
-    controls.target.set(t.x, t.y, t.z);
-    camera.position.set(t.x + dir.x * dist, t.y + dir.y * dist, t.z + dir.z * dist);
-    camera.lookAt(controls.target);
-    fitClip(dist);
-  }
-
-  // ระยะ near/far ตามระยะกล้อง (กันภาพกระพริบ/โดนตัด) — ดาวพื้นหลังตามกล้อง
-  function fitClip(dist) {
-    stars.position.copy(camera.position);
-    const near = Math.max(1e-7, dist * 0.01);
-    const far = Math.max(500, dist * 1e5);
-    if (Math.abs(near - camera.near) / camera.near > 0.05 || Math.abs(far - camera.far) / camera.far > 0.05) {
-      camera.near = near;
-      camera.far = far;
-      camera.updateProjectionMatrix();
-    }
-  }
-
-  // พักที่เป้า: เปิดการลาก/ซูม และหมุนช้า ๆ
-  function rest(min, max, spin) {
-    controls.minDistance = min;
-    controls.maxDistance = max;
-    controls.autoRotate = spin;
-    controls.enabled = true;
-  }
-
   // ตามเป้าที่เคลื่อนที่ (เวลาเดิน) + อัปเดตการควบคุม
-  function follow(id, dt) {
-    const p = bodies.get(id).obj.position;
-    const delta = p.clone().sub(controls.target);
-    camera.position.add(delta);
-    controls.target.copy(p);
-    controls.update(dt);
-    fitClip(camera.position.distanceTo(controls.target));
-  }
-
-  // ทิศจากเป้าไปกล้อง + ระยะ (ท่ากล้องปัจจุบัน)
-  function pose() {
-    const t = controls.target;
-    const d = camera.position.clone().sub(t);
-    const dist = d.length() || 1;
-    d.divideScalar(dist);
-    return { target: { x: t.x, y: t.y, z: t.z }, dist, dir: { x: d.x, y: d.y, z: d.z } };
-  }
-
-  let W = 1, H = 1, sx = 0, sy = 0;
-  function resize(w, h) {
-    W = Math.max(1, w); H = Math.max(1, h);
-    renderer.setSize(W, H, false);
-    camera.aspect = W / H;
-    // จอแนวตั้ง: ขยาย fov แนวตั้งให้มุมแนวนอนไม่แคบกว่า 36°
-    camera.fov = Math.max(FOV, (2 * Math.atan(Math.tan(HFOV_MIN / 2) / camera.aspect) * 180) / Math.PI);
-    applyShift();
-  }
-  // เลื่อนภาพ (px) ไปกลางพื้นที่ที่แผงไม่บัง
-  function setShift(x, y) {
-    if (x === sx && y === sy) return;
-    sx = x; sy = y;
-    applyShift();
-  }
-  function applyShift() {
-    if (sx || sy) camera.setViewOffset(W, H, -sx, -sy, W, H);
-    else camera.clearViewOffset();
-    camera.updateProjectionMatrix();
-  }
+  const follow = (id, dt) => rig.track(bodies.get(id).obj.position, dt);
 
   // ฉายตำแหน่งวัตถุลงจอ: { x, y (px), r (px), front }
-  const tmp = new THREE.Vector3();
-  const camDir = new THREE.Vector3();
   function project(id) {
     const b = bodies.get(id);
-    const p = b.obj.position;
-    camera.getWorldDirection(camDir);
-    const depth = tmp.copy(p).sub(camera.position).dot(camDir);
-    tmp.copy(p).project(camera);
-    const front = depth > 0 && Math.abs(tmp.x) < 1.2 && Math.abs(tmp.y) < 1.2;
-    const scale = H / 2 / Math.tan((camera.fov * Math.PI) / 360);
-    const r = depth > 0 ? (b.r * scale) / depth : 0;
-    return { x: ((tmp.x + 1) / 2) * W, y: ((1 - tmp.y) / 2) * H, r, front };
+    return rig.project(b.obj.position, b.r);
   }
 
   // คลิกเลือก: raycast ก่อน ถ้าไม่โดนใช้จุดที่ใกล้ที่สุดบนจอ (ภายใน 14 px)
-  const ray = new THREE.Raycaster();
-  function pick(x, y) {
-    ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, -(y / H) * 2 + 1), camera);
-    const hit = ray.intersectObjects(meshes, false)[0];
-    if (hit) return hit.object.userData.id;
-    let best = null, bd = Infinity;
-    for (const id of ids) {
-      const s = project(id);
-      if (!s.front) continue;
-      const d = Math.hypot(s.x - x, s.y - y) - s.r;
-      if (d < 14 && d < bd) { bd = d; best = id; }
-    }
-    return best;
-  }
+  const pick = (x, y) => rig.pick(x, y, meshes, ids, project);
 
   // เน้นวงโคจรของที่เลือก
   function setSelected(id) {
@@ -455,18 +307,28 @@ export function createScene(canvas, { date }) {
     if (clouds.wait >= 0.5) { clouds.wait = 0; setClouds(clouds.t); }
   }
 
-  const render = () => renderer.render(scene, camera);
+  let shown = true;
+  const render = () => { if (shown) renderer.render(scene, camera); };
+
+  // ครอสเฟดกับชั้นดาวใกล้: ซ่อน canvas (ไม่วาด) / ปรับความทึบ
+  function setVisible(v) {
+    shown = !!v;
+    canvas.style.visibility = shown ? "" : "hidden";
+  }
+  const setOpacity = (a) => { canvas.style.opacity = String(Math.min(1, Math.max(0, a))); };
 
   function dispose() {
     controls.dispose();
     for (const x of disposables) x.dispose?.();
     renderer.dispose();
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); // คืนบริบท WebGL ทันที (มีสองฉาก)
   }
 
   return {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
     setDate, setScale, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose,
-    get size() { return { w: W, h: H }; },
+    setVisible, setOpacity,
+    get size() { return { w: rig.w, h: rig.h }; },
   };
 }

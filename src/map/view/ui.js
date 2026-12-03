@@ -1,6 +1,6 @@
 // ส่วน UI แบบ HTML ทับฉาก 3D: แผงจุดหมาย + ค้นหา, การ์ด, แถบเวลา, ตัวบอกระยะตอน warp
 // ไม่มีคณิต — รับค่าที่คำนวณแล้วจากโมดูลล้วน
-import { DESTINATIONS, searchDestinations } from "../search.js";
+import { ALL, searchDestinations } from "../search.js";
 import { RATES, RATE_LABELS } from "../clock.js";
 import { fmtDate } from "../card.js";
 
@@ -23,7 +23,18 @@ export const GROUPS = [
   ["planet", "Planets"],
   ["moon", "Moon"],
   ["visitor", "Interstellar visitors"],
+  ["stars", "Nearby stars"], // ทั้งชั้นดาวใกล้: ระบบเรียงตามระยะ ดาวเคราะห์ย่อหน้าใต้ดาวแม่
 ];
+
+// กลุ่มของรายการ: [{ title, items: [{ id, name, sub }] }]
+export function listGroups(dests) {
+  return GROUPS.map(([key, title]) => ({
+    title,
+    items: dests
+      .filter((d) => (d.layer === "stars" ? key === "stars" : d.kind === key))
+      .map((d) => ({ id: d.id, name: d.name, sub: d.kind === "exoplanet" })),
+  }));
+}
 
 // การ์ดข้อมูล (ใช้ทั้งโหมด 3D และโหมดรายการ)
 export function renderCard(info, { onClose, onReplay } = {}) {
@@ -74,13 +85,12 @@ export function renderCard(info, { onClose, onReplay } = {}) {
 // รายการจุดหมายแยกกลุ่ม: คืน { node, filter(q), setSelected(id) }
 export function destList(onPick) {
   const btns = new Map();
-  const groups = GROUPS.map(([kind, title]) => {
-    const items = DESTINATIONS.filter((d) => d.kind === kind);
+  const groups = listGroups(ALL).map(({ title, items }) => {
     const ul = el(
       "ul",
       {},
       items.map((d) => {
-        const b = el("button", { type: "button", class: "m-item", "data-id": d.id, onclick: () => onPick(d.id) }, d.name);
+        const b = el("button", { type: "button", class: d.sub ? "m-item m-sub" : "m-item", "data-id": d.id, onclick: () => onPick(d.id) }, d.name);
         btns.set(d.id, b);
         return el("li", {}, b);
       }),
@@ -91,7 +101,7 @@ export function destList(onPick) {
   const node = el("div", { class: "m-list" }, groups.map((g) => g.node), none);
 
   function filter(q) {
-    const hits = searchDestinations(q);
+    const hits = searchDestinations(q, ALL);
     const set = new Set(hits.map((d) => d.id));
     for (const [id, b] of btns) b.parentElement.hidden = !set.has(id);
     for (const g of groups) g.node.hidden = !g.items.some((d) => set.has(d.id));
@@ -105,10 +115,13 @@ export function destList(onPick) {
 }
 
 export function buildUi(root, h) {
+  // สอง canvas ซ้อนกัน: ชั้นสุริยะ (ล่าง) + ชั้นดาวใกล้ (บน, ปรับความทึบตอนครอสเฟด)
   const canvas = el("canvas", { class: "m-canvas", "aria-label": "3D map of the Solar System. Use the destination list to travel." });
+  const canvas2 = el("canvas", { class: "m-canvas", "aria-label": "3D map of nearby stars. Use the destination list to travel." });
   const labels = el("div", { class: "m-labels" });
+  const labels2 = el("div", { class: "m-labels", hidden: true });
   const fade = el("div", { class: "m-fade", "aria-hidden": "true" });
-  const stage = el("div", { class: "m-stage" }, canvas, labels, fade);
+  const stage = el("div", { class: "m-stage" }, canvas, canvas2, labels, labels2, fade);
 
   // ตัวบอกระยะตอน warp (แตะ = ข้าม)
   const readMain = el("span", { class: "m-rmain" });
@@ -128,7 +141,7 @@ export function buildUi(root, h) {
     h.onSelect(id);
   });
   const search = el("input", {
-    type: "search", class: "m-search", placeholder: "Search: Mars, red planet…",
+    type: "search", class: "m-search", placeholder: "Search: Mars, Sirius, Proxima b…",
     "aria-label": "Search destinations", autocomplete: "off", spellcheck: "false",
   });
   const tog = el("button", { class: "m-tog", type: "button", "aria-expanded": "true", "aria-controls": "m-list" }, "Hide");
@@ -136,10 +149,11 @@ export function buildUi(root, h) {
   // ปุ่มสเกลจริง + ข้อความบอกสเกล
   const trueBtn = el("button", { class: "m-tog m-true", type: "button", "aria-pressed": "false", onclick: () => h.onScale() }, "True scale");
   const note = el("p", { class: "m-scale" }, "Sizes not to scale");
+  const title = el("h2", {}, "Solar System");
   const panel = el(
     "aside",
     { class: "m-panel", "aria-label": "Destinations" },
-    el("div", { class: "m-ph" }, el("div", {}, el("h2", {}, "Solar System")), tog),
+    el("div", { class: "m-ph" }, el("div", {}, title), tog),
     el("div", { class: "m-sc" }, note, trueBtn),
     search,
     list.node,
@@ -157,7 +171,7 @@ export function buildUi(root, h) {
   search.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    const top = searchDestinations(search.value)[0];
+    const top = searchDestinations(search.value, ALL)[0];
     if (!top) return;
     // ไปแล้วล้างช่องค้นหา ให้รายการกลับมาครบ
     search.value = "";
@@ -219,9 +233,21 @@ export function buildUi(root, h) {
   for (const n of [stage, panel, slot, time]) ro.observe(n);
 
   let lastDate = "";
+  let stars = false, onTrue = false;
+  const setNote = () => {
+    note.textContent = stars
+      ? "Sizes and orbits not to scale. Faint background stars are decorative."
+      : onTrue ? "True scale: real sizes and distances" : "Sizes not to scale";
+  };
   return {
     get insets() { return ins; },
-    canvas, stage, labels,
+    // ส่วนที่จะถูกบังเมื่อการ์ดเปิด (ใช้จัดกรอบตอนถึงก่อนการ์ดเปิดจริง) — ขนาดตาม CSS ของ .m-slot
+    get cardInsets() {
+      const S = stage.getBoundingClientRect();
+      if (narrow()) return { l: 0, r: 0, t: ins.t, b: 0.46 * S.height }; // มือถือ: แผงซ่อนเมื่อการ์ดเปิด
+      return { l: ins.l, r: 14 + 320, t: 0, b: 0 };
+    },
+    canvas, canvas2, stage, labels, labels2,
     narrow,
     setReadout(main, sub) {
       if (main == null) { readout.hidden = true; announce.textContent = ""; return; }
@@ -263,8 +289,18 @@ export function buildUi(root, h) {
     },
     setSelected: list.setSelected,
     setTrue(on) {
+      onTrue = on;
       trueBtn.setAttribute("aria-pressed", String(on));
-      note.textContent = on ? "True scale: real sizes and distances" : "Sizes not to scale";
+      setNote();
+    },
+    // สลับชั้น: หัวแผง, ข้อความสเกล, ปุ่มสเกลจริง (ชั้นดาวไม่มี), ชุดป้ายชื่อ
+    setLayer(layer) {
+      stars = layer === "stars";
+      title.textContent = stars ? "Nearby stars" : "Solar System";
+      trueBtn.hidden = stars;
+      labels.hidden = stars;
+      labels2.hidden = !stars;
+      setNote();
     },
     destroy() { ro.disconnect(); mq?.removeEventListener?.("change", onMq); root.replaceChildren(); root.classList.remove("m-live"); },
   };

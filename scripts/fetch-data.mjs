@@ -2,17 +2,14 @@
 // แต่ละงานแยกกัน: งานไหนพัง เก็บไฟล์เก่าไว้ ไม่กระทบงานอื่น
 import { writeFile, mkdir } from "node:fs/promises";
 import { apodUrls } from "../src/lib/apod.js";
-import { parseApod, parseSbdb, parseExoplanets, parseNeo, parseLaunches } from "../src/lib/parse.js";
+import { parseApod, parseSbdb, parseExoplanets, exoQuery, parseNeo, parseLaunches } from "../src/lib/parse.js";
+import { httpError } from "../src/lib/http.js";
 
 const KEY = process.env.NASA_API_KEY || "DEMO_KEY";
 const OUT = new URL("../src/data/", import.meta.url);
 
 // ช่วงวันที่ 7 วันนับจากวันนี้ (NeoWs ขอได้สูงสุด 7 วัน)
 const day = (offset) => new Date(Date.now() + offset * 864e5).toISOString().slice(0, 10);
-
-// ดาวเคราะห์นอกระบบที่ใกล้โลกที่สุด 12 ดวง
-const exoQuery =
-  "select top 12 pl_name,hostname,pl_rade,sy_dist from pscomppars where sy_dist is not null order by sy_dist asc";
 
 export const jobs = [
   {
@@ -26,6 +23,7 @@ export const jobs = [
     parse: parseSbdb,
   },
   {
+    // ทุกดาวเคราะห์ใน 30 pc -> parseExoplanets เก็บ 12 ระบบที่ใกล้สุด
     file: "exoplanets.json",
     url: `https://exoplanetarchive.ipac.caltech.edu/TAP/sync?format=json&query=${encodeURIComponent(exoQuery)}`,
     parse: parseExoplanets,
@@ -50,7 +48,7 @@ async function runJob(job) {
   for (const url of urls) {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(30000), ...(job.init || {}) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) throw httpError(res.status, await res.text().catch(() => ""));
       const data = job.parse(await res.json());
       await writeFile(new URL(job.file, OUT), JSON.stringify(data, null, 2) + "\n");
       console.log(`ok   ${job.file}${errors.length ? " (fallback)" : ""}`);
