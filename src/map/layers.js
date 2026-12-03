@@ -35,8 +35,33 @@ function leg(layer, from, to) {
   const dy = to.target.y - from.target.y;
   const dz = to.target.z - from.target.z;
   const panAU = toLayer(Math.hypot(dx, dy, dz), layer, "solar");
-  plan.duration = LEG_S + (warpDuration(panAU, false) - 2);
+  // ขาฝั่งจุดส่งต่อที่แพนมองไม่เห็น (peak = ระยะปลายข้างหนึ่ง): ซูมต่อเนื่องทั้งขา ไม่มีช่วงค้าง
+  plan.flat = plan.peak === Math.max(from.dist, to.dist);
+  plan.duration = plan.flat ? LEG_S : LEG_S + (warpDuration(panAU, false) - 2);
   return { layer, plan };
+}
+
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const cp = (p) => ({ x: p.x, y: p.y, z: p.z });
+const mix = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
+const logLerp = (a, b, k) => a * Math.pow(b / a, k); // ระยะไล่แบบ log: หลายหลักทศนิยมก็ลื่น
+
+// ท่ากล้องในขาเดียวของ warp ข้ามชั้น: จังหวะเดียวกับ poseAt แต่ระยะไล่ใน log
+// ขา flat: ระยะ log ทั้งขา, เป้าเลื่อนตามสัดส่วนระยะจริง (ใกล้ ๆ ยังเล็งวัตถุเดิม ไกลแล้วค่อยหันไปดวงอาทิตย์)
+function legPose(plan, t) {
+  const { from, to, duration, peak } = plan;
+  const u = duration > 0 ? Math.min(1, Math.max(0, t / duration)) : 1;
+  if (u <= 0) return { target: cp(from.target), dist: from.dist };
+  if (u >= 1) return { target: cp(to.target), dist: to.dist };
+  if (plan.flat) {
+    const dist = logLerp(from.dist, to.dist, ease(u));
+    const span = to.dist - from.dist;
+    const k = span ? (dist - from.dist) / span : ease(u);
+    return { target: mix(from.target, to.target, k), dist };
+  }
+  if (u < 0.3) return { target: cp(from.target), dist: logLerp(from.dist, peak, ease(u / 0.3)) };
+  if (u < 0.7) return { target: mix(from.target, to.target, ease((u - 0.3) / 0.4)), dist: peak };
+  return { target: cp(to.target), dist: logLerp(peak, to.dist, ease((u - 0.7) / 0.3)) };
 }
 
 export function planCross(fromPose, fromLayer, toPose, toLayer_, opts = {}) {
@@ -83,7 +108,8 @@ export function crossPoseAt(cross, t) {
   const d1 = cross.fadeAt;
   const second = tt >= d1;
   const l = second ? legs[1] : legs[0];
-  const p = poseAt(l.plan, second ? tt - d1 : tt);
+  const lt = second ? tt - d1 : tt;
+  const p = cross.reduced ? poseAt(l.plan, lt) : legPose(l.plan, lt); // ลดการเคลื่อนไหว: ขานิ่งเหมือนเดิม
   let fade;
   if (cross.reduced) fade = 1 - Math.abs((2 * tt) / duration - 1);
   else if (second) fade = Math.max(0, 1 - (tt - d1) / FADE_S);

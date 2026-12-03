@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   LAYERS, toLayer, planCross, crossPoseAt, clipFor, mixAt, convertPose, crossDone, realKm,
 } from "../../src/map/layers.js";
-import { planWarp } from "../../src/map/warp.js";
+import { planWarp, poseAt } from "../../src/map/warp.js";
 import { AU_PER_LY, AU_KM, LY_KM } from "../../src/map/units.js";
 import { findDestination, ALL } from "../../src/map/search.js";
 import { bodyPos } from "../../src/map/bodies.js";
@@ -186,5 +186,83 @@ describe("realKm", () => {
     expect(realKm(find("proxima-cen-b"), D)).toEqual(px);
     expect(realKm(find("solar-system"), D)).toEqual({ x: 0, y: 0, z: 0 });
     expect(realKm(null, D)).toEqual({ x: 0, y: 0, z: 0 });
+  });
+});
+
+describe("smooth cross warp (log-distance zoom, no holds)", () => {
+  // ท่าจริงแบบแอป: โลก → Proxima b และกลับ
+  const earth = { target: { x: -0.2, y: 0, z: -0.98 }, dist: 0.0055 };
+  const prox = { target: { x: -1.6, y: -2.9, z: 2.9 }, dist: 1.2e-5 };
+  const mars = { target: { x: 1.3, y: 0.1, z: 0.6 }, dist: 0.0045 };
+  const ov = { target: { x: 0, y: 0, z: 0 }, dist: 25.8 };
+  const cases = {
+    fwd: planCross(earth, "solar", prox, "stars"),
+    back: planCross(prox, "stars", mars, "solar"),
+    toOv: planCross(mars, "solar", ov, "stars"),
+  };
+  const lg = (p) => Math.log(p.dist);
+  const change = (p, q) =>
+    Math.max(Math.abs(lg(q) - lg(p)),
+      Math.hypot(q.target.x - p.target.x, q.target.y - p.target.y, q.target.z - p.target.z) / Math.min(p.dist, q.dist));
+
+  for (const [name, c] of Object.entries(cases)) {
+    it(`${name}: lasts 2-7 s, legs add up`, () => {
+      expect(c.duration).toBeGreaterThanOrEqual(2);
+      expect(c.duration).toBeLessThanOrEqual(7);
+      expect(c.legs[0].plan.duration + c.legs[1].plan.duration).toBeCloseTo(c.duration, 9);
+    });
+    it(`${name}: log(dist) is monotonic within each beat`, () => {
+      c.legs.forEach((l, i) => {
+        const t0 = i ? c.fadeAt : 0, D = l.plan.duration;
+        const beats = l.plan.peak === Math.max(l.plan.from.dist, l.plan.to.dist) ? [[0, 1]] : [[0, 0.3], [0.3, 0.7], [0.7, 1]];
+        for (const [a, b] of beats) {
+          let sgn = 0, last = null;
+          for (let k = 0; k <= 40; k++) {
+            const t = t0 + D * (a + ((b - a) * k) / 40) * (1 - 1e-9) + (i ? 1e-9 : 0);
+            const d = lg(crossPoseAt(c, t));
+            if (last != null && Math.abs(d - last) > 1e-12) {
+              const s = Math.sign(d - last);
+              if (sgn) expect(s, `${name} leg ${i} beat ${a}`).toBe(sgn);
+              sgn = s;
+            }
+            last = d;
+          }
+        }
+      });
+    });
+    it(`${name}: no freeze — every 0.3 s outside the fade moves the camera ≥ 1 %`, () => {
+      for (let t = 0; t + 0.3 <= c.duration + 1e-9; t += 0.05) {
+        if (t + 0.3 > c.fadeAt - 0.4 && t < c.fadeAt + 0.4) continue;
+        const ch = change(crossPoseAt(c, t), crossPoseAt(c, t + 0.3));
+        expect(ch, `${name} at ${t.toFixed(2)}`).toBeGreaterThanOrEqual(0.01);
+      }
+    });
+    it(`${name}: no pop — no 0.05 s step covers > 25 % of a leg's log range`, () => {
+      c.legs.forEach((l, i) => {
+        const p = l.plan;
+        const range = Math.abs(Math.log(p.peak / p.from.dist)) + Math.abs(Math.log(p.peak / p.to.dist)) ||
+          Math.abs(Math.log(p.to.dist / p.from.dist));
+        const t0 = i ? c.fadeAt + 1e-9 : 0, t1 = i ? c.duration : c.fadeAt - 1e-9;
+        for (let t = t0; t + 0.05 <= t1; t += 0.01) {
+          const step = Math.abs(lg(crossPoseAt(c, t + 0.05)) - lg(crossPoseAt(c, t)));
+          expect(step / range, `${name} leg ${i} at ${t.toFixed(2)}`).toBeLessThanOrEqual(0.25);
+        }
+      });
+    });
+  }
+  it("hand-off side leg with an invisible pan has no hold (1.2 s)", () => {
+    expect(cases.fwd.legs[0].plan.duration).toBeCloseTo(1.2, 9);
+    expect(cases.back.legs[1].plan.duration).toBeCloseTo(1.2, 9);
+  });
+  it("reduced and same-layer warps are unchanged", () => {
+    const r = planCross(earth, "solar", prox, "stars", { reduced: true });
+    expect(crossPoseAt(r, 0.2)).toMatchObject({ layer: "solar", dist: earth.dist, target: earth.target });
+    expect(crossPoseAt(r, 0.6)).toMatchObject({ layer: "stars", dist: prox.dist, target: prox.target });
+    const s = planCross(earth, "solar", mars, "solar");
+    for (const t of [0, 0.3, 1, 2]) {
+      const a = crossPoseAt(s, t), b = poseAt(s.legs[0].plan, t);
+      expect(a.dist).toBe(b.dist);
+      expect(a.target).toEqual(b.target);
+    }
   });
 });
