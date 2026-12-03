@@ -1,12 +1,7 @@
 [
   {
-    "name": "Kuaizhou 11 | DEAR-6 & DEAR-11",
-    "net": "2026-12-02T11:56:00Z",
-    "provider": "ExPace"
-  },
-  {
     "name": "Soyuz 2.1b | 16 x Rassvet-3",
-    "net": "2026-12-02T21:00:00Z",
+    "net": "2026-12-03T04:00:00Z",
     "provider": "Russian Federal Space Agency (ROSCOSMOS)"
   },
   {
@@ -28,5 +23,10 @@
     "name": "Long March 12 | SatNet LEO Group TBD?",
     "net": "2026-12-10T07:00:00Z",
     "provider": "China Aerospace Science and Technology Corporation"
+  },
+  {
+    "name": "Falcon 9 Block 5 | NROL-53",
+    "net": "2026-12-10T13:50:00Z",
+    "provider": "SpaceX"
   }
 ]
