@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DESTINATIONS, findDestination, searchDestinations } from "../../src/map/search.js";
+import { DESTINATIONS, ALL, STAR_DESTS, findDestination, searchDestinations } from "../../src/map/search.js";
 import { PLANETS } from "../../src/map/data/planets.js";
 import { VISITORS } from "../../src/map/data/visitors.js";
 
@@ -35,5 +35,31 @@ describe("search", () => {
     for (const v of VISITORS) expect(findDestination(v.id).kind).toBe("visitor");
     expect(findDestination("oumuamua").articleSlug).toBe("oumuamua");
     expect(findDestination("oumuamua").liveSource).toBe("sbdb");
+  });
+});
+
+describe("search — nearby stars", () => {
+  const top = (q) => searchDestinations(q, ALL)[0]?.id;
+  it("finds stars, archive names and planets", () => {
+    expect(top("proxima")).toBe("proxima-centauri");
+    expect(top("GJ 887")).toBe("lacaille-9352");
+    expect(top("Proxima Cen b")).toBe("proxima-cen-b");
+    expect(top("proxima centauri b")).toBe("proxima-cen-b");
+    expect(top("alpha centauri")).toBe("alpha-centauri");
+    expect(top("barnard")).toBe("barnards-star");
+    expect(top("sirius")).toBe("sirius");
+  });
+  it("solar results still rank first", () => {
+    expect(top("sun")).toBe("sun");
+    expect(top("mars")).toBe("mars");
+    expect(searchDestinations("sun")[0].id).toBe("sun");
+  });
+  it("ids are unique across layers and every star destination is findable", () => {
+    const ids = ALL.map((d) => d.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ALL).toHaveLength(DESTINATIONS.length + STAR_DESTS.length);
+    expect(findDestination("proxima-cen-b")).toBeNull(); // ค่าเริ่มต้นยังเป็นชั้นสุริยะ
+    expect(findDestination("proxima-cen-b", ALL).kind).toBe("exoplanet");
+    for (const d of ALL) expect(d.sources.length, d.id).toBeGreaterThan(0);
   });
 });

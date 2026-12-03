@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { AU_KM, LY_KM, formatDistance } from "../../src/map/units.js";
+import { AU_KM, LY_KM, AU_PER_LY, formatDistance } from "../../src/map/units.js";
 
 describe("units", () => {
   it("constants", () => {
     expect(AU_KM).toBe(149597870.7);
     expect(LY_KM).toBeCloseTo(9.4607304725808e12, -3);
+    expect(AU_PER_LY).toBe(LY_KM / AU_KM);
+    expect(AU_PER_LY).toBeCloseTo(63241.077, 3);
   });
   it("formatDistance", () => {
     expect(formatDistance(384400)).toBe("384,400 km");
