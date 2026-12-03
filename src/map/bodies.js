@@ -17,7 +17,7 @@ const planet = (id) => PLANETS.find((p) => p.id === id);
 const visitor = (id) => VISITORS.find((v) => v.id === id);
 
 export const SUN_FIT = 0.17; // เพดานรัศมีดวงอาทิตย์โหมดพอดีตา (AU, ในวงโคจรพุธ)
-const EARTH_KM = 6378;
+export const EARTH_KM = 6378;
 const FIT_K = 0.0125 / Math.pow(EARTH_KM, 0.95); // โลก = 0.0125 AU
 const MARK_R = 1e-6; // ขนาดจุดของวัตถุระหว่างดาวที่สเกลจริง (AU)
 
