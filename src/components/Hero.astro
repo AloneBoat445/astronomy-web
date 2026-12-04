@@ -71,7 +71,12 @@
   .link { color: var(--text); font-weight: 700; text-underline-offset: 4px; }
   @media (max-width: 760px) {
     .hero { align-items: flex-end; }
-    .hero::after { background: linear-gradient(0deg, rgba(14, 8, 48, .85) 0%, rgba(14, 8, 48, .6) 40%, transparent 72%); }
+    /* มือถือ: ข้อความอยู่ล่าง จึงจางชั้นมืดแค่ขอบล่างสุด และทำมืดขึ้นใต้ข้อความ */
+    .hero::after {
+      -webkit-mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
+      mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
+      background: linear-gradient(0deg, rgba(14, 8, 48, .92) 0%, rgba(14, 8, 48, .85) 45%, transparent 75%);
+    }
     .copy { padding-block: 40svh 2.5rem; }
   }
 </style>

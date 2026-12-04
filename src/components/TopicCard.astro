@@ -20,6 +20,8 @@ const { href, cover, tag, title, summary, feature = false, tone = "lilac" } = As
   .tag { margin: 0; }
   h3 { margin: .2rem 0 .35rem; }
   .sum { margin: 0; color: var(--soft); }
+  /* ให้ชนะ border ของ .tcard (specificity เท่ากัน) */
+  .tcard.pop:hover { border-color: var(--line-hi); }
   .tcard:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
   /* แถวกะทัดรัด */
@@ -38,7 +40,7 @@ const { href, cover, tag, title, summary, feature = false, tone = "lilac" } = As
   .feature img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .feature::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(0deg, rgba(14, 8, 48, .95) 8%, rgba(40, 16, 96, .45) 55%, transparent 80%);
+    background: linear-gradient(0deg, rgba(14, 8, 48, .97) 0%, rgba(14, 8, 48, .9) 40%, rgba(40, 16, 96, .4) 70%, transparent 90%);
   }
   .feature .tbody { position: relative; z-index: 1; padding: 1.75rem; }
   .feature h3 { font-size: 2rem; font-weight: 700; }
@@ -47,5 +49,7 @@ const { href, cover, tag, title, summary, feature = false, tone = "lilac" } = As
   @media (max-width: 520px) {
     .row img { width: 96px; height: 96px; }
     .feature { min-height: 360px; }
+    /* จอแคบ: ข้อความขึ้นไปทับจานหลุมดำ จึงทำพื้นทึบสูงขึ้น */
+    .feature::after { background: linear-gradient(0deg, rgba(14, 8, 48, .97) 0%, rgba(14, 8, 48, .93) 62%, rgba(40, 16, 96, .4) 85%, transparent 100%); }
   }
 </style>
