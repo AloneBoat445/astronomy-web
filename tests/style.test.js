@@ -1,0 +1,40 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { scanStyle } from "../src/lib/stylecheck.js";
+
+const rules = (t, file = "x.astro") => scanStyle(t, { file }).map((v) => v.rule);
+
+describe("scanStyle", () => {
+  it("flags uppercase labels", () => expect(rules("<style>.a{text-transform: uppercase}</style>")).toContain("caps"));
+  it("flags arrows in text but not in comments", () => {
+    expect(rules('<a href="/x">See all →</a>')).toContain("arrow");
+    expect(rules("// a → b\n/* c → d */\n<!-- e → f -->")).not.toContain("arrow");
+  });
+  it("does not treat https:// as a comment", () => expect(rules('<a href="https://x">Go →</a>')).toContain("arrow"));
+  it("flags old fonts and colours", () => {
+    expect(rules('<style>h1{font-family:"Space Grotesk"}</style>')).toContain("oldFont");
+    expect(rules("<style>a{color:#38bdf8}</style>")).toContain("oldColor");
+  });
+  it("flags partial gradient text", () => expect(rules('<h1>The <span class="grad-text">x</span></h1>')).toContain("gradText"));
+  it("flags hex only inside style blocks of .astro files", () => {
+    expect(rules("<style>a{color:#fff}</style>")).toContain("hex");
+    expect(rules("<script>const c = '#fff'</script>")).not.toContain("hex");
+    expect(rules("a{color:#fff}", "src/styles/theme.css")).not.toContain("hex");
+  });
+  it("returns nothing for clean text", () => expect(rules("<style>a{color:var(--ember)}</style>")).toEqual([]));
+});
+
+// ไฟล์ที่ย้ายเข้าธีมใหม่แล้ว ต้องสะอาดตลอด
+const CLEAN = ["src/styles/theme.css", "src/layouts/Base.astro"];
+
+describe("migrated files stay clean", () => {
+  for (const f of CLEAN) it(f, () => expect(scanStyle(readFileSync(f, "utf8"), { file: f })).toEqual([]));
+});
+
+describe("theme tokens", () => {
+  const css = readFileSync("src/styles/theme.css", "utf8");
+  it.each([["--bg", "#0e0830"], ["--line", "#3a2a7a"], ["--ember", "#ffb36b"], ["--rose", "#ff6fb5"], ["--r-md", "12px"]])(
+    "%s is %s", (k, v) => expect(css).toMatch(new RegExp(`${k}:\\s*${v}`)),
+  );
+  it("reduced motion covers pop and press", () => expect(css).toMatch(/prefers-reduced-motion[\s\S]*\.pop[\s\S]*\.press/));
+});

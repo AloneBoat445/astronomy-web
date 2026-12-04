@@ -1,19 +1,37 @@
-/* ธีมหลัก: พื้นดำอมน้ำเงิน + accent ม่วงไปฟ้า */
+/* ธีมหลัก: ม่วงเนบิวลา + accent ส้มไปชมพู (สีจากจานหลุมดำ) */
 :root {
-  --bg: #05060f;
-  --surface: #0c0f22;
-  --surface-2: #121634;
-  --border: rgba(140, 150, 255, 0.16);
-  --text: #e8eaf6;
-  --muted: #9aa0c3;
-  --accent: #7c6cff;
-  --accent-2: #38bdf8;
-  --warm: #ffb36b; /* สีจานหลุมดำเท่านั้น */
-  --grad: linear-gradient(90deg, var(--accent), var(--accent-2));
-  --radius: 18px;
-  --font-head: "Space Grotesk", system-ui, sans-serif;
-  --font-body: "Inter", system-ui, sans-serif;
+  --bg: #0e0830;
+  --surface: rgba(28, 18, 80, .88);
+  --surface-solid: #1c1250;
+  --line: #3a2a7a;
+  --line-hi: #7b5cff;
+  --text: #f3eefe;
+  --soft: #c9bfe8;
+  --muted: #b3a8d9;
+  --ember: #ffb36b;
+  --rose: #ff6fb5;
+  --grad: linear-gradient(90deg, var(--ember), var(--rose));
+  --ink: #1a0a3a;
+  --teal: #5fe0d0;
+  --lilac: #c9b8ff;
+  --warm: #ffb36b; /* สีจานหลุมดำ */
+  --danger: #ff6b81;
+
+  --r-sm: 6px;
+  --r-md: 12px;
+  --r-lg: 16px;
+
+  --font-head: "Spectral", Georgia, serif;
+  --font-body: "Atkinson Hyperlegible", system-ui, sans-serif;
   --max: 1160px;
+  --ease-pop: cubic-bezier(.34, 1.56, .64, 1);
+
+  /* ชื่อเก่า: ชี้ไปค่าใหม่ จนกว่าทุกหน้าจะย้ายเสร็จ */
+  --accent: var(--ember);
+  --accent-2: var(--ember);
+  --surface-2: var(--surface-solid);
+  --border: var(--line);
+  --radius: var(--r-lg);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -23,43 +41,83 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
-  line-height: 1.65;
+  font-size: 1rem;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
-h1, h2, h3 { font-family: var(--font-head); line-height: 1.15; letter-spacing: -0.02em; }
-a { color: var(--accent-2); }
+h1, h2, h3 { font-family: var(--font-head); font-weight: 700; line-height: 1.15; }
+h3 { font-weight: 600; }
+a { color: var(--ember); }
 img, video, canvas { max-width: 100%; display: block; }
 
 .wrap { width: min(100% - 2rem, var(--max)); margin-inline: auto; }
-.grad-text {
-  background: var(--grad);
+
+/* หัวข้อไล่สีทั้งบรรทัด (ห้ามใช้กับคำเดียว) */
+.glow-text {
+  background: linear-gradient(100deg, #fff4dc 0%, var(--ember) 45%, var(--rose) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
-.card {
-  background: linear-gradient(180deg, var(--surface-2), var(--surface));
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
+
+.panel, .card {
+  background: var(--surface);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
 }
+.card { border-radius: var(--r-lg); overflow: hidden; }
+
 .btn {
   display: inline-flex; align-items: center; gap: .5rem;
-  padding: .7rem 1.2rem; border-radius: 999px;
-  background: var(--grad); color: #fff; font-weight: 600;
-  text-decoration: none; border: 0; cursor: pointer;
+  min-height: 48px; padding: 0 1.5rem; border-radius: 999px;
+  background: var(--grad); color: var(--ink); font-weight: 700;
+  text-decoration: none; border: 0; cursor: pointer; font-family: var(--font-body);
 }
+.btn.ghost { background: var(--text); color: var(--ink); }
 .muted { color: var(--muted); }
-.tag {
-  display: inline-block; font-size: .72rem; font-weight: 600;
-  text-transform: uppercase; letter-spacing: .06em;
-  padding: .2rem .55rem; border-radius: 6px;
-  background: rgba(124, 108, 255, .18); color: #c7c0ff;
-}
-.grid { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.tag { display: inline-block; font-size: .875rem; color: var(--lilac); }
+.grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 section { padding-block: 3rem; }
-:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; }
+
+/* ฉากหลังทั้งหน้า: เนบิวลาแสงนุ่ม (ผืนเดียว ไม่มีรอยต่อ) */
+.atmos {
+  position: relative;
+  background:
+    radial-gradient(ellipse 700px 520px at 95% 820px, rgba(123, 63, 255, .30), transparent 70%),
+    radial-gradient(ellipse 620px 480px at 0% 1180px, rgba(255, 111, 181, .14), transparent 70%),
+    radial-gradient(ellipse 700px 420px at 85% 1520px, rgba(123, 63, 255, .20), transparent 70%),
+    radial-gradient(ellipse 600px 400px at 10% 300px, rgba(123, 63, 255, .16), transparent 70%),
+    var(--bg);
+}
+.atmos > * { position: relative; }
+/* ดาวหลายสี เป็นลายซ้ำ */
+.stars {
+  background-image:
+    radial-gradient(1.5px 1.5px at 20px 30px, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 90px 120px, var(--lilac) 50%, transparent 51%),
+    radial-gradient(2px 2px at 160px 60px, var(--ember) 50%, transparent 51%),
+    radial-gradient(1px 1px at 230px 190px, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 300px 90px, var(--teal) 50%, transparent 51%),
+    radial-gradient(1px 1px at 40px 220px, var(--rose) 50%, transparent 51%),
+    radial-gradient(1px 1px at 330px 260px, #fff 50%, transparent 51%);
+  background-size: 360px 300px;
+}
+.atmos > .stars { position: absolute; inset: 0; opacity: .55; pointer-events: none; }
+
+/* pop: การ์ดลอยขึ้นตอนชี้ ยุบตอนกด */
+.pop { transition: transform 200ms var(--ease-pop), box-shadow 200ms ease, border-color 200ms ease; }
+.pop:hover { transform: translateY(-4px) scale(1.015); border-color: var(--line-hi); box-shadow: 0 12px 32px rgba(123, 63, 255, .35); }
+.pop:active { transform: scale(.98); transition-duration: 90ms; }
+.zoom { transition: transform 400ms ease; }
+.pop:hover .zoom { transform: scale(1.06); }
+/* press: ปุ่มขยายตอนชี้ ยุบตอนกด */
+.press { transition: transform 160ms var(--ease-pop), filter 160ms ease; }
+.press:hover { transform: scale(1.05); filter: brightness(1.1); }
+.press:active { transform: scale(.94); transition-duration: 80ms; }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .pop:hover, .pop:active, .pop:hover .zoom, .press:hover, .press:active { transform: none; }
 }
