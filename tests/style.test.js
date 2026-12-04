@@ -29,6 +29,11 @@ const CLEAN = [
   "src/styles/theme.css", "src/layouts/Base.astro",
   "src/components/Nav.astro", "src/components/Hero.astro", "src/components/TopicCard.astro",
   "src/components/ApodCard.astro", "src/pages/index.astro",
+  "src/layouts/Article.astro", "src/components/LiveData.astro", "src/components/Media.astro",
+  "src/components/SbdbPanel.astro", "src/components/ScaleLevel.astro", "src/pages/about.astro",
+  "src/pages/credits.astro", "src/pages/scale.astro", "src/pages/explore/index.astro",
+  "src/pages/explore/[slug].astro", "src/pages/news/index.astro", "src/pages/news/[slug].astro",
+  "src/pages/games/index.astro", "src/pages/games/meteor.astro",
 ];
 
 describe("migrated files stay clean", () => {

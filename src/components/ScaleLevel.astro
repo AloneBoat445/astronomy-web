@@ -23,9 +23,9 @@ const { n, title, size, img, alt, facts } = Astro.props;
   img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); }
   .size { position: absolute; right: .8rem; bottom: .8rem; background: rgba(5, 6, 15, .75);
     padding: .3rem .7rem; border-radius: 999px; font-size: .82rem; color: var(--accent-2); }
-  .num { font-family: var(--font-head); color: var(--accent); font-size: .9rem; letter-spacing: .1em; }
+  .num { font-family: var(--font-head); color: var(--ember); font-size: 1rem; }
   h2 { margin: .2rem 0 .6rem; font-size: clamp(1.5rem, 3vw, 2.1rem); }
-  ul { padding-left: 1.1rem; color: #cfd3ea; }
+  ul { padding-left: 1.1rem; color: var(--soft); }
   li { margin-block: .3rem; }
   @media (max-width: 760px) { .level { grid-template-columns: 1fr; gap: 1rem; } }
   @media (prefers-reduced-motion: reduce) { .level { opacity: 1; transform: none; } }

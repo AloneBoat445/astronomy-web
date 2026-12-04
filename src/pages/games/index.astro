@@ -6,21 +6,21 @@ const games = [
     href: "/games/meteor/",
     title: "Meteor Typing",
     text: "Type the word on each falling meteor before it hits the planet. Speed and word length grow every level.",
-    tag: "Typing · Keyboard",
+    tag: "Typing, keyboard",
   },
 ];
 ---
 <Base title="Games" description="Small cosmic mini-games.">
   <section class="wrap">
-    <h1>Cosmic <span class="grad-text">arcade</span></h1>
+    <h1 class="glow-text">Cosmic arcade</h1>
     <p class="muted">Quick games with a space twist. More are on the way.</p>
     <div class="grid list">
       {games.map((g) => (
-        <a class="card g" href={g.href}>
+        <a class="card g pop" href={g.href}>
           <span class="tag">{g.tag}</span>
           <h2>{g.title}</h2>
           <p class="muted">{g.text}</p>
-          <span class="btn">Play →</span>
+          <span class="btn press">Play {g.title}</span>
         </a>
       ))}
       <div class="card g soon">
@@ -33,7 +33,7 @@ const games = [
 </Base>
 
 <style>
-  h1 { font-size: clamp(2rem, 5vw, 3.2rem); margin-bottom: .4rem; }
+  h1 { font-size: clamp(2.4rem, 5vw, 3.6rem); margin-bottom: .4rem; }
   .list { margin-top: 2rem; }
   .g { padding: 1.5rem; text-decoration: none; color: var(--text); display: flex; flex-direction: column; gap: .5rem; align-items: flex-start; }
   .g h2 { margin: .3rem 0 0; }

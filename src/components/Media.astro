@@ -41,7 +41,7 @@ const { media, alt, credit } = Astro.props;
   .media { margin: 0; }
   .media video, .media img {
     width: 100%; aspect-ratio: 16 / 9; object-fit: cover;
-    border-radius: var(--radius); border: 1px solid var(--border); background: #000;
+    border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg);
   }
   figcaption { font-size: .82rem; color: var(--muted); margin-top: .5rem; }
 </style>

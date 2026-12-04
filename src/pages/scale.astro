@@ -6,7 +6,7 @@ import ScaleLevel from "../components/ScaleLevel.astro";
 <Base title="Scale of the Universe" description="Zoom from the observable universe down to our Sun, one level at a time.">
   <section class="wrap intro">
     <p class="kicker">Zoom in, one level at a time</p>
-    <h1>The <span class="grad-text">scale</span> of the universe</h1>
+    <h1 class="glow-text">The scale of the universe</h1>
     <p class="lead">Start with everything we can ever see, then dive down through the cosmic web, our supercluster
       and our galaxy until you find the Sun. Keep scrolling.</p>
   </section>
@@ -45,7 +45,7 @@ import ScaleLevel from "../components/ScaleLevel.astro";
         "Mapped in 2014 by tracking how galaxies move, not just where they are.",
         "Its name is Hawaiian for 'immeasurable heaven'.",
       ]}>
-      <p><a href="/explore/laniakea/">Read the full story of Laniakea →</a></p>
+      <p><a href="/explore/laniakea/">Read the full story of Laniakea</a></p>
     </ScaleLevel>
     <ScaleLevel n={5} title="Galaxy clusters" size="a few million to ~10 million light-years"
       img="/media/scale/cluster.jpg" alt="Dense swarm of galaxies around a bright centre"
@@ -79,7 +79,7 @@ import ScaleLevel from "../components/ScaleLevel.astro";
 
 <style>
   .intro { padding-block: 4rem 1rem; }
-  .kicker { color: var(--accent-2); text-transform: uppercase; letter-spacing: .14em; font-size: .78rem; margin: 0; }
+  .kicker { color: var(--ember); font-size: .875rem; margin: 0; }
   h1 { font-size: clamp(2.2rem, 5.5vw, 3.8rem); margin: .4rem 0 .8rem; }
-  .lead { max-width: 56ch; color: #cfd3ea; font-size: 1.1rem; }
+  .lead { max-width: 56ch; color: var(--soft); font-size: 1.25rem; }
 </style>
