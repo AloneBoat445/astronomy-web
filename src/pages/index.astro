@@ -7,6 +7,10 @@ import { getCollection } from "astro:content";
 
 const topics = (await getCollection("topics")).sort((a, b) => a.data.order - b.data.order);
 const news = (await getCollection("news")).sort((a, b) => b.data.date - a.data.date).slice(0, 3);
+const [first, ...rest] = topics.slice(0, 4);
+// สีหมวดของแต่ละการ์ด
+const TONES = ["ember", "lilac", "teal", "rose"];
+const fmt = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 ---
 <Base title="Astronomy Web">
   <Hero />
@@ -14,41 +18,76 @@ const news = (await getCollection("news")).sort((a, b) => b.data.date - a.data.d
     <ApodCard />
   </section>
   <section class="wrap">
-    <div class="head"><h2>Explore</h2><a href="/explore/">See all →</a></div>
-    <div class="grid">
-      {topics.map((t) => (
-        <TopicCard href={`/explore/${t.id}/`} cover={t.data.cover} tag={t.data.category} title={t.data.title} summary={t.data.summary} />
-      ))}
+    <div class="head">
+      <h2>Topics</h2>
+      <a href="/explore/">See all topics</a>
     </div>
-  </section>
-  <section class="wrap">
-    <div class="head"><h2>Latest news</h2><a href="/news/">All news →</a></div>
-    <div class="grid">
-      {news.map((n) => (
-        <TopicCard href={`/news/${n.id}/`} cover={n.data.cover} tag="News" title={n.data.title} summary={n.data.summary} />
-      ))}
-    </div>
-  </section>
-  <section class="wrap">
-    <a class="card play" href="/games/">
-      <div>
-        <span class="tag">Mini-games</span>
-        <h2>Meteor Typing</h2>
-        <p class="muted">Type the word on each falling meteor before it hits. How long can you defend the planet?</p>
+    <div class="topics">
+      {first && (
+        <TopicCard feature href={`/explore/${first.id}/`} cover={first.data.cover} tag={first.data.category} title={first.data.title} summary={first.data.summary} tone={TONES[0]} />
+      )}
+      <div class="stack">
+        {rest.map((t, i) => (
+          <TopicCard href={`/explore/${t.id}/`} cover={t.data.cover} tag={t.data.category} title={t.data.title} summary={t.data.summary} tone={TONES[(i + 1) % TONES.length]} />
+        ))}
       </div>
-      <span class="btn">Play →</span>
-    </a>
+    </div>
+  </section>
+  <section class="wrap duo">
+    <div class="panel news">
+      <div class="head">
+        <h2>News</h2>
+        <a href="/news/">All news</a>
+      </div>
+      <ul>
+        {news.map((n) => (
+          <li>
+            <a href={`/news/${n.id}/`}>
+              <time datetime={n.data.date.toISOString().slice(0, 10)}>{fmt(n.data.date)}</time>
+              <span>{n.data.title}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+    <div class="game">
+      <div class="stars" aria-hidden="true"></div>
+      <div class="gbody">
+        <h2>Meteor Typing</h2>
+        <p>Type the word on each falling meteor before it hits. How long can you defend the planet?</p>
+        <a class="btn ghost press" href="/games/meteor/">Play Meteor Typing</a>
+      </div>
+    </div>
   </section>
 </Base>
 
 <style>
-  .head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1rem; }
-  .head h2 { font-size: 1.7rem; margin: 0; }
-  .head a { text-decoration: none; }
-  .play {
-    display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap;
-    padding: 2rem; text-decoration: none; color: var(--text);
-    background: radial-gradient(circle at 85% 50%, rgba(124, 108, 255, .3), transparent 55%), linear-gradient(180deg, var(--surface-2), var(--surface));
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1.5rem; margin-bottom: 1.25rem; }
+  .head h2 { font-size: 2.4rem; margin: 0; }
+  .head a { font-weight: 700; text-underline-offset: 4px; }
+  .topics { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+  .topics > :global(.feature), .stack { flex: 1 1 440px; min-width: 0; }
+  .stack { display: flex; flex-direction: column; gap: .75rem; }
+  .stack > :global(.row) { flex: 1; }
+
+  .duo { display: flex; flex-wrap: wrap; gap: 1.25rem; padding-top: 0; }
+  .news { flex: 3 1 460px; min-width: 0; padding: 1.5rem 1.75rem; }
+  .news .head h2 { font-size: 1.6rem; }
+  .news ul { list-style: none; margin: 0; padding: 0; }
+  .news li + li { border-top: 1px solid var(--line); }
+  .news li a { display: flex; gap: 1.25rem; padding: .9rem 0; color: var(--text); text-decoration: none; }
+  .news time { flex: none; width: 6.5rem; color: var(--muted); font-size: .875rem; padding-top: .2rem; }
+  .news span { font-family: var(--font-head); font-size: 1.2rem; line-height: 1.35; }
+  .news li a:hover span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
+  /* กล่องเกม: พื้นเนบิวลาของตัวเอง + ดาวเคราะห์เรืองแสง */
+  .game {
+    flex: 2 1 320px; min-width: 0; position: relative; overflow: hidden;
+    border-radius: var(--r-lg); border: 1px solid var(--line-hi); padding: 1.75rem;
+    background: var(--nebula-card);
   }
-  .play h2 { margin: .5rem 0 .3rem; }
+  .game .stars { position: absolute; inset: 0; opacity: .7; }
+  .gbody { position: relative; max-width: 22em; }
+  .game h2 { font-size: 1.6rem; margin: 0 0 .5rem; }
+  .game p { margin: 0 0 1.25rem; color: var(--text); }
 </style>

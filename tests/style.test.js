@@ -25,7 +25,11 @@ describe("scanStyle", () => {
 });
 
 // ไฟล์ที่ย้ายเข้าธีมใหม่แล้ว ต้องสะอาดตลอด
-const CLEAN = ["src/styles/theme.css", "src/layouts/Base.astro"];
+const CLEAN = [
+  "src/styles/theme.css", "src/layouts/Base.astro",
+  "src/components/Nav.astro", "src/components/Hero.astro", "src/components/TopicCard.astro",
+  "src/components/ApodCard.astro", "src/pages/index.astro",
+];
 
 describe("migrated files stay clean", () => {
   for (const f of CLEAN) it(f, () => expect(scanStyle(readFileSync(f, "utf8"), { file: f })).toEqual([]));

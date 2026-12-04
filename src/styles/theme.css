@@ -16,6 +16,10 @@
   --lilac: #c9b8ff;
   --warm: #ffb36b; /* สีจานหลุมดำ */
   --danger: #ff6b81;
+  /* พื้นการ์ดเนบิวลา (ใช้กับกล่องเกม) */
+  --nebula-card:
+    radial-gradient(circle at 88% 80%, #ff9a5a 0 22px, rgba(255, 111, 181, .55) 24px, rgba(123, 63, 255, .25) 70px, transparent 120px),
+    linear-gradient(135deg, #2a1470 0%, #4a1c80 55%, #7a2a7a 100%);
 
   --r-sm: 6px;
   --r-md: 12px;
