@@ -28,13 +28,6 @@
     "date": "2026-12-09"
   },
   {
-    "name": "(2012 XM145)",
-    "diameterMax": 494.3561926196,
-    "missKm": 9633247.262821684,
-    "hazardous": false,
-    "date": "2026-12-03"
-  },
-  {
     "name": "(2019 VS5)",
     "diameterMax": 135.5314169419,
     "missKm": 10320977.663278889,
@@ -53,6 +46,13 @@
     "diameterMax": 303.4170480479,
     "missKm": 12286643.036199894,
     "hazardous": true,
+    "date": "2026-12-04"
+  },
+  {
+    "name": "(2018 WE2)",
+    "diameterMax": 40.1827799216,
+    "missKm": 15321784.763574071,
+    "hazardous": false,
     "date": "2026-12-04"
   }
 ]
