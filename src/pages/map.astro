@@ -53,25 +53,25 @@ import Base from "../layouts/Base.astro";
   .m-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .m-label {
     position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer;
-    font: 500 12px/1 var(--font-body); color: #dfe3ff; white-space: nowrap;
-    padding: 3px 7px; border-radius: 999px;
-    background: rgba(5, 6, 15, .55); border: 1px solid rgba(140, 150, 255, .18);
+    font: italic 600 13px/1 var(--font-head); color: var(--text); white-space: nowrap;
+    padding: 3px 8px; border-radius: 999px;
+    background: rgba(14, 8, 48, .6); border: 1px solid var(--line);
   }
-  .m-label:hover { color: #fff; border-color: rgba(140, 150, 255, .5); }
+  .m-label:hover { color: var(--text); border-color: var(--line-hi); }
   .m-label.off { visibility: hidden; }
-  .m-label.k-star, .m-label.k-anchor { color: #ffd59a; }
-  .m-label.k-exoplanet { font-size: 11px; color: #c9d7ff; }
-  .m-label.k-visitor { color: #9fdcff; border-style: dashed; }
-  .m-label.sel { color: #fff; border-color: var(--accent-2); background: rgba(56, 189, 248, .2); }
+  .m-label.k-star, .m-label.k-anchor { color: var(--ember); }
+  .m-label.k-exoplanet { font-size: 12px; color: var(--lilac); }
+  .m-label.k-visitor { color: var(--teal); border-style: dashed; }
+  .m-label.sel { color: var(--text); border-color: var(--ember); background: rgba(255, 179, 107, .18); }
   .m-fade { position: absolute; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; }
 
   /* ---- แผงลอย ---- */
   .m-hud { position: absolute; inset: 0; pointer-events: none; }
   .m-hud > * { pointer-events: auto; }
   .m-panel, .m-card, .m-time, .m-read, .m-info {
-    background: rgba(12, 15, 34, .84);
+    background: var(--surface);
     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-    border: 1px solid var(--border); border-radius: 14px; color: var(--text);
+    border: 1px solid var(--line); border-radius: var(--r-md); color: var(--text);
   }
   .m-hud button { font-family: var(--font-body); }
 
@@ -80,38 +80,38 @@ import Base from "../layouts/Base.astro";
     display: flex; flex-direction: column; padding: 12px;
   }
   .m-ph { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; margin-bottom: .55rem; }
-  .m-ph h2 { font-size: 1rem; margin: 0; }
-  .m-scale { margin: .1rem 0 0; font-size: .72rem; color: var(--muted); }
+  .m-ph h2 { font-size: 1.25rem; margin: 0; }
+  .m-scale { margin: .1rem 0 0; font-size: .8rem; color: var(--muted); }
   .m-tog {
-    border: 1px solid var(--border); background: none; color: var(--muted);
-    font-size: .75rem; padding: .25rem .6rem; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line); background: none; color: var(--muted);
+    font-size: .8rem; padding: .3rem .7rem; border-radius: 999px; cursor: pointer;
   }
   .m-tog:hover { color: var(--text); }
   /* แถวบอกสเกล + ปุ่มสเกลจริง */
   .m-sc { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: -.2rem 0 .55rem; }
   .m-sc .m-scale { margin: 0; }
   .m-sc .m-tog { flex: none; }
-  .m-tog[aria-pressed="true"] { background: rgba(56, 189, 248, .2); border-color: var(--accent-2); color: #fff; }
+  .m-tog[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--ink); font-weight: 700; }
   .m-search {
-    width: 100%; font: inherit; font-size: .9rem; color: var(--text);
-    background: rgba(255, 255, 255, .05); border: 1px solid var(--border);
-    border-radius: 10px; padding: .45rem .7rem;
+    width: 100%; font: inherit; font-size: .95rem; color: var(--text);
+    background: rgba(14, 8, 48, .7); border: 1px solid var(--line);
+    border-radius: var(--r-sm); padding: .55rem .75rem;
   }
-  .m-search::placeholder { color: #6f7598; }
+  .m-search::placeholder { color: var(--muted); }
   .m-list { overflow: auto; margin-top: .35rem; overscroll-behavior: contain; }
   .m-panel[data-open="false"] .m-list { display: none; }
   .m-group h3 {
-    font: 600 .68rem/1 var(--font-body); text-transform: uppercase; letter-spacing: .09em;
-    color: var(--muted); margin: .75rem 0 .3rem .45rem;
+    font: 700 .85rem/1 var(--font-body);
+    color: var(--muted); margin: .8rem 0 .3rem .5rem;
   }
   .m-group ul, .m-src ul { list-style: none; margin: 0; padding: 0; }
   .m-item {
     width: 100%; text-align: left; background: none; border: 0; color: var(--text);
-    font-size: .9rem; padding: .32rem .5rem; border-radius: 8px; cursor: pointer;
+    font: italic 600 1rem var(--font-head); padding: .35rem .5rem; border-radius: var(--r-sm); cursor: pointer;
   }
-  .m-item:hover { background: rgba(124, 108, 255, .15); }
-  .m-item[aria-current="true"] { background: rgba(56, 189, 248, .18); color: #fff; }
-  .m-item.m-sub { padding-left: 1.4rem; font-size: .84rem; color: #c3c8e6; } /* ดาวเคราะห์ใต้ดาวแม่ */
+  .m-item:hover { background: rgba(123, 92, 255, .18); }
+  .m-item[aria-current="true"] { background: rgba(255, 179, 107, .18); color: var(--text); }
+  .m-item.m-sub { padding-left: 1.4rem; font-size: .9rem; color: var(--soft); } /* ดาวเคราะห์ใต้ดาวแม่ */
   .m-none { color: var(--muted); font-size: .88rem; margin: .6rem .5rem; }
 
   /* ---- การ์ด ---- */
@@ -119,34 +119,35 @@ import Base from "../layouts/Base.astro";
   .m-slot:empty { display: none; }
   .m-card { width: 100%; overflow: auto; padding: 14px 16px; overscroll-behavior: contain; }
   .m-ch { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
-  .m-type { margin: 0; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-2); }
-  .m-card h2 { margin: .15rem 0 .65rem; font-size: 1.35rem; }
+  .m-type { margin: 0; font-size: .875rem; color: var(--muted); }
+  .m-card h2 { margin: .1rem 0 .7rem; font-size: 1.6rem; }
+  .m-name { font-style: italic; font-weight: 600; }
   .m-x {
-    flex: none; width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
-    border: 1px solid var(--border); background: none; color: var(--muted); font-size: 1.1rem; line-height: 1;
+    flex: none; width: 36px; height: 36px; border-radius: var(--r-sm); cursor: pointer;
+    border: 1px solid var(--line); background: none; color: var(--soft); font-size: 1.2rem; line-height: 1;
   }
   .m-x:hover { color: var(--text); }
   .m-rows { display: grid; gap: .4rem; margin: 0 0 .75rem; }
   .m-row {
-    display: flex; justify-content: space-between; gap: .8rem; font-size: .88rem;
-    padding-bottom: .4rem; border-bottom: 1px solid rgba(140, 150, 255, .1);
+    display: flex; justify-content: space-between; gap: .8rem; font-size: .95rem;
+    padding-bottom: .45rem; border-bottom: 1px solid var(--line);
   }
   .m-row dt { color: var(--muted); }
   .m-row dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-  .m-row small { display: block; color: var(--muted); font-size: .72rem; }
+  .m-row small { display: block; color: var(--muted); font-size: .8rem; }
   .m-row.pending dd { color: var(--muted); }
-  .m-cnote { margin: 0 0 .7rem; font-size: .8rem; color: var(--muted); font-style: italic; }
-  .m-facts { margin: 0 0 .85rem; padding-left: 1.1rem; font-size: .88rem; color: #cfd3ea; line-height: 1.5; }
+  .m-cnote { margin: 0 0 .7rem; font-size: .875rem; color: var(--muted); font-style: italic; }
+  .m-facts { margin: 0 0 .85rem; padding-left: 1.1rem; font-size: .95rem; color: var(--soft); line-height: 1.5; }
   .m-facts li + li { margin-top: .35rem; }
   .m-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .85rem; }
   .m-btn {
-    display: inline-flex; align-items: center; padding: .42rem .9rem; border-radius: 999px;
-    background: var(--grad); color: #fff; font-weight: 600; font-size: .83rem;
+    display: inline-flex; align-items: center; min-height: 40px; padding: 0 1.1rem; border-radius: 999px;
+    background: var(--grad); color: var(--ink); font-weight: 700; font-size: .9rem;
     border: 0; text-decoration: none; cursor: pointer;
   }
-  .m-btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
-  .m-src p { margin: 0 0 .25rem; font-size: .68rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
-  .m-src li { font-size: .78rem; line-height: 1.45; }
+  .m-btn.ghost { background: transparent; border: 1px solid var(--muted); color: var(--text); }
+  .m-src p { margin: 0 0 .25rem; font-size: .875rem; font-weight: 700; color: var(--muted); }
+  .m-src li { font-size: .875rem; line-height: 1.45; }
   .m-info { position: absolute; top: 14px; right: 14px; padding: .45rem .9rem; font-size: .85rem; font-weight: 600; cursor: pointer; }
 
   /* ---- แถบเวลา + ตัวบอกระยะ ---- */
@@ -154,15 +155,15 @@ import Base from "../layouts/Base.astro";
     position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
     display: flex; align-items: center; gap: .6rem; padding: 5px 6px 5px 14px; white-space: nowrap;
   }
-  .m-date { font: 600 .9rem var(--font-head); min-width: 6.8em; font-variant-numeric: tabular-nums; }
-  .m-rates { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(255, 255, 255, .04); }
+  .m-date { font: 600 1rem var(--font-head); min-width: 6.8em; font-variant-numeric: tabular-nums; }
+  .m-rates { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(14, 8, 48, .6); }
   .m-rate, .m-now {
-    border: 0; background: none; color: var(--muted); font-size: .8rem; font-weight: 500;
+    border: 0; background: none; color: var(--muted); font-size: .875rem; font-weight: 400;
     padding: .35rem .65rem; border-radius: 999px; cursor: pointer;
   }
   .m-rate:hover, .m-now:hover { color: var(--text); }
-  .m-rate[aria-pressed="true"] { background: rgba(124, 108, 255, .38); color: #fff; }
-  .m-now { border: 1px solid var(--border); color: var(--text); }
+  .m-rate[aria-pressed="true"] { background: var(--text); color: var(--ink); font-weight: 700; }
+  .m-now { border: 1px solid var(--line); color: var(--text); }
   .m-read {
     position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
     display: flex; flex-direction: column; align-items: center; gap: .1rem;
@@ -170,9 +171,28 @@ import Base from "../layouts/Base.astro";
   }
   .m-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .m-rmain { font: 600 1rem var(--font-head); }
-  .m-rsub { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .m-rskip { font-size: .68rem; color: var(--accent-2); }
+  .m-rsub { font-size: .875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .m-rskip { font-size: .8rem; color: var(--ember); }
   .m-read[hidden], .m-info[hidden] { display: none; }
+
+  /* ---- เคลื่อนไหว: ปุ่มเด้ง + การ์ดเลื่อนเข้า/ออก ---- */
+  .m-btn, .m-x, .m-tog, .m-rate, .m-now, .m-info {
+    transition: transform 160ms var(--ease-pop), filter 160ms ease, background-color 160ms ease;
+  }
+  .m-btn:hover, .m-x:hover, .m-tog:hover, .m-rate:hover, .m-now:hover, .m-info:hover { transform: scale(1.05); filter: brightness(1.1); }
+  .m-btn:active, .m-x:active, .m-tog:active, .m-rate:active, .m-now:active, .m-info:active { transform: scale(.94); transition-duration: 80ms; }
+  .m-card.m-in { animation: m-in 180ms ease-out; }
+  .m-card.m-out { animation: m-out 180ms ease-in forwards; pointer-events: none; }
+  @keyframes m-in { from { transform: translateX(24px); opacity: 0; } }
+  @keyframes m-out { to { transform: translateX(24px); opacity: 0; } }
+  /* จอสัมผัส: ปุ่มสูงอย่างน้อย 44px */
+  @media (pointer: coarse) {
+    .m-x { width: 44px; height: 44px; }
+    .m-item, .m-tog, .m-rate, .m-now, .m-btn { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .m-card.m-in, .m-card.m-out { animation: none; }
+  }
 
   /* ---- มือถือ: แผงเป็น bottom sheet ---- */
   @media (max-width: 759px) {
@@ -192,7 +212,9 @@ import Base from "../layouts/Base.astro";
     .m-date { min-width: 0; }
     .m-now { order: 1; }
     .m-rates { order: 2; flex-basis: 100%; justify-content: center; }
-    .m-rate, .m-now { padding: .32rem .55rem; font-size: .76rem; }
+    .m-rate, .m-now { padding: .32rem .55rem; font-size: .8rem; }
+    @keyframes m-in { from { transform: translateY(24px); opacity: 0; } }
+    @keyframes m-out { to { transform: translateY(24px); opacity: 0; } }
     .m-read { top: 92px; min-width: 0; max-width: calc(100% - 120px); }
     .m-info { top: 92px; right: 8px; }
   }
@@ -203,8 +225,8 @@ import Base from "../layouts/Base.astro";
   .m-fhead p { margin: 0 0 1.4rem; max-width: 60ch; }
   .m-reload { margin: 0 0 1.4rem; padding: .5rem 1rem; border-radius: 999px; border: 1px solid var(--muted); background: transparent; color: inherit; font: inherit; cursor: pointer; }
   .m-fgrid { display: grid; grid-template-columns: 240px 1fr; gap: 1.2rem; align-items: start; }
-  .m-flist { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: .4rem .6rem .8rem; }
-  .m-fslot .m-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; max-width: 560px; }
+  .m-flist { background: var(--surface-solid); border: 1px solid var(--line); border-radius: var(--r-md); padding: .4rem .6rem .8rem; }
+  .m-fslot .m-card { background: var(--surface-solid); border: 1px solid var(--line); border-radius: var(--r-md); max-width: 560px; }
   @media (max-width: 759px) {
     .m-fgrid { grid-template-columns: 1fr; }
   }

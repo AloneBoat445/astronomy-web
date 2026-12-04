@@ -18,6 +18,11 @@ export function el(tag, props = {}, ...kids) {
   return n;
 }
 
+// เวลาเลื่อนการ์ดออก (ms): ผู้ใช้ที่ลดการเคลื่อนไหว = ปิดทันที
+export function cardCloseMs(reduced) {
+  return reduced ? 0 : 180;
+}
+
 export const GROUPS = [
   ["star", "Star"],
   ["planet", "Planets"],
@@ -50,7 +55,7 @@ export function renderCard(info, { onClose, onReplay } = {}) {
     el(
       "header",
       { class: "m-ch" },
-      el("div", {}, el("p", { class: "m-type" }, info.type), el("h2", {}, info.name)),
+      el("div", {}, el("p", { class: "m-type" }, info.type), el("h2", { class: "m-name" }, info.name)),
       onClose ? el("button", { class: "m-x", type: "button", "aria-label": "Close card", onclick: onClose }, "×") : null,
     ),
     el("dl", { class: "m-rows" }, rows),
@@ -63,7 +68,7 @@ export function renderCard(info, { onClose, onReplay } = {}) {
           info.replay && onReplay
             ? el("button", { class: "m-btn", type: "button", onclick: () => onReplay(info.id) }, "Replay flyby")
             : null,
-          info.readMore ? el("a", { class: "m-btn ghost", href: info.readMore }, "Read more →") : null,
+          info.readMore ? el("a", { class: "m-btn ghost", href: info.readMore }, "Read more") : null,
         )
       : null,
     el(
@@ -185,6 +190,7 @@ export function buildUi(root, h) {
   const slot = el("div", { class: "m-slot" });
   const info = el("button", { class: "m-info", type: "button", hidden: true, onclick: () => h.onInfo() }, "ⓘ Info");
   let card = null;
+  let closing = 0; // ตัวจับเวลาตอนการ์ดกำลังเลื่อนออก
 
   // แถบเวลา
   const dateOut = el("output", { class: "m-date" });
@@ -260,17 +266,26 @@ export function buildUi(root, h) {
     },
     setFade(f) { fade.style.opacity = String(f); },
     showCard(ci) {
+      clearTimeout(closing); // การ์ดเก่ากำลังเลื่อนออก: แทนที่ทันที
       card = renderCard(ci, { onClose: () => h.onClose(), onReplay: (id) => h.onReplay(id) });
+      card.node.classList.add("m-in"); // เลื่อนเข้าเฉพาะตอนเปิดใหม่ ไม่ใช่ตอนอัปเดต
       slot.replaceChildren(card.node);
       hud.classList.add("card-open");
       info.hidden = true;
       if (narrow()) setPanel(false);
     },
     hideCard(showInfo = true) {
+      const old = card?.node;
       card = null;
-      slot.replaceChildren();
       hud.classList.remove("card-open");
       info.hidden = !showInfo;
+      clearTimeout(closing);
+      const ms = cardCloseMs(matchMedia("(prefers-reduced-motion: reduce)").matches);
+      if (!old || ms === 0) { slot.replaceChildren(); return; }
+      // เลื่อนออกก่อน แล้วค่อยเอาออกจากหน้า
+      old.classList.remove("m-in");
+      old.classList.add("m-out");
+      closing = setTimeout(() => { if (old.parentNode === slot) slot.replaceChildren(); }, ms);
     },
     // วาดการ์ดที่เปิดอยู่ใหม่ (ไม่ยุ่งแผง)
     refreshCard(ci) {
@@ -302,6 +317,6 @@ export function buildUi(root, h) {
       labels2.hidden = !stars;
       setNote();
     },
-    destroy() { ro.disconnect(); mq?.removeEventListener?.("change", onMq); root.replaceChildren(); root.classList.remove("m-live"); },
+    destroy() { clearTimeout(closing); ro.disconnect(); mq?.removeEventListener?.("change", onMq); root.replaceChildren(); root.classList.remove("m-live"); },
   };
 }
