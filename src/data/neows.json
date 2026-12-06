@@ -1,5 +1,12 @@
 [
   {
+    "name": "(2010 VQ)",
+    "diameterMax": 16.9839999068,
+    "missKm": 1752567.829680188,
+    "hazardous": false,
+    "date": "2026-12-12"
+  },
+  {
     "name": "(2016 NV)",
     "diameterMax": 633.9280645215,
     "missKm": 5478003.436692318,
@@ -37,7 +44,7 @@
   {
     "name": "871399 (2017 RD15)",
     "diameterMax": 711.2789870931,
-    "missKm": 21652179.929047506,
+    "missKm": 21652179.61489198,
     "hazardous": false,
     "date": "2026-12-10"
   },
@@ -47,12 +54,5 @@
     "missKm": 21652202.383687794,
     "hazardous": false,
     "date": "2026-12-10"
-  },
-  {
-    "name": "(2019 XQ1)",
-    "diameterMax": 50.8206223093,
-    "missKm": 24368708.367212065,
-    "hazardous": false,
-    "date": "2026-12-09"
   }
 ]
