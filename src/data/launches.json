@@ -10,11 +10,6 @@
     "provider": "China Aerospace Science and Technology Corporation"
   },
   {
-    "name": "Long March 12 | SatNet LEO Group TBD?",
-    "net": "2026-12-10T07:00:00Z",
-    "provider": "China Aerospace Science and Technology Corporation"
-  },
-  {
     "name": "Falcon 9 Block 5 | NROL-53",
     "net": "2026-12-10T14:01:00Z",
     "provider": "SpaceX"
@@ -25,7 +20,12 @@
     "provider": "China Aerospace Science and Technology Corporation"
   },
   {
-    "name": "Falcon 9 Block 5 | USSF-xxx (\"TH-4\")",
+    "name": "Electron | BlackSky Gen-3 6",
+    "net": "2026-12-11T06:00:00Z",
+    "provider": "Rocket Lab"
+  },
+  {
+    "name": "Falcon 9 Block 5 | USSF-321",
     "net": "2026-12-13T00:20:00Z",
     "provider": "SpaceX"
   }
