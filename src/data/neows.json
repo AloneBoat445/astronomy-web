@@ -7,13 +7,6 @@
     "date": "2026-12-12"
   },
   {
-    "name": "494690 (2004 JQ1)",
-    "diameterMax": 567.5968528656,
-    "missKm": 9040539.753892332,
-    "hazardous": true,
-    "date": "2026-12-09"
-  },
-  {
     "name": "(2019 UJ15)",
     "diameterMax": 748.2383760735,
     "missKm": 11464973.26455431,
@@ -21,16 +14,9 @@
     "date": "2026-12-15"
   },
   {
-    "name": "(2008 YN2)",
-    "diameterMax": 32.6617897446,
-    "missKm": 16765575.603353731,
-    "hazardous": false,
-    "date": "2026-12-09"
-  },
-  {
     "name": "871399 (2017 RD15)",
     "diameterMax": 711.2789870931,
-    "missKm": 21652179.495213684,
+    "missKm": 21652179.570012618,
     "hazardous": false,
     "date": "2026-12-10"
   },
@@ -42,17 +28,31 @@
     "date": "2026-12-10"
   },
   {
-    "name": "(2019 XQ1)",
-    "diameterMax": 50.8206223093,
-    "missKm": 24368708.367212065,
-    "hazardous": false,
-    "date": "2026-12-09"
-  },
-  {
     "name": "481457 (2006 XD2)",
     "diameterMax": 356.4839478784,
     "missKm": 25866618.64498993,
     "hazardous": true,
     "date": "2026-12-15"
+  },
+  {
+    "name": "(2014 QF33)",
+    "diameterMax": 108.1533506775,
+    "missKm": 26848346.738177817,
+    "hazardous": false,
+    "date": "2026-12-11"
+  },
+  {
+    "name": "(2017 HL1)",
+    "diameterMax": 25.9441817907,
+    "missKm": 27004413.040559176,
+    "hazardous": false,
+    "date": "2026-12-11"
+  },
+  {
+    "name": "88213 (2001 AF2)",
+    "diameterMax": 755.1617405255,
+    "missKm": 28315833.58136974,
+    "hazardous": false,
+    "date": "2026-12-14"
   }
 ]
