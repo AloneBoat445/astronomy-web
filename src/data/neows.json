@@ -7,6 +7,13 @@
     "date": "2026-12-12"
   },
   {
+    "name": "(2005 YU128)",
+    "diameterMax": 52.7278397554,
+    "missKm": 11034225.1968188,
+    "hazardous": false,
+    "date": "2026-12-17"
+  },
+  {
     "name": "(2019 UJ15)",
     "diameterMax": 748.2383760735,
     "missKm": 11464973.26455431,
@@ -14,23 +21,9 @@
     "date": "2026-12-15"
   },
   {
-    "name": "871399 (2017 RD15)",
-    "diameterMax": 711.2789870931,
-    "missKm": 21652179.570012618,
-    "hazardous": false,
-    "date": "2026-12-10"
-  },
-  {
-    "name": "(2017 RD15)",
-    "diameterMax": 711.2789870931,
-    "missKm": 21652202.383687794,
-    "hazardous": false,
-    "date": "2026-12-10"
-  },
-  {
     "name": "481457 (2006 XD2)",
     "diameterMax": 356.4839478784,
-    "missKm": 25866618.64498993,
+    "missKm": 25866617.88204079,
     "hazardous": true,
     "date": "2026-12-15"
   },
@@ -54,5 +47,12 @@
     "missKm": 28315833.58136974,
     "hazardous": false,
     "date": "2026-12-14"
+  },
+  {
+    "name": "(2011 YL63)",
+    "diameterMax": 390.8768761237,
+    "missKm": 35212299.86134605,
+    "hazardous": false,
+    "date": "2026-12-15"
   }
 ]
