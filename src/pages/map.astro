@@ -53,24 +53,23 @@ import Base from "../layouts/Base.astro";
   .m-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .m-label {
     position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer;
-    font: italic 600 13px/1 var(--font-head); color: var(--ink); white-space: nowrap;
+    font: 500 13px/1 var(--font-body); color: var(--ink); white-space: nowrap;
     padding: 3px 8px; border-radius: 999px;
-    background: rgba(14, 8, 48, .6); border: 1px solid var(--edge);
+    background: rgba(7, 8, 11, .6); border: 1px solid var(--edge);
   }
   .m-label:hover { color: var(--ink); border-color: var(--disc); }
   .m-label.off { visibility: hidden; }
-  .m-label.k-star, .m-label.k-anchor { color: var(--disc); }
-  .m-label.k-exoplanet { font-size: 12px; color: var(--blue); }
-  .m-label.k-visitor { color: var(--blue); border-style: dashed; }
-  .m-label.sel { color: var(--ink); border-color: var(--disc); background: rgba(255, 179, 107, .18); }
+  .m-label.k-star, .m-label.k-anchor { color: var(--ink); }
+  .m-label.k-exoplanet { font-size: 12px; color: var(--dust); }
+  .m-label.k-visitor { color: var(--dust); border-style: dashed; }
+  .m-label.sel { color: var(--blue); border-color: var(--blue); background: rgba(143, 176, 219, .14); }
   .m-fade { position: absolute; inset: 0; background: var(--void); opacity: 0; pointer-events: none; }
 
   /* ---- แผงลอย ---- */
   .m-hud { position: absolute; inset: 0; pointer-events: none; }
   .m-hud > * { pointer-events: auto; }
   .m-panel, .m-card, .m-time, .m-read, .m-info {
-    background: var(--plate);
-    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    background: rgba(16, 18, 23, .94);
     border: 1px solid var(--edge); border-radius: var(--r-control); color: var(--ink);
   }
   .m-hud button { font-family: var(--font-body); }
@@ -91,10 +90,10 @@ import Base from "../layouts/Base.astro";
   .m-sc { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: -.2rem 0 .55rem; }
   .m-sc .m-scale { margin: 0; }
   .m-sc .m-tog { flex: none; }
-  .m-tog[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--on-disc); font-weight: 700; }
+  .m-tog[aria-pressed="true"] { background: rgba(143, 176, 219, .14); border-color: var(--blue); color: var(--blue); }
   .m-search {
     width: 100%; font: inherit; font-size: .95rem; color: var(--ink);
-    background: rgba(14, 8, 48, .7); border: 1px solid var(--edge);
+    background: var(--void); border: 1px solid var(--edge);
     border-radius: var(--r-control); padding: .55rem .75rem;
   }
   .m-search::placeholder { color: var(--dust); }
@@ -107,10 +106,10 @@ import Base from "../layouts/Base.astro";
   .m-group ul, .m-src ul { list-style: none; margin: 0; padding: 0; }
   .m-item {
     width: 100%; text-align: left; background: none; border: 0; color: var(--ink);
-    font: italic 600 1rem var(--font-head); padding: .35rem .5rem; border-radius: var(--r-control); cursor: pointer;
+    font: 500 1rem var(--font-body); padding: .35rem .5rem; border-radius: var(--r-control); cursor: pointer;
   }
-  .m-item:hover { background: rgba(123, 92, 255, .18); }
-  .m-item[aria-current="true"] { background: rgba(255, 179, 107, .18); color: var(--ink); }
+  .m-item:hover { background: rgba(227, 161, 92, .1); color: var(--disc); }
+  .m-item[aria-current="true"] { background: rgba(143, 176, 219, .14); color: var(--blue); }
   .m-item.m-sub { padding-left: 1.4rem; font-size: .9rem; color: var(--dust); } /* ดาวเคราะห์ใต้ดาวแม่ */
   .m-none { color: var(--dust); font-size: .88rem; margin: .6rem .5rem; }
 
@@ -121,7 +120,7 @@ import Base from "../layouts/Base.astro";
   .m-ch { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
   .m-type { margin: 0; font-size: .875rem; color: var(--dust); }
   .m-card h2 { margin: .1rem 0 .7rem; font-size: 1.6rem; }
-  .m-name { font-style: italic; font-weight: 600; }
+  .m-name { font-weight: 700; }
   .m-x {
     flex: none; width: 36px; height: 36px; border-radius: var(--r-control); cursor: pointer;
     border: 1px solid var(--edge); background: none; color: var(--dust); font-size: 1.2rem; line-height: 1;
@@ -136,16 +135,18 @@ import Base from "../layouts/Base.astro";
   .m-row dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   .m-row small { display: block; color: var(--dust); font-size: .8rem; }
   .m-row.pending dd { color: var(--dust); }
-  .m-cnote { margin: 0 0 .7rem; font-size: .875rem; color: var(--dust); font-style: italic; }
+  .m-cnote { margin: 0 0 .7rem; font-size: .875rem; color: var(--dust); }
   .m-facts { margin: 0 0 .85rem; padding-left: 1.1rem; font-size: .95rem; color: var(--dust); line-height: 1.5; }
   .m-facts li + li { margin-top: .35rem; }
   .m-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .85rem; }
   .m-btn {
     display: inline-flex; align-items: center; min-height: 40px; padding: 0 1.1rem; border-radius: 999px;
-    background: var(--disc); color: var(--on-disc); font-weight: 700; font-size: .9rem;
-    border: 0; text-decoration: none; cursor: pointer;
+    background: transparent; border: 1px solid var(--disc); color: var(--disc); font-weight: 500; font-size: .9rem;
+    text-decoration: none; cursor: pointer;
   }
-  .m-btn.ghost { background: transparent; border: 1px solid var(--dust); color: var(--ink); }
+  .m-btn:hover { background: var(--disc); color: var(--on-disc); }
+  .m-btn.ghost { background: transparent; border-color: var(--edge); color: var(--ink); }
+  .m-btn.ghost:hover { border-color: var(--disc); color: var(--disc); }
   .m-src p { margin: 0 0 .25rem; font-size: .875rem; font-weight: 700; color: var(--dust); }
   .m-src li { font-size: .875rem; line-height: 1.45; }
   .m-info { position: absolute; top: 14px; right: 14px; padding: .45rem .9rem; font-size: .85rem; font-weight: 600; cursor: pointer; }
@@ -156,13 +157,13 @@ import Base from "../layouts/Base.astro";
     display: flex; align-items: center; gap: .6rem; padding: 5px 6px 5px 14px; white-space: nowrap;
   }
   .m-date { font: 600 1rem var(--font-head); min-width: 6.8em; font-variant-numeric: tabular-nums; }
-  .m-rates { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(14, 8, 48, .6); }
+  .m-rates { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--void); }
   .m-rate, .m-now {
     border: 0; background: none; color: var(--dust); font-size: .875rem; font-weight: 400;
     padding: .35rem .65rem; border-radius: 999px; cursor: pointer;
   }
   .m-rate:hover, .m-now:hover { color: var(--ink); }
-  .m-rate[aria-pressed="true"] { background: var(--ink); color: var(--on-disc); font-weight: 700; }
+  .m-rate[aria-pressed="true"] { background: rgba(143, 176, 219, .14); color: var(--blue); font-weight: 500; }
   .m-now { border: 1px solid var(--edge); color: var(--ink); }
   .m-read {
     position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
