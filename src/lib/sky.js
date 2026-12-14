@@ -409,9 +409,9 @@ export function initStarfield(canvas, { reduced = false } = {}) {
 }
 
 // วาดทุก canvas[data-kind] ในหน้า (ขนาดตามกล่องที่ครอบ)
-export function paintAll(root = document) {
+export function paintAll(root = document, zoom = 1) {
   if (!("OffscreenCanvas" in globalThis)) return;
-  const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+  const dpr = Math.min(2, globalThis.devicePixelRatio || 1) * zoom;
   for (const c of root.querySelectorAll("canvas[data-kind]")) {
     const size = Math.min(c.parentElement.clientWidth, c.parentElement.clientHeight || Infinity);
     c.width = size * dpr; c.height = size * dpr;

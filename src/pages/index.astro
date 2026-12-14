@@ -91,7 +91,8 @@ const steps = [
   import { paintAll } from "../lib/sky.js";
   gsap.registerPlugin(ScrollTrigger);
 
-  paintAll(); // วาดวัตถุของแต่ละขั้น
+  // วาดวัตถุของแต่ละขั้น: ละเอียดเผื่อขยาย 2.4 เท่าตอนเลื่อน (ไม่แตก)
+  paintAll(document, 2.4);
 
   // การเดินทางข้ามมาตราส่วน: เลื่อนลง = ภาพไปด้านข้าง (จอกว้าง + ไม่ลดการเคลื่อนไหว)
   const mm = gsap.matchMedia();
@@ -162,6 +163,17 @@ const steps = [
     .track { flex-direction: column; width: auto; gap: 3rem; }
     .step { width: auto; }
     .jbar { display: none; }
+  }
+
+  /* จอกว้าง: ตอนค้าง ทั้งส่วนต้องพอดีความสูงจอ (เผื่อเมนูด้านบน 72px) */
+  @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+    .journey { height: 100svh; padding: calc(72px + clamp(1rem, 3svh, 2rem)) 0 clamp(1rem, 3svh, 2rem); display: flex; flex-direction: column; }
+    .jhead { margin-bottom: clamp(1rem, 3svh, 2.5rem); }
+    .jview { flex: 1; min-height: 0; }
+    .orb { width: clamp(120px, 26svh, 260px); margin-bottom: clamp(.5rem, 2svh, 1.5rem); }
+    .exp { font-size: clamp(1.5rem, 4svh, 2.25rem); }
+    .line { margin-bottom: .5rem; }
+    .jbar { margin-top: clamp(1rem, 3svh, 3rem); }
   }
 
   /* ---- ส่วนอื่น ---- */
