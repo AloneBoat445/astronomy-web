@@ -1,4 +1,5 @@
-// ชั้นของแผนที่ (solar = AU, stars = ly) — คณิตล้วน ไม่มี Three.js
+// ชั้นของแผนที่ (solar = AU, stars = ly, galaxy = ly) — คณิตล้วน ไม่มี Three.js
+// ดวงอาทิตย์เป็นจุดกำเนิดของทุกชั้น
 import { planWarp, poseAt, warpDuration } from "./warp.js";
 import { AU_PER_LY, AU_KM, LY_KM } from "./units.js";
 import { bodyPos } from "./bodies.js";
@@ -6,20 +7,41 @@ import { bodyPos } from "./bodies.js";
 export const LAYERS = {
   solar: { unit: "AU", extent: 50 },
   stars: { unit: "ly", extent: 100 },
+  galaxy: { unit: "ly", extent: 60000 },
 };
+
+// ลำดับชั้นจากในสุดไปนอกสุด
+export const ORDER = ["solar", "stars", "galaxy"];
+// ระยะส่งต่อระหว่างชั้นที่ติดกัน (หน่วยของชั้นใน): 2,000 AU และ 2,000 ly
+const HAND = { "solar|stars": 2000, "stars|galaxy": 2000 };
 
 const LEG_S = 1.2; // วินาทีต่อชั้นที่ข้าม
 const MAX_S = 7;
 const REDUCED_S = 0.8;
 const FADE_S = 0.4; // ช่วงครอสเฟดรอบจุดส่งต่อ
 const SUN = { x: 0, y: 0, z: 0 };
-const FLOOR = { solar: 1e-7, stars: 1e-12 };
-const FAR = { solar: 500, stars: 1000 };
+const FLOOR = { solar: 1e-7, stars: 1e-12, galaxy: 1e-9 };
+const FAR = { solar: 500, stars: 1000, galaxy: 1e7 };
 
-// แปลงระยะกล้องข้ามหน่วย
+// แปลงระยะกล้องข้ามหน่วย (หน่วยเดียวกัน = 1:1)
 export function toLayer(dist, from, to) {
-  if (from === to) return dist;
-  return from === "solar" ? dist / AU_PER_LY : dist * AU_PER_LY;
+  const a = LAYERS[from].unit, b = LAYERS[to].unit;
+  if (a === b) return dist;
+  return a === "AU" ? dist / AU_PER_LY : dist * AU_PER_LY;
+}
+
+// ระยะส่งต่อระหว่างชั้น a|b แปลงเป็นหน่วยของชั้น layer
+function handDist(a, b, layer) {
+  const [inner, outer] = ORDER.indexOf(a) < ORDER.indexOf(b) ? [a, b] : [b, a];
+  return toLayer(HAND[`${inner}|${outer}`], inner, layer);
+}
+
+// ชั้นที่ผ่านจาก a ไป b ตามลำดับ (รวมปลายทั้งสอง)
+function path(a, b) {
+  const i = ORDER.indexOf(a), j = ORDER.indexOf(b);
+  if (i < 0 || j < 0) throw new Error(`unknown layer: ${i < 0 ? a : b}`);
+  const s = ORDER.slice(Math.min(i, j), Math.max(i, j) + 1);
+  return i <= j ? s : s.reverse();
 }
 
 const still = (p, dur) => {
@@ -64,38 +86,63 @@ function legPose(plan, t) {
   return { target: cp(to.target), dist: logLerp(peak, to.dist, ease((u - 0.7) / 0.3)) };
 }
 
+// warp ข้ามชั้น: ขาละชั้นตามลำดับ ส่งต่อที่ดวงอาทิตย์; handoffs = เวลาส่งต่อแต่ละจุด
 export function planCross(fromPose, fromLayer, toPose, toLayer_, opts = {}) {
   const reduced = !!opts.reduced;
   if (fromLayer === toLayer_) {
     const plan = planWarp(fromPose, toPose, { reduced });
-    return { legs: [{ layer: fromLayer, plan }], fadeAt: null, duration: plan.duration, reduced };
+    return { legs: [{ layer: fromLayer, plan }], handoffs: [], fadeAt: null, duration: plan.duration, reduced };
   }
   if (reduced) {
-    // เฟดครั้งเดียว สลับชั้นตอนกึ่งกลาง
+    // เฟดครั้งเดียวระหว่างชั้นปลายทั้งสอง ไม่ผ่านชั้นกลาง สลับชั้นตอนกึ่งกลาง
     const h = REDUCED_S / 2;
     return {
       legs: [
         { layer: fromLayer, plan: still(fromPose, h) },
         { layer: toLayer_, plan: still(toPose, h) },
       ],
+      handoffs: [h],
       fadeAt: h,
       duration: REDUCED_S,
       reduced,
     };
   }
-  const hand = LAYERS.solar.extent * 40; // AU
-  const h1 = toLayer(hand, "solar", fromLayer);
-  const h2 = toLayer(hand, "solar", toLayer_);
-  const l1 = leg(fromLayer, fromPose, { target: { ...SUN }, dist: h1 });
-  const l2 = leg(toLayer_, { target: { ...SUN }, dist: h2 }, toPose);
-  const raw = l1.plan.duration + l2.plan.duration;
+  const p = path(fromLayer, toLayer_);
+  const last = p.length - 1;
+  const legs = p.map((layer, i) => {
+    const a = i === 0 ? fromPose : { target: { ...SUN }, dist: handDist(p[i - 1], layer, layer) };
+    const b = i === last ? toPose : { target: { ...SUN }, dist: handDist(layer, p[i + 1], layer) };
+    return leg(layer, a, b);
+  });
+  const raw = legs.reduce((s, l) => s + l.plan.duration, 0);
   if (raw > MAX_S) {
     const k = MAX_S / raw;
-    l1.plan.duration *= k;
-    l2.plan.duration *= k;
+    for (const l of legs) l.plan.duration *= k;
   }
-  const d1 = l1.plan.duration;
-  return { legs: [l1, l2], fadeAt: d1, duration: d1 + l2.plan.duration, reduced };
+  const handoffs = [];
+  let duration = 0;
+  legs.forEach((l, i) => {
+    duration += l.plan.duration;
+    if (i < last) handoffs.push(duration);
+  });
+  return { legs, handoffs, fadeAt: handoffs[0] ?? null, duration, reduced };
+}
+
+// ขาที่เวลา tt อยู่ (นับจุดส่งต่อที่ผ่านแล้ว)
+function legAt(cross, tt) {
+  const h = cross.handoffs;
+  let i = 0;
+  while (i < h.length && tt >= h[i]) i++;
+  return i;
+}
+
+// ครึ่งความกว้างหน้าต่างเฟดของจุดส่งต่อ j: ไม่เกินครึ่งขากลาง (เฟดสองจุดไม่ซ้อนกัน)
+function win(cross, j) {
+  const { legs } = cross;
+  let w = FADE_S;
+  if (j > 0) w = Math.min(w, legs[j].plan.duration / 2);
+  if (j + 1 < legs.length - 1) w = Math.min(w, legs[j + 1].plan.duration / 2);
+  return w;
 }
 
 export function crossPoseAt(cross, t) {
@@ -105,15 +152,17 @@ export function crossPoseAt(cross, t) {
     const p = poseAt(legs[0].plan, tt);
     return { layer: legs[0].layer, target: p.target, dist: p.dist, fade: p.fade };
   }
-  const d1 = cross.fadeAt;
-  const second = tt >= d1;
-  const l = second ? legs[1] : legs[0];
-  const lt = second ? tt - d1 : tt;
+  const H = cross.handoffs;
+  const i = legAt(cross, tt);
+  const l = legs[i];
+  const lt = i ? tt - H[i - 1] : tt;
   const p = cross.reduced ? poseAt(l.plan, lt) : legPose(l.plan, lt); // ลดการเคลื่อนไหว: ขานิ่งเหมือนเดิม
-  let fade;
+  let fade = 0;
   if (cross.reduced) fade = 1 - Math.abs((2 * tt) / duration - 1);
-  else if (second) fade = Math.max(0, 1 - (tt - d1) / FADE_S);
-  else fade = Math.max(0, 1 - (d1 - tt) / FADE_S);
+  else {
+    if (i > 0) fade = Math.max(fade, 1 - (tt - H[i - 1]) / win(cross, i - 1)); // หลังจุดส่งต่อ
+    if (i < legs.length - 1) fade = Math.max(fade, 1 - (H[i] - tt) / win(cross, i)); // ก่อนจุดส่งต่อ
+  }
   return { layer: l.layer, target: p.target, dist: p.dist, fade };
 }
 
@@ -127,23 +176,43 @@ export function clipFor(dist, layer) {
 
 const clampT = (cross, t) => (Number.isFinite(t) ? Math.min(cross.duration, Math.max(0, t)) : 0);
 
-// น้ำหนักของชั้นปลายทางตอนครอสเฟด: 0 → 0.5 (จุดส่งต่อ) → 1; ลดการเคลื่อนไหว = ตัดตอนกึ่งกลาง
-export function mixAt(cross, t) {
-  if (cross.legs.length === 1) return 1;
+// สองชั้นที่กำลังครอสเฟด (a → b) และน้ำหนักของ b; นอกช่วงเฟด a === b, m = 1
+// ลดการเคลื่อนไหว = ตัดตอนกึ่งกลาง (จอมืดพอดี) ไม่มีการผสมชั้น
+export function blendAt(cross, t) {
+  const { legs } = cross;
   const tt = clampT(cross, t);
-  const after = tt >= cross.fadeAt;
-  if (cross.reduced) return after ? 1 : 0;
-  const { fade } = crossPoseAt(cross, tt);
-  return after ? 1 - fade / 2 : fade / 2;
+  const i = legAt(cross, tt);
+  const here = legs[i].layer;
+  const one = { a: here, b: here, m: 1 };
+  if (legs.length === 1 || cross.reduced) return one;
+  const H = cross.handoffs;
+  if (i > 0) {
+    const f = 1 - (tt - H[i - 1]) / win(cross, i - 1);
+    if (f > 0) return { a: legs[i - 1].layer, b: here, m: 1 - f / 2 };
+  }
+  if (i < legs.length - 1) {
+    const f = 1 - (H[i] - tt) / win(cross, i);
+    if (f > 0) return { a: here, b: legs[i + 1].layer, m: f / 2 };
+  }
+  return one;
 }
 
-// ท่ากล้อง (เป้า + ระยะ) ในอีกชั้น: ดวงอาทิตย์เป็นจุดกำเนิดของทั้งสองชั้น
+// น้ำหนักของชั้นปลายทาง: 0 → 0.5 (จุดส่งต่อสุดท้าย) → 1; ลดการเคลื่อนไหว = ตัดตอนกึ่งกลาง
+export function mixAt(cross, t) {
+  const { legs } = cross;
+  const end = legs[legs.length - 1].layer;
+  const { a, b, m } = blendAt(cross, t);
+  if (b !== end) return 0;
+  return a === b ? 1 : m;
+}
+
+// ท่ากล้อง (เป้า + ระยะ) ในอีกชั้น: ดวงอาทิตย์เป็นจุดกำเนิดของทุกชั้น
 export function convertPose(p, from, to) {
   const k = toLayer(1, from, to);
   return { target: { x: p.target.x * k, y: p.target.y * k, z: p.target.z * k }, dist: p.dist * k };
 }
 
-const KM = { solar: AU_KM, stars: LY_KM };
+const KM = { solar: AU_KM, stars: LY_KM, galaxy: LY_KM };
 const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 // ส่วนของทางที่เป้าเลื่อนไปแล้ว (0..1) นับเป็นกม.จริงของทุกขา
@@ -153,7 +222,7 @@ export function crossDone(cross, t) {
   const spans = cross.legs.map((l) => d3(l.plan.from.target, l.plan.to.target) * KM[l.layer]);
   const total = spans.reduce((a, b) => a + b, 0);
   if (!(total > 0)) return 1;
-  const i = cross.legs.length > 1 && tt >= cross.fadeAt ? 1 : 0;
+  const i = legAt(cross, tt);
   const leg = cross.legs[i];
   const p = crossPoseAt(cross, tt);
   const done = spans.slice(0, i).reduce((a, b) => a + b, 0) +
@@ -163,11 +232,13 @@ export function crossDone(cross, t) {
 
 const O = () => ({ x: 0, y: 0, z: 0 });
 // ตำแหน่งจริง (กม., กรอบ ecliptic) ของจุดหมาย: ดาว = ระยะจริง (ดาวขอบก็ด้วย), ดาวเคราะห์นอกระบบ = ดาวแม่
+// ชั้น galaxy: pos (ly) + distanceLy อยู่บนตัวจุดหมายเอง
 export function realKm(dest, date) {
   if (!dest || dest.kind === "anchor") return O();
-  if (dest.layer === "stars") {
-    const p = dest.system.pos, r = Math.hypot(p.x, p.y, p.z);
-    const k = r > 0 ? (dest.system.distanceLy * LY_KM) / r : 0;
+  if (dest.layer === "stars" || dest.layer === "galaxy") {
+    const s = dest.layer === "stars" ? dest.system : dest;
+    const p = s.pos, r = Math.hypot(p.x, p.y, p.z);
+    const k = r > 0 ? (s.distanceLy * LY_KM) / r : 0;
     return { x: p.x * k, y: p.y * k, z: p.z * k };
   }
   const p = bodyPos(dest.id, date);
