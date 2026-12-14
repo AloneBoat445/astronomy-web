@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chooseQuality, isSoftwareGpu, adjustQuality, shouldAnimate, nextAction, mapTier, stepDownMap } from "../src/lib/quality.js";
+import { chooseQuality, isSoftwareGpu, adjustQuality, shouldAnimate, nextAction, mapTier, stepDownMap, frameAvg, canMeasure } from "../src/lib/quality.js";
 
 describe("chooseQuality", () => {
   it("desktop gets full quality", () => {
@@ -138,5 +138,47 @@ describe("stepDownMap", () => {
     let t = mapTier({});
     for (let i = 0; i < 6; i++) t = stepDownMap(t, 50);
     expect(t.bloom).toBe(false);
+  });
+});
+
+describe("frameAvg", () => {
+  it("averages and keeps the last 60", () => {
+    let r = { buf: [], avg: 0 };
+    r = frameAvg(r.buf, 10);
+    expect(r.avg).toBe(10);
+    r = frameAvg(r.buf, 30);
+    expect(r.avg).toBe(20);
+    for (let i = 0; i < 100; i++) r = frameAvg(r.buf, 50);
+    expect(r.buf.length).toBe(60);
+    expect(r.avg).toBe(50);
+  });
+  it("does not mutate the old buffer", () => {
+    const a = [1, 2];
+    frameAvg(a, 3);
+    expect(a).toEqual([1, 2]);
+  });
+  it("ignores bad samples", () => {
+    expect(frameAvg([5], NaN).buf).toEqual([5]);
+    expect(frameAvg([5], -1).avg).toBe(5);
+  });
+});
+
+describe("canMeasure", () => {
+  const ok = { hidden: false, paused: false, active: true, sinceMs: 1500 };
+  it("measures only when everything is fine", () => {
+    expect(canMeasure(ok)).toBe(true);
+    expect(canMeasure({ ...ok, hidden: true })).toBe(false);
+    expect(canMeasure({ ...ok, paused: true })).toBe(false);
+    expect(canMeasure({ ...ok, active: false })).toBe(false);
+    expect(canMeasure({ ...ok, sinceMs: 999 })).toBe(false);
+  });
+});
+
+describe("stepDownMap 5 times from top", () => {
+  it("ends with bloom off and 60k stars", () => {
+    let t = mapTier({ width: 1920, cores: 16 });
+    for (let i = 0; i < 5; i++) t = stepDownMap(t, 50);
+    expect(t.bloom).toBe(false);
+    expect(t.stars).toBe(60000);
   });
 });

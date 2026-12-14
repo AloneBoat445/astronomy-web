@@ -67,3 +67,19 @@ export function stepDownMap(t, avgMs) {
   if (t.bloom) return { ...t, bloom: false };
   return t;
 }
+
+// ---------- วัดความเร็วเฟรมของแผนที่ ----------
+const AVG_N = 60; // เฉลี่ยราว 60 เฟรม
+const SETTLE_MS = 1000; // 1 วินาทีแรกหลังเปลี่ยนชั้น/หลุมดำ ไม่วัด
+
+// ring buffer: เพิ่ม ms แล้วคืน buf ใหม่ (ไม่แก้ของเดิม) + ค่าเฉลี่ย; ค่าเพี้ยนถูกข้าม
+export function frameAvg(buf, ms, n = AVG_N) {
+  const b = Number.isFinite(ms) && ms > 0 ? [...buf, ms].slice(-n) : buf;
+  const avg = b.length ? b.reduce((s, x) => s + x, 0) / b.length : 0;
+  return { buf: b, avg };
+}
+
+// วัดเมื่อ: แท็บเปิด, ไม่หยุดวาด, ชั้นดาราจักร/หลุมดำเห็นอยู่, และพ้นช่วงนิ่ง 1 วินาที
+export function canMeasure({ hidden, paused, active, sinceMs }) {
+  return !hidden && !paused && Boolean(active) && sinceMs >= SETTLE_MS;
+}

@@ -9,7 +9,7 @@ import { galView, ovPoints } from "../galaxy-geom.js";
 import { overviewR } from "../sysdraw.js";
 import { createClock, tick, setRate, toNow, replay } from "../clock.js";
 // "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
-import { isSoftwareGpu } from "../../lib/quality.js?map";
+import { isSoftwareGpu, mapTier, stepDownMap, frameAvg, canMeasure } from "../../lib/quality.js?map";
 import { formatDistance, formatIn, LY_KM } from "../units.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
 import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld } from "../frame.js";
@@ -36,6 +36,9 @@ const OV_PTS = ovPoints(GALAXY_DESTS).map(toWorld);
 const OV_PAD = 24; // px เผื่อป้ายชื่อรอบกรอบ
 const SGR = "sgr-a-star"; // ถึงที่นี่ (ชั้น galaxy) = เฟดเข้าหลุมดำ
 
+// ?debug = เปิด window.__map และยอมรับ GPU ซอฟต์แวร์ (ใช้ทดสอบ)
+const DEBUG = typeof location !== "undefined" && /[?&]debug\b/.test(location.search);
+
 // มี WebGL2 และไม่ใช่ GPU ซอฟต์แวร์?
 function gpuOk() {
   try {
@@ -45,7 +48,7 @@ function gpuOk() {
     const ext = gl.getExtension("WEBGL_debug_renderer_info");
     const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return !isSoftwareGpu(name);
+    return DEBUG || !isSoftwareGpu(name);
   } catch {
     return false;
   }
@@ -98,10 +101,12 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   });
   // สามฉาก สร้างครั้งเดียว ซ้อนตาม ORDER: solar (AU) ui.canvas → stars (ly) ui.canvas2 → galaxy (ly) ui.canvas3
   const solar = createScene(ui.canvas, { date: clock.date });
+  // ระดับคุณภาพของแผนที่ (ดาราจักร + หลุมดำ) ลดเองเมื่อเฟรมช้า
+  let tier = mapTier({ width: innerWidth, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, reducedMotion: reduced });
   let starsSc, galSc;
   try {
     starsSc = createStarsScene(ui.canvas2, { date: clock.date, systems: SYSTEMS });
-    galSc = createGalaxyScene(ui.canvas3, { dests: GALAXY_DESTS });
+    galSc = createGalaxyScene(ui.canvas3, { dests: GALAXY_DESTS, tier });
   } catch (err) {
     solar.dispose();
     starsSc?.dispose();
@@ -150,7 +155,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     if (bhDead) return null;
     if (!bhv) {
       try {
-        bhv = createBhView(ui.canvas4);
+        bhv = createBhView(ui.canvas4, { tier });
       } catch (err) {
         console.warn("black hole disabled:", err?.message);
         bhDead = true; // ไม่มี WebGL: อยู่กับดาราจักร ไม่ลองใหม่
@@ -609,8 +614,30 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
 
   // ---- ลูปวาด ----
   let raf = 0, last = 0, lastRow = 0, onScreen = true;
+  // วัดเฟรม: buf = เวลาเฟรมล่าสุด, since = เวลาที่ชั้น/หลุมดำเปลี่ยนล่าสุด, chk = เช็กล่าสุด
+  let mBuf = [], mKey = "", mSince = 0, mChk = 0, mSteps = 0;
+  function measure(now, ms) {
+    const key = `${layer}|${vis.galaxy}|${bh.a > 0}|${bh.to}`;
+    if (key !== mKey) { mKey = key; mSince = now; mBuf = []; }
+    const ok = canMeasure({ hidden: document.hidden, paused: !ms, active: vis.galaxy || bh.a > 0, sinceMs: now - mSince });
+    if (!ok) { mBuf = []; return; }
+    const r = frameAvg(mBuf, ms);
+    mBuf = r.buf;
+    if (mBuf.length < 60 || now - mChk < 2000) return;
+    mChk = now;
+    const next = stepDownMap(tier, r.avg);
+    if (next === tier) return;
+    tier = next;
+    mSteps++;
+    galSc.setTier(tier);
+    if (bhv && !bhDead && !bhv.lost) bhv.setTier(tier);
+    mBuf = [];
+    mSince = now; // นิ่ง 1 วินาทีก่อนวัดใหม่
+  }
+  if (DEBUG) window.__map = { get tier() { return { ...tier }; }, get steps() { return mSteps; } };
   function frame(now) {
     raf = 0;
+    measure(now, last ? now - last : 0);
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
     last = now;
     const prev = clock;
@@ -656,6 +683,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     cancelAnimationFrame(raf);
     raf = 0;
     last = 0;
+    mBuf = [];
   }
 
   // ---- อินพุต (ทุก canvas; ชั้นที่ไม่ใช้งานมี pointer-events: none) ----
@@ -974,6 +1002,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       scs[L].dispose();
     }
     bhv?.dispose(); // ครั้งเดียว ตอนปิดหน้า
+    if (DEBUG) delete window.__map;
     ui.destroy();
   }
   return { destroy };

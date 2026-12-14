@@ -290,6 +290,10 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
     T = { ...T, ...t };
     if (T.stars !== prev.stars) buildDisc(T.stars);
     if (T.bloom) ensureComp();
+    else if (comp) { // ปิด bloom: คืน render target (สร้างใหม่เมื่อเปิดอีก)
+      bloom.dispose(); out.dispose(); comp.dispose();
+      comp = bloom = out = null;
+    }
     if (T.bloomRes !== prev.bloomRes) sizeComp();
   }
 
