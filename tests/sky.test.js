@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { starfield, galaxyPoints, flowLines } from "../src/lib/sky.js";
+import { starfield, galaxyPoints, flowLines, armAngle } from "../src/lib/sky.js";
 
 describe("starfield", () => {
   it("scales the count with the area and stays inside", () => {
@@ -29,6 +29,27 @@ describe("galaxyPoints", () => {
     const inner = g.filter((p) => Math.hypot(p.x, p.y) < 0.3).length;
     const outer = g.filter((p) => { const r = Math.hypot(p.x, p.y); return r > 0.7 && r < 1; }).length;
     expect(inner).toBeGreaterThan(outer * 0.5);
+  });
+});
+
+describe("galaxyPoints options", () => {
+  it("rotates every point by rotate radians", () => {
+    const a = galaxyPoints(500, "mw"), t = 0.7;
+    const b = galaxyPoints(500, "mw", { rotate: t });
+    const c = Math.cos(t), s = Math.sin(t);
+    b.forEach((q, i) => {
+      const p = a[i];
+      expect(q.x).toBeCloseTo(p.x * c - p.y * s, 12);
+      expect(q.y).toBeCloseTo(p.x * s + p.y * c, 12);
+      expect(q.k).toBe(p.k);
+    });
+  });
+  it("rotate 0 gives the same points as no option", () => {
+    expect(galaxyPoints(500, "mw", { rotate: 0 })).toEqual(galaxyPoints(500, "mw"));
+  });
+  it("armAngle is the spiral spine: 0 at d = 0.12, growing outwards", () => {
+    expect(armAngle(0.12)).toBe(0);
+    expect(armAngle(0.534)).toBeCloseTo(Math.log(0.534 / 0.12) * 2.4, 12);
   });
 });
 

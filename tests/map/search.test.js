@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DESTINATIONS, ALL, STAR_DESTS, findDestination, searchDestinations } from "../../src/map/search.js";
+import { DESTINATIONS, ALL, STAR_DESTS, GALAXY_DESTS, findDestination, searchDestinations } from "../../src/map/search.js";
 import { PLANETS } from "../../src/map/data/planets.js";
 import { VISITORS } from "../../src/map/data/visitors.js";
 
@@ -57,9 +57,17 @@ describe("search — nearby stars", () => {
   it("ids are unique across layers and every star destination is findable", () => {
     const ids = ALL.map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ALL).toHaveLength(DESTINATIONS.length + STAR_DESTS.length);
+    expect(ALL).toHaveLength(DESTINATIONS.length + STAR_DESTS.length + GALAXY_DESTS.length);
     expect(findDestination("proxima-cen-b")).toBeNull(); // ค่าเริ่มต้นยังเป็นชั้นสุริยะ
     expect(findDestination("proxima-cen-b", ALL).kind).toBe("exoplanet");
     for (const d of ALL) expect(d.sources.length, d.id).toBeGreaterThan(0);
+  });
+  it("ALL includes the Milky Way destinations, searchable by name and alias", () => {
+    expect(GALAXY_DESTS).toHaveLength(6);
+    for (const g of GALAXY_DESTS) expect(ALL).toContain(g);
+    expect(findDestination("lmc", ALL).name).toBe("Large Magellanic Cloud");
+    expect(searchDestinations("omega cen", ALL)[0].id).toBe("omega-centauri");
+    expect(searchDestinations("sagittarius a", ALL)[0].id).toBe("sgr-a-star");
+    expect(findDestination("lmc")).toBeNull(); // ค่าเริ่มต้นยังเป็นชั้นสุริยะ
   });
 });

@@ -21,8 +21,8 @@ export function createLabels(layer, dests, onPick, diag = false) {
   let gone = false;
   document.fonts?.ready.then(() => { if (!gone) measure(); });
 
-  // project(id) → { x, y, r, front }; W, H = ขนาดจอ
-  function update(project, selId, W, H) {
+  // project(id) → { x, y, r, front }; W, H = ขนาดจอ; hud = กรอบแผง/ปุ่มบนจอที่ห้ามวางป้ายทับ
+  function update(project, selId, W, H, hud = []) {
     if (!items[0].w) measure();
     const ps = items.map((it) => project(it.id));
     // จุดของดาวทุกดวงเป็นที่ห้ามวางป้ายทับ
@@ -42,7 +42,7 @@ export function createLabels(layer, dests, onPick, diag = false) {
         !(it.id === "moon" && moonNear && selId !== "moon");
       return { id: it.id, spots: labelSpots(p.x, p.y, p.r, it.w, it.h, 6, diag), w: it.w, h: it.h, pri: it.pri, show };
     });
-    const vis = declutter(boxes, selId, W, H, blocks);
+    const vis = declutter(boxes, selId, W, H, hud.length ? [...blocks, ...hud] : blocks);
     items.forEach((it) => {
       const at = vis.get(it.id);
       if (at) it.node.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;

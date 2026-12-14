@@ -101,9 +101,25 @@ function starCard(dest) {
   };
 }
 
+export const ARM_NOTE = "The Sun's position is real; the spiral arms are an illustration.";
+
+// การ์ดชั้น Milky Way: ระยะจากดวงอาทิตย์ (ปีแสง, kpc ของเปเปอร์เป็นหมายเหตุ)
+function galaxyCard(dest) {
+  const row = dest.here
+    ? { key: "dist", label: "Distance from the Sun", value: "The Sun lies inside it", note: `marker drawn ${nf(dest.distanceLy)} light-years along the arm` }
+    : { key: "dist", label: "Distance from the Sun", value: ly(dest.distanceLy),
+        ...(isNum(dest.kpc) ? { note: `${dest.kpc.toLocaleString("en-US", { maximumFractionDigits: 3 })} kpc` } : {}) };
+  return {
+    id: dest.id, name: dest.name, type: dest.type, rows: [row],
+    facts: dest.facts, sources: dest.sources, readMore: null, replay: false,
+    note: dest.here ? ARM_NOTE : null,
+  };
+}
+
 // trueScale = โหมดสเกลจริง (ข้อความดวงจันทร์ต้องตรงกับที่วาด)
 export function cardInfo(dest, date, sbdb = null, trueScale = false) {
   if (dest.layer === "stars") return starCard(dest);
+  if (dest.layer === "galaxy") return galaxyCard(dest);
   const rows = [distRow(dest, date)];
   if (dest.radiusKm) rows.push({ key: "radius", label: "Radius", value: `${nf(dest.radiusKm)} km` });
   const live = liveRow(dest, sbdb);

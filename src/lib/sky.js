@@ -22,8 +22,12 @@ export function starfield(w, h, seed = "sky") {
   return out;
 }
 
+// แนวกลางแขนก้นหอย: มุม (เรเดียน) ที่ระยะ d จากใจกลาง (หน่วย: รัศมี 1)
+export const armAngle = (d) => Math.log(d / 0.12) * 2.4;
+
 // ดาราจักรกังหัน: แขนก้นหอยลอการิทึม 2 แขน + ใจกลางหนาแน่น (หน่วย: รัศมี 1)
-export function galaxyPoints(n, seed = "mw") {
+// rotate = หมุนทุกจุดทวนเข็มนาฬิกา (เรเดียน); 0 = ผลเหมือนเดิมทุกบิต
+export function galaxyPoints(n, seed = "mw", { rotate = 0 } = {}) {
   const r = rng(seed);
   const gauss = () => (r() + r() + r() - 1.5) / 1.5;
   const out = [];
@@ -43,9 +47,16 @@ export function galaxyPoints(n, seed = "mw") {
     }
     const arm = r() < 0.5 ? 0 : Math.PI;
     const d = 0.12 + Math.pow(r(), 0.8) * 0.88;
-    const a = arm + Math.log(d / 0.12) * 2.4 + gauss() * 0.35;
+    const a = arm + armAngle(d) + gauss() * 0.35;
     const rr = Math.min(1, Math.max(0, d + gauss() * (0.06 + d * 0.08))); // ไม่ให้หลุดขอบดิสก์
     out.push({ x: Math.cos(a) * rr, y: Math.sin(a) * rr, k: d });
+  }
+  if (!rotate) return out;
+  const c = Math.cos(rotate), s = Math.sin(rotate);
+  for (const p of out) {
+    const { x, y } = p;
+    p.x = x * c - y * s;
+    p.y = x * s + y * c;
   }
   return out;
 }

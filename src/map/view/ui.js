@@ -1,4 +1,4 @@
-// ส่วน UI แบบ HTML ทับฉาก 3D: แผงจุดหมาย + ค้นหา, การ์ด, แถบเวลา, ตัวบอกระยะตอน warp
+// ส่วน UI แบบ HTML ทับฉาก 3D: แผงจุดหมาย + ค้นหา, การ์ด, แถบเวลา, ตัวบอกระยะตอน warp, แถบสเกล
 // ไม่มีคณิต — รับค่าที่คำนวณแล้วจากโมดูลล้วน
 import { ALL, searchDestinations } from "../search.js";
 import { RATES, RATE_LABELS } from "../clock.js";
@@ -29,14 +29,24 @@ export const GROUPS = [
   ["moon", "Moon"],
   ["visitor", "Interstellar visitors"],
   ["stars", "Nearby stars"], // ทั้งชั้นดาวใกล้: ระบบเรียงตามระยะ ดาวเคราะห์ย่อหน้าใต้ดาวแม่
+  ["galaxy", "Milky Way"], // ทั้งชั้น Milky Way ตามลำดับข้อมูล
 ];
+
+// กลุ่มทั้งชั้น (เลือกด้วย layer ไม่ใช่ kind)
+const WHOLE = new Set(["stars", "galaxy"]);
+
+// ลำดับกลุ่มที่แผงเลื่อนไปเมื่อเปลี่ยนชั้น: ชั้นดาว/Milky Way = กลุ่มของชั้น, ชั้นสุริยะ = บนสุด
+export function layerGroup(layer) {
+  const i = WHOLE.has(layer) ? GROUPS.findIndex(([key]) => key === layer) : -1;
+  return Math.max(0, i);
+}
 
 // กลุ่มของรายการ: [{ title, items: [{ id, name, sub }] }]
 export function listGroups(dests) {
   return GROUPS.map(([key, title]) => ({
     title,
     items: dests
-      .filter((d) => (d.layer === "stars" ? key === "stars" : d.kind === key))
+      .filter((d) => (WHOLE.has(d.layer) ? key === d.layer : d.kind === key))
       .map((d) => ({ id: d.id, name: d.name, sub: d.kind === "exoplanet" })),
   }));
 }
@@ -87,7 +97,37 @@ export function renderCard(info, { onClose, onReplay } = {}) {
   return { node, setRow };
 }
 
-// รายการจุดหมายแยกกลุ่ม: คืน { node, filter(q), setSelected(id) }
+// แถบสเกล: ชั้นละปุ่ม (ชื่อ + ขนาดชั้นเป็นเมตร ค่าคงที่) เรียงจากในไปนอก
+export const SCALE = [
+  ["solar", "Solar System", "10¹³ m"],
+  ["stars", "Nearby stars", "10¹⁸ m"],
+  ["galaxy", "Milky Way", "10²¹ m"],
+];
+
+// แถบสเกล: กด = ไปภาพรวมของชั้นนั้น (onLayer); ชั้นปัจจุบันมี aria-current สี --blue
+export function scaleBar(onLayer) {
+  const btns = new Map();
+  const kids = SCALE.flatMap(([id, name, pow], i) => {
+    const b = el(
+      "button",
+      { type: "button", class: "m-lv", "data-layer": id, onclick: () => onLayer(id) },
+      el("span", { class: "m-lvn" }, name),
+      el("span", { class: "m-lvp" }, pow),
+    );
+    btns.set(id, b);
+    return i ? [el("span", { class: "m-lvs", "aria-hidden": "true" }, "›"), b] : [b];
+  });
+  const node = el("nav", { class: "m-bar", "aria-label": "Scale" }, kids);
+  function set(layer) {
+    for (const [k, b] of btns) {
+      if (k === layer) b.setAttribute("aria-current", "true");
+      else b.removeAttribute("aria-current");
+    }
+  }
+  return { node, set };
+}
+
+// รายการจุดหมายแยกกลุ่ม: คืน { node, filter(q), setSelected(id), showGroup(i) }
 export function destList(onPick) {
   const btns = new Map();
   const groups = listGroups(ALL).map(({ title, items }) => {
@@ -116,17 +156,24 @@ export function destList(onPick) {
   function setSelected(id) {
     for (const [k, b] of btns) b.setAttribute("aria-current", k === id ? "true" : "false");
   }
-  return { node, filter, setSelected };
+  // เลื่อนรายการให้หัวกลุ่มที่ i อยู่บนสุด (ไม่เปลี่ยนลำดับกลุ่ม)
+  function showGroup(i) {
+    const g = groups[i]?.node;
+    if (g) node.scrollTop += g.getBoundingClientRect().top - node.getBoundingClientRect().top;
+  }
+  return { node, filter, setSelected, showGroup };
 }
 
 export function buildUi(root, h) {
-  // สอง canvas ซ้อนกัน: ชั้นสุริยะ (ล่าง) + ชั้นดาวใกล้ (บน, ปรับความทึบตอนครอสเฟด)
+  // สาม canvas ซ้อนกันตาม ORDER: ชั้นสุริยะ (ล่าง) → ดาวใกล้ → Milky Way (บน); ชั้นบนปรับความทึบตอนครอสเฟด
   const canvas = el("canvas", { class: "m-canvas", "aria-label": "3D map of the Solar System. Use the destination list to travel." });
   const canvas2 = el("canvas", { class: "m-canvas", "aria-label": "3D map of nearby stars. Use the destination list to travel." });
+  const canvas3 = el("canvas", { class: "m-canvas", "aria-label": "3D map of the Milky Way. Use the destination list to travel." });
   const labels = el("div", { class: "m-labels" });
   const labels2 = el("div", { class: "m-labels", hidden: true });
+  const labels3 = el("div", { class: "m-labels", hidden: true });
   const fade = el("div", { class: "m-fade", "aria-hidden": "true" });
-  const stage = el("div", { class: "m-stage" }, canvas, canvas2, labels, labels2, fade);
+  const stage = el("div", { class: "m-stage" }, canvas, canvas2, canvas3, labels, labels2, labels3, fade);
 
   // ตัวบอกระยะตอน warp (แตะ = ข้าม)
   const readMain = el("span", { class: "m-rmain" });
@@ -139,6 +186,12 @@ export function buildUi(root, h) {
     readMain, readSub, el("span", { class: "m-rskip" }, "Skip ⏭"),
   );
   stage.append(announce);
+
+  // แถบสเกล + คำใบ้ตอนซูมถึงขอบชั้น (ตัวที่เห็นไม่อ่านออกเสียง; อ่านผ่าน hintSr ครั้งเดียว)
+  const bar = scaleBar((layer) => h.onLayer(layer));
+  const hint = el("p", { class: "m-hint", "aria-hidden": "true" });
+  const hintSr = el("span", { class: "m-sr", role: "status", "aria-live": "polite" });
+  stage.append(hintSr);
 
   // แผงจุดหมาย + ค้นหา
   const list = destList((id) => {
@@ -167,6 +220,14 @@ export function buildUi(root, h) {
     panel.dataset.open = open ? "true" : "false";
     tog.setAttribute("aria-expanded", String(open));
     tog.textContent = open ? "Hide" : "List";
+    if (open) toGroup();
+  }
+  // เปลี่ยนชั้น → เลื่อนแผงไปกลุ่มของชั้นนั้น (เฉพาะตอนช่องค้นหาว่าง); แผงซ่อนอยู่ = ค้างไว้ทำตอนเปิด
+  let wantGroup = -1;
+  function toGroup() {
+    if (wantGroup < 0 || search.value || !list.node.clientHeight) return;
+    list.showGroup(wantGroup);
+    wantGroup = -1;
   }
   tog.addEventListener("click", () => setPanel(panel.dataset.open !== "true"));
   search.addEventListener("input", () => {
@@ -204,7 +265,7 @@ export function buildUi(root, h) {
     el("div", { class: "m-rates" }, rateBtns),
     el("button", { type: "button", class: "m-now", onclick: () => h.onNow() }, "Now"),
   );
-  const hud = el("div", { class: "m-hud" }, readout, panel, slot, info, time);
+  const hud = el("div", { class: "m-hud" }, bar.node, hint, readout, panel, slot, info, time);
   root.replaceChildren(stage, hud);
   root.classList.add("m-live");
 
@@ -216,7 +277,9 @@ export function buildUi(root, h) {
   mq?.addEventListener?.("change", onMq);
 
   // ส่วนของจอที่ถูกแผงบัง (px) → ให้แอปเลื่อนภาพไปกลางพื้นที่ว่าง
+  // band = แถบบน/ล่างที่แถบสเกล + แถบเวลาบัง (เต็มความกว้าง) ใช้จัดกรอบภาพรวม Milky Way
   let ins = { l: 0, r: 0, t: 0, b: 0 };
+  let band = { t: 0, b: 0 };
   const measureIns = () => {
     const S = stage.getBoundingClientRect();
     const R = (n) => {
@@ -233,27 +296,58 @@ export function buildUi(root, h) {
     } else {
       ins = { l: p ? p.right - S.left : 0, r: c ? S.right - c.left : 0, t: 0, b: 0 };
     }
+    band = { t: 0, b: 0 };
+    for (const n of [bar.node, time]) {
+      const r = R(n);
+      if (!r) continue;
+      if (r.top - S.top < S.height / 2) band.t = Math.max(band.t, r.bottom - S.top);
+      else band.b = Math.max(band.b, S.bottom - r.top);
+    }
   };
   measureIns();
   const ro = new ResizeObserver(measureIns);
-  for (const n of [stage, panel, slot, time]) ro.observe(n);
+  for (const n of [stage, panel, slot, time, bar.node]) ro.observe(n);
 
   let lastDate = "";
-  let stars = false, onTrue = false;
+  let cur = "solar", onTrue = false;
+  const TITLES = { solar: "Solar System", stars: "Nearby stars", galaxy: "Milky Way" };
+  const NOTES = {
+    stars: "Sizes and orbits not to scale. Faint background stars are decorative.",
+    galaxy: "Distances and directions are real; the arms are an illustration.",
+  };
   const setNote = () => {
-    note.textContent = stars
-      ? "Sizes and orbits not to scale. Faint background stars are decorative."
-      : onTrue ? "True scale: real sizes and distances" : "Sizes not to scale";
+    note.textContent = NOTES[cur] ?? (onTrue ? "True scale: real sizes and distances" : "Sizes not to scale");
   };
   return {
     get insets() { return ins; },
+    // กรอบที่ห้ามวาง (รวมแผง + แถบสเกล + แถบเวลา) สำหรับภาพรวมที่ต้องเห็นทุกจุด
+    get frameBox() {
+      return { l: ins.l, r: ins.r, t: Math.max(ins.t, band.t), b: Math.max(ins.b, band.b) };
+    },
+    // กรอบ (px เทียบ stage) ของแผง/ปุ่มบน HUD ที่เห็นอยู่ → ป้ายชื่อไม่วางทับ
+    hudRects() {
+      const S = stage.getBoundingClientRect();
+      const out = [];
+      for (const n of [bar.node, time, panel, slot, info, readout, hint]) {
+        const r = n.getBoundingClientRect();
+        if (!r.width || !r.height || (n === hint && !hint.classList.contains("on"))) continue;
+        out.push({ x: r.left - S.left, y: r.top - S.top, w: r.width, h: r.height });
+      }
+      return out;
+    },
+    // คำใบ้ซูมทะลุ: ข้อความ = แสดง, null = ซ่อน
+    setHint(text) {
+      hint.classList.toggle("on", !!text);
+      if (text) hint.textContent = text;
+      if ((text || "") !== hintSr.textContent) hintSr.textContent = text || "";
+    },
     // ส่วนที่จะถูกบังเมื่อการ์ดเปิด (ใช้จัดกรอบตอนถึงก่อนการ์ดเปิดจริง) — ขนาดตาม CSS ของ .m-slot
     get cardInsets() {
       const S = stage.getBoundingClientRect();
       if (narrow()) return { l: 0, r: 0, t: ins.t, b: 0.46 * S.height }; // มือถือ: แผงซ่อนเมื่อการ์ดเปิด
       return { l: ins.l, r: 14 + 320, t: 0, b: 0 };
     },
-    canvas, canvas2, stage, labels, labels2,
+    canvas, canvas2, canvas3, stage, labels, labels2, labels3,
     narrow,
     setReadout(main, sub) {
       if (main == null) { readout.hidden = true; announce.textContent = ""; return; }
@@ -308,14 +402,18 @@ export function buildUi(root, h) {
       trueBtn.setAttribute("aria-pressed", String(on));
       setNote();
     },
-    // สลับชั้น: หัวแผง, ข้อความสเกล, ปุ่มสเกลจริง (ชั้นดาวไม่มี), ชุดป้ายชื่อ
+    // สลับชั้น: หัวแผง, ข้อความสเกล, ปุ่มสเกลจริง (เฉพาะชั้นสุริยะ), ชุดป้ายชื่อ
     setLayer(layer) {
-      stars = layer === "stars";
-      title.textContent = stars ? "Nearby stars" : "Solar System";
-      trueBtn.hidden = stars;
-      labels.hidden = stars;
-      labels2.hidden = !stars;
+      if (layer !== cur) wantGroup = layerGroup(layer);
+      cur = layer;
+      title.textContent = TITLES[layer];
+      trueBtn.hidden = layer !== "solar";
+      labels.hidden = layer !== "solar";
+      labels2.hidden = layer !== "stars";
+      labels3.hidden = layer !== "galaxy";
+      bar.set(layer);
       setNote();
+      toGroup();
     },
     destroy() { clearTimeout(closing); ro.disconnect(); mq?.removeEventListener?.("change", onMq); root.replaceChildren(); root.classList.remove("m-live"); },
   };
