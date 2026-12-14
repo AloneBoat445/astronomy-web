@@ -207,3 +207,28 @@ describe("bhLens (where a lensed star appears)", () => {
     expect(bhLens(cam.f, cam, D)).toBeNull(); // ตรงหลังหลุมดำ = วงแหวน ไม่มีจุดเดียว
   });
 });
+
+// ---------- Fix round 1: ขนาด canvas ----------
+import { bhSize } from "../../src/map/view/bh-view.js";
+
+describe("bhSize (canvas CSS size)", () => {
+  const parent = { clientWidth: 1280, clientHeight: 800 };
+  const cv = (o) => ({ width: 300, height: 150, style: {}, parentElement: parent, ...o });
+  it("uses the CSS size when the canvas is styled", () => {
+    expect(bhSize(cv({ clientWidth: 1000, clientHeight: 600, style: { width: "100%" } }))).toEqual({ w: 1000, h: 600, fill: false });
+    // ขนาด CSS จาก stylesheet (ต่างจากขนาดบัฟเฟอร์) ก็นับว่ามีขนาด
+    expect(bhSize(cv({ clientWidth: 1000, clientHeight: 600 }))).toEqual({ w: 1000, h: 600, fill: false });
+  });
+  it("falls back to the parent when the canvas has no size", () => {
+    expect(bhSize(cv({ clientWidth: 0, clientHeight: 0 }))).toEqual({ w: 1280, h: 800, fill: true });
+  });
+  it("does not shrink: an unstyled canvas whose CSS size is its buffer size uses the parent", () => {
+    // ไม่มี CSS: clientWidth = width (บัฟเฟอร์ที่ pr 0.75) → ถ้าใช้ค่านี้จะหดทุกครั้ง
+    expect(bhSize(cv({ width: 960, height: 600, clientWidth: 960, clientHeight: 600 }))).toEqual({ w: 1280, h: 800, fill: true });
+  });
+  it("never returns 0", () => {
+    const s = bhSize({ width: 0, height: 0, clientWidth: 0, clientHeight: 0, style: {}, parentElement: null });
+    expect(s.w).toBeGreaterThan(0);
+    expect(s.h).toBeGreaterThan(0);
+  });
+});

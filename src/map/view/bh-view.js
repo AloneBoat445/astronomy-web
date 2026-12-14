@@ -1,6 +1,12 @@
 // มุมมองหลุมดำ Sagittarius A* — canvas ของตัวเอง + renderer ของตัวเอง
 // ใช้ shader เดียวกับหน้าแรก (blackhole.frag.glsl) ในโหมด SGR + bloom (EffectComposer)
 // ระยะกล้องเก็บเป็น AU; ส่งเข้า shader เป็น Rs (auToRs); กล้องป้ายชื่อ = bhBasis/bhProject (ตรงกับ shader)
+// ข้อตกลง:
+// - canvas ต้องมีขนาดจาก CSS (เช่น position:fixed; inset:0 หรือ width/height 100%)
+//   ถ้าไม่มี จะใช้ขนาดของ parent แล้วตั้ง style width/height = 100% ให้เอง (กันภาพหดทุกครั้งที่ resize)
+// - dispose() เป็นครั้งสุดท้ายของ canvas นั้น (บังคับปล่อยบริบท WebGL) → view ใหม่ต้องใช้ canvas ใหม่
+//   ซ่อนชั่วคราวให้ใช้ show(0) แทน; หลัง dispose ทุกเมธอดไม่ทำอะไร
+// - lost = true เมื่อบริบท WebGL หลุด หรือ shader คอมไพล์/ลิงก์ไม่ผ่าน → แอปถอยกลับไปดาราจักร
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -21,10 +27,27 @@ const NARROW = 760; // จอแคบ: หลุมดำเลื่อนข�
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+// ขนาด CSS ของ canvas (px) — ไม่มีขนาด CSS = ใช้ parent (fill: ต้องตั้ง style 100%)
+// canvas ไม่มี CSS: clientWidth = width ของบัฟเฟอร์ → ถ้าใช้ตรง ๆ ภาพจะหดทุกครั้ง
+export function bhSize(c) {
+  const w = c.clientWidth, h = c.clientHeight;
+  const styled = c.style?.width || c.style?.height;
+  const intrinsic = w === c.width && h === c.height;
+  if (w > 0 && h > 0 && (styled || !intrinsic)) return { w, h, fill: false };
+  const p = c.parentElement;
+  return { w: p?.clientWidth || globalThis.innerWidth || 1, h: p?.clientHeight || globalThis.innerHeight || 1, fill: true };
+}
+
 export function createBhView(canvas, { tier } = {}) {
   let T = { ...TOP, ...tier };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-  const dpr = Math.min(globalThis.devicePixelRatio || 1, 1.5);
+  let lost = false, disposed = false;
+  // shader คอมไพล์/ลิงก์ไม่ผ่าน: three เรียกตัวนี้แทน console.error → ตั้ง lost (ไม่ปล่อยจอดำเงียบ ๆ)
+  renderer.debug.checkShaderErrors = true;
+  renderer.debug.onShaderError = (gl, prog) => {
+    lost = true;
+    console.warn("black hole shader failed:", gl.getProgramInfoLog(prog) || "compile error");
+  };
 
   const S = S_STARS.map(() => new THREE.Vector3());
   const U = {
@@ -55,8 +78,12 @@ export function createBhView(canvas, { tier } = {}) {
 
   let W = 1, H = 1;
   function resize() {
-    W = canvas.clientWidth || 1;
-    H = canvas.clientHeight || 1;
+    if (disposed) return;
+    const sz = bhSize(canvas);
+    if (sz.fill) { canvas.style.width = "100%"; canvas.style.height = "100%"; }
+    W = sz.w;
+    H = sz.h;
+    const dpr = Math.min(globalThis.devicePixelRatio || 1, 1.5); // อ่านใหม่ทุกครั้ง (ย้ายจอ/ซูมเบราว์เซอร์)
     const pr = dpr * T.bhScale; // เรนเดอร์เล็กกว่าจอ แล้วให้ CSS ขยาย
     renderer.setPixelRatio(pr);
     renderer.setSize(W, H, false);
@@ -70,6 +97,7 @@ export function createBhView(canvas, { tier } = {}) {
   }
 
   function setTier(t) {
+    if (disposed) return;
     const prev = T;
     T = { ...T, ...t };
     U.uSteps.value = T.bhSteps;
@@ -78,15 +106,18 @@ export function createBhView(canvas, { tier } = {}) {
   }
   setTier({});
   resize();
+  // คอมไพล์ตอนสร้าง: shader พังจะรู้ทันที (lost) ก่อนเฟดเข้า
+  try { renderer.compile(scene, cam); } catch (e) { lost = true; }
 
   // สถานะกล้อง: aim = เป้าที่ลาก, look = ค่าที่ค่อย ๆ ตาม; ระยะ AU: target / cur
   const aim = { x: 0, y: 0 }, look = { x: 0, y: 0 };
   let target = BH_START, cur = BH_START, time = 0;
-  let alpha = 0, lost = false;
+  let alpha = 0;
   let basis = bhBasis(bhAz(0, 0), bhEl(0), auToRs(cur));
 
-  function setDist(au) { target = clamp(au, BH_MIN, BH_MAX); }
+  function setDist(au) { if (!disposed) target = clamp(au, BH_MIN, BH_MAX); }
   function look2(dx, dy) {
+    if (disposed) return;
     aim.x += dx * LOOK_X;
     aim.y = clamp(aim.y + dy * LOOK_Y, AIM_Y[0], AIM_Y[1]);
   }
@@ -120,7 +151,7 @@ export function createBhView(canvas, { tier } = {}) {
   }
 
   function render(dt = 0, reduced = false) {
-    if (lost || alpha <= 0) return; // ซ่อนอยู่ = ไม่วาดเลย
+    if (disposed || lost || alpha <= 0) return; // ซ่อนอยู่ = ไม่วาดเลย
     update(Math.min(0.05, Math.max(0, dt)), reduced);
     comp.render();
   }
@@ -128,6 +159,7 @@ export function createBhView(canvas, { tier } = {}) {
   // ป้ายชื่อ: พิกัด CSS ของใจกลางหลุมดำ + ดาว S (กล้องเดียวกับ shader)
   // ดาว S: ใช้ตำแหน่งหลังแสงโค้ง (bhLens) ให้ป้ายตรงกับภาพหลักของดาว
   function labels() {
+    if (disposed) return [];
     const sh = U.uShift.value;
     const vis = alpha > 0 && !lost;
     const c = { x: -basis.ro.x, y: -basis.ro.y, z: -basis.ro.z };
@@ -143,7 +175,10 @@ export function createBhView(canvas, { tier } = {}) {
   const onLost = () => { lost = true; };
   canvas.addEventListener("webglcontextlost", onLost);
 
+  // ครั้งสุดท้าย: canvas นี้ใช้ WebGL ไม่ได้อีก (view ใหม่ = canvas ใหม่)
   function dispose() {
+    if (disposed) return;
+    disposed = true;
     canvas.removeEventListener("webglcontextlost", onLost);
     mat.dispose();
     geo.dispose();
@@ -158,6 +193,7 @@ export function createBhView(canvas, { tier } = {}) {
     show, setDist, look: look2, render, setTier, resize, dispose, labels,
     get dist() { return target; }, // ระยะเป้าหมาย (AU) — ภาพค่อย ๆ ตามไป
     get lost() { return lost; },
+    get disposed() { return disposed; },
     get tier() { return { ...T }; },
   };
 }
