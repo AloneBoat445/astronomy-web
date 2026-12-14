@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView, GAL_MAX_POLAR } from "../../src/map/galaxy-geom.js";
+import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView, GAL_MAX_POLAR, ovPoints } from "../../src/map/galaxy-geom.js";
 import { toWorld } from "../../src/map/frame.js";
 import { armAngle } from "../../src/lib/sky.js";
 import { CENTRE, galToXyz } from "../../src/map/galaxy.js";
@@ -128,5 +128,29 @@ describe("GAL_MAX_POLAR", () => {
     const polar = Math.acos(d.x * Z.x + d.y * Z.y + d.z * Z.z);
     expect(polar).toBeLessThan(GAL_MAX_POLAR - 0.2);
     expect(polar).toBeGreaterThan(0.15);
+  });
+});
+
+describe("ovPoints", () => {
+  const dests = [
+    { id: "near", pos: galToXyz(0, 0, 30000) }, // ในดิสก์
+    { id: "far", pos: galToXyz(280, -33, 162000) }, // นอกดิสก์ (แบบ LMC)
+  ];
+  it("gives n rim points on the 50,000 ly circle round the centre, in the disc plane", () => {
+    const pts = ovPoints([], 16);
+    expect(pts).toHaveLength(16);
+    const [, , Z] = galBasis();
+    for (const p of pts) {
+      expect(Math.hypot(p.x, p.y, p.z)).toBeCloseTo(DISC_LY, 6);
+      expect(dot(p, Z)).toBeCloseTo(0, 6);
+    }
+  });
+  it("adds destinations outside the disc, relative to the centre", () => {
+    const pts = ovPoints(dests, 8);
+    expect(pts).toHaveLength(9);
+    const f = pts[8];
+    expect(f.x).toBeCloseTo(dests[1].pos.x - CENTRE.x, 6);
+    expect(f.y).toBeCloseTo(dests[1].pos.y - CENTRE.y, 6);
+    expect(f.z).toBeCloseTo(dests[1].pos.z - CENTRE.z, 6);
   });
 });

@@ -1,0 +1,76 @@
+// ซูมทะลุขอบชั้น — คณิตล้วน ไม่มี DOM
+// นับก้าวซูมทิศเดียวกันที่ขอบ: ก้าวแรก = บอกใบ้, ครบ need ก้าวติดกัน = ข้ามชั้น; ซูมเล็ก ๆ ครั้งเดียวไม่ข้าม
+import { ORDER } from "./layers.js";
+
+const LOCK_MS = 1200; // หลังข้าม: ไม่รับอินพุตอย่างน้อยเท่านี้
+
+// push(dir, now) → "hint" | "go" | null; hold(now) = อินพุตที่ไม่นับ (ไม่อยู่ที่ขอบ/กำลัง warp) ล้างจำนวน
+// seen(now) = อินพุตย่อยระหว่างก้าว (ทัชแพด) แค่จดเวลา; reset() = ล้างจำนวน
+// หลัง "go" ล็อกจนครบ 1.2 วิ และท่าซูมเดิมหยุดแล้ว (เงียบเกิน resetMs) → ข้ามได้ครั้งเดียวต่อท่า (แรงเฉื่อยทัชแพด)
+export function createEdge({ need = 3, resetMs = 600 } = {}) {
+  let n = 0, dir = null, last = -Infinity, lock = false, until = -Infinity;
+  function seen(now) {
+    const gap = now - last;
+    last = now;
+    if (lock && now >= until && gap > resetMs) lock = false;
+    return gap;
+  }
+  function push(d, now) {
+    const gap = seen(now);
+    if (lock) return null;
+    if (d !== dir || gap > resetMs) { n = 0; dir = d; }
+    n++;
+    if (n >= need) {
+      n = 0; dir = null;
+      lock = true; until = now + LOCK_MS;
+      return "go";
+    }
+    return n === 1 ? "hint" : null;
+  }
+  function reset() { n = 0; dir = null; }
+  function hold(now) { seen(now); reset(); }
+  return { push, hold, seen, reset };
+}
+
+// ชั้นถัดไปตามทิศ: out = ชั้นนอก, in = ชั้นใน; ไม่มี = null
+export function nextLayer(layer, dir) {
+  const i = ORDER.indexOf(layer);
+  if (i < 0) return null;
+  return ORDER[i + (dir === "out" ? 1 : -1)] ?? null;
+}
+
+// กล้องอยู่ที่ขอบซูมของทิศนั้นแล้วหรือยัง (เผื่อ 1%)
+export function atLimit(dist, min, max, dir, eps = 0.01) {
+  return dir === "out" ? dist >= max * (1 - eps) : dist <= min * (1 + eps);
+}
+
+const HINT = {
+  "solar|out": "Keep zooming to leave the Solar System",
+  "stars|out": "Keep zooming to leave the nearby stars",
+  "galaxy|in": "Keep zooming in to return to the nearby stars",
+  "stars|in": "Keep zooming in to return to the Solar System",
+};
+export const hintText = (layer, dir) => HINT[`${layer}|${dir}`] ?? null;
+
+const NOTCH = 50; // px: Δ ต่อเหตุการณ์ตั้งแต่นี้ = ล้อเมาส์หนึ่งรอย
+const STEP = 100; // px: Δ เล็ก ๆ (ทัชแพด) สะสมครบนี้ = หนึ่งก้าว
+const MODE_PX = [1, 33, 800]; // deltaMode: px, บรรทัด, หน้า
+
+// ล้อ/ทัชแพด → ก้าวซูม: { acc, dir } (dy > 0 = ซูมออก); เปลี่ยนทิศ = เริ่มสะสมใหม่
+export function wheelStep(acc, dy, mode = 0) {
+  const d = dy * (MODE_PX[mode] ?? 1);
+  if (!d) return { acc, dir: null };
+  const dir = d > 0 ? "out" : "in";
+  if (Math.abs(d) >= NOTCH) return { acc: 0, dir };
+  const a = Math.sign(acc) === Math.sign(d) ? acc + d : d;
+  return Math.abs(a) >= STEP ? { acc: 0, dir } : { acc: a, dir: null };
+}
+
+// บีบนิ้ว → ก้าวซูม: สะสม log ของอัตราส่วนระยะนิ้ว ครบ k (15%) = หนึ่งก้าว (กางออก = in, หุบ = out)
+export function pinchStep(acc, ratio, k = 1.15) {
+  const a = acc + Math.log(ratio);
+  const s = Math.log(k);
+  if (a >= s) return { acc: 0, dir: "in" };
+  if (a <= -s) return { acc: 0, dir: "out" };
+  return { acc: a, dir: null };
+}

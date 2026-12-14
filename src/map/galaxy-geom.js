@@ -2,7 +2,7 @@
 // ดิสก์จาก galaxyPoints (รัศมี 1) → ปีแสง รอบใจกลาง → กรอบ ecliptic เดียวกับ galToXyz
 // ตำแหน่งดวงอาทิตย์จริง; แขนเป็นภาพประกอบ หมุนให้แขนหนึ่งผ่านดวงอาทิตย์
 import { galaxyPoints, armAngle } from "../lib/sky.js";
-import { galToXyz, CENTRE_LY } from "./galaxy.js";
+import { galToXyz, CENTRE_LY, CENTRE } from "./galaxy.js";
 import { rng } from "./rng.js";
 import { toWorld } from "./frame.js";
 
@@ -60,6 +60,22 @@ export function galaxyDisc(n, seed = "mw") {
     q.k = p.k;
     return q;
   });
+}
+
+// จุดที่ภาพรวมชั้นต้องเห็น (ecliptic ly เทียบใจกลาง): ขอบดิสก์ n จุด + จุดหมายที่อยู่นอกดิสก์ (เมฆแมเจลแลน)
+export function ovPoints(dests, n = 24) {
+  const B = galBasis();
+  const rel = (p) => ({ x: p.x - CENTRE.x, y: p.y - CENTRE.y, z: p.z - CENTRE.z });
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = (2 * Math.PI * i) / n;
+    out.push(rel(fromDisc(Math.cos(a), Math.sin(a), 0, B)));
+  }
+  for (const d of dests) {
+    const q = rel(d.pos);
+    if (Math.hypot(q.x, q.y, q.z) > DISC_LY) out.push(q);
+  }
+  return out;
 }
 
 // กลุ่มเมฆดาว n จุดรอบ c (ปีแสง): เกาส์ 3 แกน sd = radius / 2

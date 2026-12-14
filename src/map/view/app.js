@@ -5,14 +5,15 @@ import { VISITORS } from "../data/visitors.js";
 import { ORDER, planCross, crossPoseAt, blendAt, canvasAlpha, convertPose, crossDone, realKm } from "../layers.js";
 import { OVERVIEW, EDGE_LY } from "../stars.js";
 import { GALAXY_OV, CENTRE } from "../galaxy.js";
-import { galView } from "../galaxy-geom.js";
+import { galView, ovPoints } from "../galaxy-geom.js";
 import { overviewR } from "../sysdraw.js";
 import { createClock, tick, setRate, toNow, replay } from "../clock.js";
 // "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
 import { isSoftwareGpu } from "../../lib/quality.js?map";
 import { formatDistance, formatIn, LY_KM } from "../units.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
-import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz } from "../frame.js";
+import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld } from "../frame.js";
+import { createEdge, nextLayer, atLimit, hintText, wheelStep, pinchStep } from "../edge.js";
 import { cardInfo, distRow } from "../card.js";
 import { parseHash, hashFor, routeId, layerOf } from "../route.js";
 import { buildUi } from "./ui.js";
@@ -28,6 +29,10 @@ const GAL_TILT = 30;
 const GAL_AE = azEl(galView(GAL_TILT));
 const GAL_EL = 90 - GAL_TILT; // องศาเหนือระนาบดิสก์ สำหรับจัดกรอบ
 const OVS = new Set([OVERVIEW, GALAXY_OV]); // id ภาพรวมของชั้น (ไม่มีการ์ด)
+const OV_OF = { solar: "sun", stars: OVERVIEW, galaxy: GALAXY_OV }; // ภาพรวมของแต่ละชั้น (แถบสเกล/ซูมทะลุ)
+// ภาพรวม Milky Way ต้องเห็น: ขอบดิสก์ + เมฆแมเจลแลน (พิกัดโลกเทียบใจกลาง)
+const OV_PTS = ovPoints(GALAXY_DESTS).map(toWorld);
+const OV_PAD = 24; // px เผื่อป้ายชื่อรอบกรอบ
 
 // มี WebGL2 และไม่ใช่ GPU ซอฟต์แวร์?
 function gpuOk() {
@@ -87,6 +92,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     onNow: () => setClock(toNow(clock, new Date())),
     onReplay: startReplay,
     onScale: toggleScale,
+    onLayer: goLayer,
   });
   // สามฉาก สร้างครั้งเดียว ซ้อนตาม ORDER: solar (AU) ui.canvas → stars (ly) ui.canvas2 → galaxy (ly) ui.canvas3
   const solar = createScene(ui.canvas, { date: clock.date });
@@ -122,6 +128,15 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
   let cam = "sun"; // วัตถุที่กล้องเล็ง ("sun"/"solar-system" ระยะภาพรวม, OVERVIEW = ภาพรวมชั้นดาว)
   let warp = null; // { cross, t, fromId, srcId, toId, from, to, az, az1, el0, fit }
   let wantCard = false; // เปิดการ์ดเมื่อถึง
+  // ซูมทะลุ: นับก้าวที่ขอบ + คำใบ้ (ซ่อนเองหลังไม่มีอินพุต 1.5 วิ)
+  const edge = createEdge();
+  let hintOn = false, hintT = 0;
+  function hint(text) {
+    clearTimeout(hintT);
+    hintOn = !!text;
+    ui.setHint(text);
+    if (text) hintT = setTimeout(() => hint(null), 1500);
+  }
   const shift = { x: 0, y: 0 };
   let dead = false;
 
@@ -175,12 +190,26 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     const { w, h } = size();
     return overviewDist(EDGE_LY * 1.1, starsSc.fov, w, h, ui.insets);
   };
-  // ชั้น Milky Way: ภาพรวมเห็นดิสก์ทั้งวง (เป้า = ใจกลาง) / จุดหมายพอดีพื้นที่ที่การ์ดไม่บัง
+  // ชั้น Milky Way: จุดหมายพอดีพื้นที่ที่การ์ดไม่บัง
   const galFit = (id, ins) => {
     const { w, h } = size();
     return overviewDist(galSc.extent(id), galSc.fov, w, h, ins, GAL_EL);
   };
-  const galOv = () => galFit(GALAXY_OV, ui.insets);
+  // ภาพรวม Milky Way (เป้า = ใจกลาง): ดิสก์ + เมฆแมเจลแลนอยู่ในกรอบที่แผง/แถบสเกล/แถบเวลาไม่บัง
+  // คืน { dist, x, y } — x, y = การเลื่อนภาพ (เมฆอยู่ใต้ดิสก์ → ภาพเลื่อนขึ้น); จำค่าตามขนาดจอ
+  let ovFit = null, ovKey = "";
+  const galOvFit = () => {
+    const { w, h } = size();
+    const b = ui.frameBox;
+    const key = [w, h, galSc.fov, b.l, b.r, b.t, b.b].join();
+    if (key !== ovKey) {
+      ovKey = key;
+      const box = { l: b.l + OV_PAD, r: b.r + OV_PAD, t: b.t + OV_PAD, b: b.b + OV_PAD };
+      ovFit = fitPoints(OV_PTS, dirFrom(GAL_AE.az, GAL_AE.el), galSc.fov, w, h, box);
+    }
+    return ovFit;
+  };
+  const galOv = () => galOvFit().dist;
   // ระยะถึง (หน่วยของชั้นของ id); ชั้นดาว: ทั้งระบบ / ดาวเคราะห์ + ดาวแม่ พอดีพื้นที่ที่การ์ดไม่บัง
   function arriveDist(id) {
     if (id === "solar-system") return overview();
@@ -208,6 +237,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     act().controls.maxDistance = mx;
   };
   const spinOn = () => !reduced && !warp;
+  // ภาพรวม Milky Way ใช้การเลื่อนภาพของตัวเอง (จากการจัดกรอบ) แทนค่าจากแผง
+  const galOvShift = () => layer === "galaxy" && cam === GALAXY_OV;
   // กล้องพักที่ภาพรวมระบบสุริยะ (ระยะ dOv) หรือไม่
   const atSolarOv = (dOv) =>
     !warp && layer === "solar" && (cam === "sun" || cam === "solar-system") && Math.abs(solar.pose().dist / dOv - 1) < 0.01;
@@ -273,6 +304,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
   // ข้ามชั้นได้: เริ่มจากท่าปัจจุบันของชั้นที่ใช้งาน (กดใหม่กลางทาง = แผนใหม่จากตรงนั้น)
   function goTo(id, dist, fit = false) {
     glide = null;
+    edge.reset();
+    hint(null);
     const from = layer, to = lay(id);
     const p = act().pose();
     const { az, el } = azEl(p.dir);
@@ -471,7 +504,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
 
     // เลื่อนภาพนุ่ม ๆ ไปกลางพื้นที่ที่แผง/การ์ดไม่บัง
     const ins = ui.insets;
-    const gx = (ins.l - ins.r) / 2, gy = (ins.t - ins.b) / 2;
+    const gf = galOvShift() ? galOvFit() : null;
+    const gx = gf ? gf.x : (ins.l - ins.r) / 2, gy = gf ? gf.y : (ins.t - ins.b) / 2;
     const k = reduced ? 1 : Math.min(1, dt * 5 || 1); // ลดการเคลื่อนไหว = ขยับทันที
     shift.x += (gx - shift.x) * k;
     shift.y += (gy - shift.y) * k;
@@ -481,7 +515,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
 
     for (const L of LS) scs[L].render(); // ชั้นที่ซ่อนไม่วาด
     const { w, h } = act().size;
-    lbls[layer].update(act().project, sel, w, h);
+    lbls[layer].update(act().project, sel, w, h, layer === "galaxy" ? ui.hudRects() : undefined); // ป้ายนอกดิสก์ไม่ลอดใต้แผง
     schedule();
   }
   // หยุดวาดเมื่อแท็บซ่อนหรือเลื่อนหน้าออกไป
@@ -526,6 +560,10 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     }
     // ไม่รู้จัก → ภาพรวมระบบสุริยะ; ภาพรวมชั้นดาว / ดาวเคราะห์ที่ไม่มีโฮสต์ → ภาพรวมชั้นดาว; ภาพรวม Milky Way
     if (r) history.replaceState(null, "", hashFor(r));
+    goOv(r);
+  };
+  // ไปภาพรวมของชั้น: r = OVERVIEW / GALAXY_OV / null (ภาพรวมระบบสุริยะ) — ไม่มีการ์ด
+  function goOv(r) {
     sel = r ?? "sun";
     wantCard = false;
     ui.setSelected(sel);
@@ -534,6 +572,93 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     if (r === GALAXY_OV) goTo(GALAXY_OV, galOv());
     else if (r) goTo(OVERVIEW, starsOv());
     else goTo("sun", overview());
+  }
+  // แถบสเกล / ซูมทะลุ → ภาพรวมของชั้น L (ลิงก์ตามไปด้วย; ระบบสุริยะ = ไม่มี #)
+  function goLayer(L) {
+    const r = L === "solar" ? null : OV_OF[L];
+    if (warp && warp.toId === (r ?? "sun")) return; // กดซ้ำระหว่างทาง: ไม่เริ่มใหม่
+    history.replaceState(null, "", r ? hashFor(r) : location.pathname + location.search);
+    goOv(r);
+  }
+
+  // ---- ซูมทะลุขอบชั้น (ล้อเมาส์/ทัชแพด/บีบนิ้ว) ----
+  // ก้าวที่นับ = ตอนกล้องอยู่ที่ขอบแล้ว (ฟังแบบ capture ก่อน OrbitControls ขยับกล้อง)
+  // ซูมออก: ที่ maxDistance ของชั้นไหนก็ได้; ซูมเข้า: เฉพาะภาพรวมของชั้น ที่ minDistance
+  function edgeTo(dir) {
+    const to = nextLayer(layer, dir);
+    const c = act().controls;
+    if (warp || !to || !c.enabled) return null;
+    if (dir === "in" && cam !== OV_OF[layer]) return null;
+    return atLimit(act().pose().dist, c.minDistance, c.maxDistance, dir) ? to : null;
+  }
+  function zoomStep(dir, now) {
+    const to = edgeTo(dir);
+    if (!to) {
+      edge.hold(now); // ไม่อยู่ที่ขอบ/กำลัง warp: ไม่นับ แต่ยังเป็นท่าซูมเดิม
+      if (hintOn) hint(null);
+      return;
+    }
+    const r = edge.push(dir, now);
+    if (r === "go") goLayer(to); // goTo ซ่อนคำใบ้เอง
+    else if (r === "hint" || hintOn) hint(hintText(layer, dir)); // ยังซูมต่อ: คงคำใบ้ไว้
+  }
+  // เวลาที่เกิดอินพุตจริง (ไม่ใช่ตอนจัดการ): เฟรมหนักตอน warp ไม่ทำให้ดูเหมือนผู้ใช้หยุดซูม
+  const stamp = (e) => (e.timeStamp > 0 ? e.timeStamp : performance.now());
+  let wAcc = 0, wLast = 0;
+  const onWheel = (e) => {
+    if (e.target !== cvs[layer]) return;
+    const now = stamp(e);
+    if (now - wLast > 600) wAcc = 0;
+    wLast = now;
+    const dir = e.deltaY > 0 ? "out" : e.deltaY < 0 ? "in" : null;
+    if (!dir) return;
+    if (!edgeTo(dir)) {
+      wAcc = 0;
+      zoomStep(dir, now);
+      return;
+    }
+    const s = wheelStep(wAcc, e.deltaY, e.deltaMode);
+    wAcc = s.acc;
+    if (s.dir) zoomStep(s.dir, now);
+    else edge.seen(now); // Δ เล็กของทัชแพด: ยังไม่ครบก้าว
+  };
+  // บีบนิ้วสองนิ้ว (touch)
+  const fingers = new Map();
+  let pd = 0, pAcc = 0;
+  const spread = () => {
+    const [a, b] = [...fingers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const onTDown = (e) => {
+    if (e.pointerType !== "touch" || e.target !== cvs[layer]) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pd = fingers.size === 2 ? spread() : 0;
+    pAcc = 0;
+  };
+  const onTMove = (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size !== 2) return;
+    const d = spread();
+    if (!(pd > 0 && d > 0) || d === pd) return;
+    const ratio = d / pd;
+    pd = d;
+    const now = stamp(e);
+    const dir = ratio > 1 ? "in" : "out";
+    if (!edgeTo(dir)) {
+      pAcc = 0;
+      zoomStep(dir, now);
+      return;
+    }
+    const s = pinchStep(pAcc, ratio);
+    pAcc = s.acc;
+    if (s.dir) zoomStep(s.dir, now);
+    else edge.seen(now);
+  };
+  const onTUp = (e) => {
+    if (!fingers.delete(e.pointerId)) return;
+    pd = 0;
+    pAcc = 0;
   };
   // หยุดหมุนอัตโนมัติขณะผู้ใช้ลาก แล้วกลับมาหมุนหลัง 3 วินาที
   let idle = 0;
@@ -565,6 +690,13 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     scs[L].controls.addEventListener("start", onStart);
     scs[L].controls.addEventListener("end", onEnd);
   }
+  // capture ที่ stage: ทำงานก่อน OrbitControls บน canvas
+  const CAP = { capture: true, passive: true };
+  ui.stage.addEventListener("wheel", onWheel, CAP);
+  ui.stage.addEventListener("pointerdown", onTDown, CAP);
+  ui.stage.addEventListener("pointermove", onTMove, CAP);
+  ui.stage.addEventListener("pointerup", onTUp, CAP);
+  ui.stage.addEventListener("pointercancel", onTUp, CAP);
   addEventListener("keydown", onKey);
   addEventListener("hashchange", onHash);
   document.addEventListener("visibilitychange", onVis);
@@ -618,6 +750,12 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
       c.removeEventListener("webglcontextrestored", onRestoredCtx);
     }
     clearTimeout(lostT);
+    clearTimeout(hintT);
+    ui.stage.removeEventListener("wheel", onWheel, CAP);
+    ui.stage.removeEventListener("pointerdown", onTDown, CAP);
+    ui.stage.removeEventListener("pointermove", onTMove, CAP);
+    ui.stage.removeEventListener("pointerup", onTUp, CAP);
+    ui.stage.removeEventListener("pointercancel", onTUp, CAP);
     removeEventListener("keydown", onKey);
     removeEventListener("hashchange", onHash);
     document.removeEventListener("visibilitychange", onVis);

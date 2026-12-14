@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { toWorld, dirFrom, azEl, fitDistance, overviewDist, dist3, sideAz } from "../../src/map/frame.js";
+import { toWorld, dirFrom, azEl, fitDistance, overviewDist, dist3, sideAz, fitPoints } from "../../src/map/frame.js";
 import {
   fitRadius, drawRadius, arrivalDist, moonDrawDist, moonLongitude, moonOffset,
   bodyPos, distanceFromEarthKm, orbitPoints, MOON_KM, VISITOR_R,
@@ -341,5 +341,44 @@ describe("fallbackNote", () => {
     const lost = fallbackNote(true);
     expect(lost).toMatch(/paused by the browser/);
     expect(lost).not.toMatch(/smoothly/);
+  });
+});
+
+describe("fitPoints", () => {
+  // กล้องมองลงแกน -z (ทิศเป้า→กล้อง = +z), จอ 800×400, fov แนวตั้ง 90°
+  const dir = { x: 0, y: 0, z: 1 };
+  const none = { l: 0, r: 0, t: 0, b: 0 };
+  // ฉายจุดลงจอ (px จากกลางจอ, y ลง) ตามระยะ + การเลื่อนที่ได้
+  const px = (p, f, w = 800, h = 400, fov = 90) => {
+    const ty = Math.tan((fov / 2) * Math.PI / 180), tx = ty * w / h;
+    const dep = f.dist - p.z;
+    return { x: (p.x / (dep * tx)) * w / 2 + f.x, y: (-p.y / (dep * ty)) * h / 2 + f.y };
+  };
+  it("a symmetric square fits its height with no shift", () => {
+    const pts = [{ x: -1, y: -1, z: 0 }, { x: 1, y: 1, z: 0 }];
+    const f = fitPoints(pts, dir, 90, 800, 400, none);
+    expect(f.dist).toBeCloseTo(1, 4); // tan 45° = 1 → ขอบบน/ล่างพอดี
+    expect(f.x).toBeCloseTo(0, 6);
+    expect(f.y).toBeCloseTo(0, 6);
+  });
+  it("points below the target shift the picture up and keep everything inside the free box", () => {
+    const pts = [{ x: 0, y: 1, z: 0 }, { x: 0, y: -3, z: 0 }];
+    const box = { l: 100, r: 0, t: 60, b: 80 };
+    const f = fitPoints(pts, dir, 90, 800, 400, box);
+    expect(f.y).toBeLessThan(0); // ภาพเลื่อนขึ้น
+    const ys = pts.map((p) => px(p, f).y + 200);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(60 - 0.5);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(400 - 80 + 0.5);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(400 - 60 - 80, 0); // พอดีความสูงว่าง
+    expect(px(pts[0], f).x + 400).toBeCloseTo(100 + 700 / 2, 4); // กลางแนวนอนของกรอบว่าง
+  });
+  it("takes perspective into account (nearer points spread more)", () => {
+    const flat = fitPoints([{ x: 0, y: 2, z: 0 }, { x: 0, y: -2, z: 0 }], dir, 90, 800, 400, none);
+    const near = fitPoints([{ x: 0, y: 2, z: 1 }, { x: 0, y: -2, z: 1 }], dir, 90, 800, 400, none);
+    expect(near.dist).toBeCloseTo(flat.dist + 1, 4);
+  });
+  it("a wide spread is bound by the width", () => {
+    const f = fitPoints([{ x: -10, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }], dir, 90, 800, 400, none);
+    expect(f.dist).toBeCloseTo(5, 4); // tx = 2 → 10 / 2
   });
 });

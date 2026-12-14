@@ -66,9 +66,9 @@ import Base from "../layouts/Base.astro";
   .m-fade { position: absolute; inset: 0; background: var(--void); opacity: 0; pointer-events: none; }
 
   /* ---- แผงลอย ---- */
-  .m-hud { position: absolute; inset: 0; pointer-events: none; }
+  .m-hud { position: absolute; inset: 0; pointer-events: none; --bar-h: 42px; }
   .m-hud > * { pointer-events: auto; }
-  .m-panel, .m-card, .m-time, .m-read, .m-info {
+  .m-panel, .m-card, .m-time, .m-read, .m-info, .m-bar, .m-hint {
     background: rgba(16, 18, 23, .94);
     border: 1px solid var(--edge); border-radius: var(--r-control); color: var(--ink);
   }
@@ -176,24 +176,57 @@ import Base from "../layouts/Base.astro";
   .m-rskip { font-size: .8rem; color: var(--disc); }
   .m-read[hidden], .m-info[hidden] { display: none; }
 
+  /* ---- แถบสเกล (บนกลาง) + คำใบ้ซูมทะลุ: ชั้นปัจจุบันสี --blue ---- */
+  .m-bar {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    height: var(--bar-h); display: flex; align-items: center; gap: 4px; padding: 3px; white-space: nowrap;
+  }
+  .m-lv {
+    height: 100%; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    padding: 0 .8rem; border: 1px solid var(--edge); border-radius: 999px; background: none;
+    color: var(--dust); line-height: 1.1; cursor: pointer;
+  }
+  .m-lvn { font-size: .85rem; font-weight: 500; }
+  .m-lvp { font-size: .72rem; font-variant-numeric: tabular-nums; }
+  .m-lv:hover { color: var(--ink); }
+  .m-lv[aria-current="true"] { background: rgba(143, 176, 219, .14); border-color: var(--blue); color: var(--blue); }
+  .m-lvs { color: var(--dust); font-size: .9rem; }
+  .m-hint {
+    position: absolute; top: calc(14px + var(--bar-h) + 8px); left: 50%; transform: translateX(-50%);
+    margin: 0; padding: .45rem 1rem; font-size: .875rem; color: var(--ink); white-space: nowrap;
+    opacity: 0; visibility: hidden;
+    transition: opacity var(--t-feedback) var(--ease-out), visibility 0s linear var(--t-feedback);
+  }
+  .m-hud > .m-hint { pointer-events: none; }
+  .m-hint.on { opacity: 1; visibility: visible; transition: opacity var(--t-feedback) var(--ease-out); }
+  /* ตัวบอกระยะอยู่ใต้แถบสเกล */
+  .m-read { top: calc(14px + var(--bar-h) + 8px); }
+
   /* สีเปลี่ยนตอนชี้: นุ่ม 160ms ทุกปุ่มบน HUD */
-  .m-label, .m-item, .m-x, .m-tog, .m-rate, .m-now, .m-btn {
+  .m-label, .m-item, .m-x, .m-tog, .m-rate, .m-now, .m-btn, .m-lv {
     transition: color var(--t-feedback) var(--ease-out), background-color var(--t-feedback) var(--ease-out), border-color var(--t-feedback) var(--ease-out);
   }
   /* ---- เคลื่อนไหว: ปุ่มเด้ง + การ์ดเลื่อนเข้า/ออก ---- */
   /* กด: ยุบ .96 (120ms) ตาม MASTER ไม่มีขยายตอนชี้ */
-  .m-btn, .m-x, .m-tog, .m-rate, .m-now, .m-info {
+  .m-btn, .m-x, .m-tog, .m-rate, .m-now, .m-info, .m-lv {
     transition: transform var(--t-press) var(--ease-out), color var(--t-feedback) var(--ease-out), background-color var(--t-feedback) var(--ease-out), border-color var(--t-feedback) var(--ease-out);
   }
-  .m-btn:active, .m-x:active, .m-tog:active, .m-rate:active, .m-now:active, .m-info:active { transform: scale(.96); }
+  .m-btn:active, .m-x:active, .m-tog:active, .m-rate:active, .m-now:active, .m-info:active, .m-lv:active { transform: scale(.96); }
   .m-card.m-in { animation: m-in 180ms ease-out; }
   .m-card.m-out { animation: m-out 180ms ease-in forwards; pointer-events: none; }
   @keyframes m-in { from { transform: translateX(24px); opacity: 0; } }
   @keyframes m-out { to { transform: translateX(24px); opacity: 0; } }
   /* จอสัมผัส: ปุ่มสูงอย่างน้อย 44px */
   @media (pointer: coarse) {
+    .m-hud { --bar-h: 52px; } /* ปุ่มแถบสเกลสูง 44px */
     .m-x { width: 44px; height: 44px; }
-    .m-item, .m-tog, .m-rate, .m-now, .m-btn { min-height: 44px; }
+    .m-item, .m-tog, .m-rate, .m-now, .m-btn, .m-lv { min-height: 44px; }
+  }
+  /* จอกลาง: แถบสเกลชิดขวาของแผง; การ์ด/Info ลงมาใต้แถบสเกล */
+  @media (min-width: 760px) and (max-width: 1099px) {
+    .m-bar { left: 278px; transform: none; }
+    .m-slot, .m-info { top: calc(14px + var(--bar-h) + 8px); }
+    .m-slot { max-height: calc(100% - 108px - var(--bar-h)); }
   }
   @media (prefers-reduced-motion: reduce) {
     .m-card.m-in, .m-card.m-out { animation: none; }
@@ -220,12 +253,20 @@ import Base from "../layouts/Base.astro";
     .m-rate, .m-now { padding: .32rem .55rem; font-size: .8rem; }
     @keyframes m-in { from { transform: translateY(24px); opacity: 0; } }
     @keyframes m-out { to { transform: translateY(24px); opacity: 0; } }
-    .m-read { top: 92px; min-width: 0; max-width: calc(100% - 120px); }
-    .m-info { top: 92px; right: 8px; }
+    /* แถบสเกลบนสุด → แถบเวลา → ตัวบอกระยะ/คำใบ้ (ชิดซ้าย) + Info (ขวา) */
+    .m-bar { top: 8px; left: 8px; right: 8px; transform: none; justify-content: center; gap: 2px; }
+    .m-lv { padding: 0 .55rem; }
+    .m-lvn { font-size: .8rem; }
+    .m-lvp { font-size: .68rem; }
+    .m-time { top: calc(8px + var(--bar-h) + 6px); }
+    .m-read, .m-hint { top: calc(92px + var(--bar-h) + 6px); left: 8px; transform: none; min-width: 0; max-width: calc(100% - 104px); }
+    .m-read { align-items: flex-start; }
+    .m-hint { white-space: normal; }
+    .m-info { top: calc(92px + var(--bar-h) + 6px); right: 8px; }
   }
   /* มือถือจอสัมผัส: แถบเวลาสูงขึ้น (ปุ่ม 44px) จึงเลื่อน Info/ตัวบอกระยะลงให้พ้น */
   @media (max-width: 759px) and (pointer: coarse) {
-    .m-read, .m-info { top: 128px; }
+    .m-read, .m-info, .m-hint { top: calc(128px + var(--bar-h) + 6px); }
   }
 
   /* ---- โหมดรายการ (ไม่มี 3D) ---- */

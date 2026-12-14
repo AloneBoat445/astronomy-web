@@ -92,3 +92,46 @@ export function sideAz(off, az, deg = 75) {
 }
 
 export const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+// ระยะกล้อง + การเลื่อนภาพ (px) ให้ทุกจุดอยู่ในกรอบว่างพอดี (คิดมุมมองแบบ perspective)
+// pts = พิกัดโลกเทียบเป้า, dir = ทิศเป้า→กล้อง (กล้อง lookAt แกนขึ้นของโลก), fovDeg = มุมมองแนวตั้ง
+// box = ขอบที่ห้ามวาง {l, r, t, b} px; คืน { dist, x, y } — x, y แบบ setShift (บวก = ภาพเลื่อนขวา/ลง)
+export function fitPoints(pts, dir, fovDeg, w, h, box) {
+  const f = { x: -dir.x, y: -dir.y, z: -dir.z };
+  const rr = { x: -f.z, y: 0, z: f.x }; // f × ขึ้น
+  const rl = Math.hypot(rr.x, rr.z) || 1;
+  const r = { x: rr.x / rl, y: 0, z: rr.z / rl };
+  const u = { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x }; // r × f
+  const ty = Math.tan((fovDeg / 2) * RAD), tx = (ty * w) / h;
+  const fw = Math.max(1, w - box.l - box.r), fh = Math.max(1, h - box.t - box.b);
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  // กรอบ px ของจุดทั้งหมดเมื่อกล้องห่าง D (กลางจอ = เป้า, y ลง)
+  const span = (D) => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of pts) {
+      const dep = D - dot(p, dir);
+      const x = (dot(p, r) / (dep * tx)) * (w / 2), y = (-dot(p, u) / (dep * ty)) * (h / 2);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    return { x0, x1, y0, y1 };
+  };
+  const fits = (D) => {
+    const s = span(D);
+    return s.x1 - s.x0 <= fw && s.y1 - s.y0 <= fh;
+  };
+  // ค้นแบบแบ่งครึ่ง (log) ระหว่างจุดที่ใกล้สุดที่ยังอยู่หน้ากล้อง กับระยะที่พอดีแน่
+  const front = Math.max(0, ...pts.map((p) => dot(p, dir)));
+  let lo = front + 1e-9 * (front || 1), hi = Math.max(2 * lo, 1e-6);
+  while (!fits(hi)) hi *= 2;
+  for (let i = 0; i < 60; i++) {
+    const m = (lo + hi) / 2;
+    if (fits(m)) hi = m;
+    else lo = m;
+  }
+  const s = span(hi);
+  return {
+    dist: hi,
+    x: box.l + fw / 2 - w / 2 - (s.x0 + s.x1) / 2,
+    y: box.t + fh / 2 - h / 2 - (s.y0 + s.y1) / 2,
+  };
+}

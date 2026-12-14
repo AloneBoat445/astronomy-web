@@ -1,4 +1,4 @@
-// ส่วน UI แบบ HTML ทับฉาก 3D: แผงจุดหมาย + ค้นหา, การ์ด, แถบเวลา, ตัวบอกระยะตอน warp
+// ส่วน UI แบบ HTML ทับฉาก 3D: แผงจุดหมาย + ค้นหา, การ์ด, แถบเวลา, ตัวบอกระยะตอน warp, แถบสเกล
 // ไม่มีคณิต — รับค่าที่คำนวณแล้วจากโมดูลล้วน
 import { ALL, searchDestinations } from "../search.js";
 import { RATES, RATE_LABELS } from "../clock.js";
@@ -91,6 +91,36 @@ export function renderCard(info, { onClose, onReplay } = {}) {
   return { node, setRow };
 }
 
+// แถบสเกล: ชั้นละปุ่ม (ชื่อ + ขนาดชั้นเป็นเมตร ค่าคงที่) เรียงจากในไปนอก
+export const SCALE = [
+  ["solar", "Solar System", "10¹³ m"],
+  ["stars", "Nearby stars", "10¹⁸ m"],
+  ["galaxy", "Milky Way", "10²¹ m"],
+];
+
+// แถบสเกล: กด = ไปภาพรวมของชั้นนั้น (onLayer); ชั้นปัจจุบันมี aria-current สี --blue
+export function scaleBar(onLayer) {
+  const btns = new Map();
+  const kids = SCALE.flatMap(([id, name, pow], i) => {
+    const b = el(
+      "button",
+      { type: "button", class: "m-lv", "data-layer": id, onclick: () => onLayer(id) },
+      el("span", { class: "m-lvn" }, name),
+      el("span", { class: "m-lvp" }, pow),
+    );
+    btns.set(id, b);
+    return i ? [el("span", { class: "m-lvs", "aria-hidden": "true" }, "›"), b] : [b];
+  });
+  const node = el("nav", { class: "m-bar", "aria-label": "Scale" }, kids);
+  function set(layer) {
+    for (const [k, b] of btns) {
+      if (k === layer) b.setAttribute("aria-current", "true");
+      else b.removeAttribute("aria-current");
+    }
+  }
+  return { node, set };
+}
+
 // รายการจุดหมายแยกกลุ่ม: คืน { node, filter(q), setSelected(id) }
 export function destList(onPick) {
   const btns = new Map();
@@ -145,6 +175,12 @@ export function buildUi(root, h) {
     readMain, readSub, el("span", { class: "m-rskip" }, "Skip ⏭"),
   );
   stage.append(announce);
+
+  // แถบสเกล + คำใบ้ตอนซูมถึงขอบชั้น (ตัวที่เห็นไม่อ่านออกเสียง; อ่านผ่าน hintSr ครั้งเดียว)
+  const bar = scaleBar((layer) => h.onLayer(layer));
+  const hint = el("p", { class: "m-hint", "aria-hidden": "true" });
+  const hintSr = el("span", { class: "m-sr", role: "status", "aria-live": "polite" });
+  stage.append(hintSr);
 
   // แผงจุดหมาย + ค้นหา
   const list = destList((id) => {
@@ -210,7 +246,7 @@ export function buildUi(root, h) {
     el("div", { class: "m-rates" }, rateBtns),
     el("button", { type: "button", class: "m-now", onclick: () => h.onNow() }, "Now"),
   );
-  const hud = el("div", { class: "m-hud" }, readout, panel, slot, info, time);
+  const hud = el("div", { class: "m-hud" }, bar.node, hint, readout, panel, slot, info, time);
   root.replaceChildren(stage, hud);
   root.classList.add("m-live");
 
@@ -222,7 +258,9 @@ export function buildUi(root, h) {
   mq?.addEventListener?.("change", onMq);
 
   // ส่วนของจอที่ถูกแผงบัง (px) → ให้แอปเลื่อนภาพไปกลางพื้นที่ว่าง
+  // band = แถบบน/ล่างที่แถบสเกล + แถบเวลาบัง (เต็มความกว้าง) ใช้จัดกรอบภาพรวม Milky Way
   let ins = { l: 0, r: 0, t: 0, b: 0 };
+  let band = { t: 0, b: 0 };
   const measureIns = () => {
     const S = stage.getBoundingClientRect();
     const R = (n) => {
@@ -239,10 +277,17 @@ export function buildUi(root, h) {
     } else {
       ins = { l: p ? p.right - S.left : 0, r: c ? S.right - c.left : 0, t: 0, b: 0 };
     }
+    band = { t: 0, b: 0 };
+    for (const n of [bar.node, time]) {
+      const r = R(n);
+      if (!r) continue;
+      if (r.top - S.top < S.height / 2) band.t = Math.max(band.t, r.bottom - S.top);
+      else band.b = Math.max(band.b, S.bottom - r.top);
+    }
   };
   measureIns();
   const ro = new ResizeObserver(measureIns);
-  for (const n of [stage, panel, slot, time]) ro.observe(n);
+  for (const n of [stage, panel, slot, time, bar.node]) ro.observe(n);
 
   let lastDate = "";
   let cur = "solar", onTrue = false;
@@ -256,6 +301,27 @@ export function buildUi(root, h) {
   };
   return {
     get insets() { return ins; },
+    // กรอบที่ห้ามวาง (รวมแผง + แถบสเกล + แถบเวลา) สำหรับภาพรวมที่ต้องเห็นทุกจุด
+    get frameBox() {
+      return { l: ins.l, r: ins.r, t: Math.max(ins.t, band.t), b: Math.max(ins.b, band.b) };
+    },
+    // กรอบ (px เทียบ stage) ของแผง/ปุ่มบน HUD ที่เห็นอยู่ → ป้ายชื่อไม่วางทับ
+    hudRects() {
+      const S = stage.getBoundingClientRect();
+      const out = [];
+      for (const n of [bar.node, time, panel, slot, info, readout, hint]) {
+        const r = n.getBoundingClientRect();
+        if (!r.width || !r.height || (n === hint && !hint.classList.contains("on"))) continue;
+        out.push({ x: r.left - S.left, y: r.top - S.top, w: r.width, h: r.height });
+      }
+      return out;
+    },
+    // คำใบ้ซูมทะลุ: ข้อความ = แสดง, null = ซ่อน
+    setHint(text) {
+      hint.classList.toggle("on", !!text);
+      if (text) hint.textContent = text;
+      if ((text || "") !== hintSr.textContent) hintSr.textContent = text || "";
+    },
     // ส่วนที่จะถูกบังเมื่อการ์ดเปิด (ใช้จัดกรอบตอนถึงก่อนการ์ดเปิดจริง) — ขนาดตาม CSS ของ .m-slot
     get cardInsets() {
       const S = stage.getBoundingClientRect();
@@ -325,6 +391,7 @@ export function buildUi(root, h) {
       labels.hidden = layer !== "solar";
       labels2.hidden = layer !== "stars";
       labels3.hidden = layer !== "galaxy";
+      bar.set(layer);
       setNote();
     },
     destroy() { clearTimeout(closing); ro.disconnect(); mq?.removeEventListener?.("change", onMq); root.replaceChildren(); root.classList.remove("m-live"); },
