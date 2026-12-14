@@ -104,27 +104,81 @@ export const SCALE = [
   ["galaxy", "Milky Way", "10²¹ m"],
 ];
 
-// แถบสเกล: กด = ไปภาพรวมของชั้นนั้น (onLayer); ชั้นปัจจุบันมี aria-current สี --blue
-export function scaleBar(onLayer) {
+// ชื่อสเกลของชั้น (แถวสเกลในการ์ด where)
+export const SCALE_NAME = { solar: "Solar System scale", stars: "Stellar neighbourhood scale", galaxy: "Galactic scale" };
+
+// การ์ด where มุมซ้ายล่าง: ตัวบอกระยะ (k = ป้าย, v = ค่า), บรรทัด View spans, แถวสเกลที่กางเป็น 3 ชั้น
+// onLayer(id) = ไปภาพรวมชั้น, onSkip() = ข้าม warp; ชั้นปัจจุบันมี aria-current สี --blue
+export function whereCard(onLayer, onSkip) {
+  const k = el("p", { class: "m-wk", hidden: true });
+  const v = el("p", { class: "m-wv", hidden: true });
+  const s = el("p", { class: "m-ws", hidden: true });
+  const skip = el("button", { type: "button", class: "m-wskip", hidden: true, title: "Skip (Esc)", onclick: () => onSkip?.() }, "Skip ⏭");
+  const top = el("div", { class: "m-wtop" }, k, v, s, skip);
+  const name = el("span", { class: "m-wsn" }, SCALE_NAME.solar);
+  const sc = el(
+    "button",
+    { type: "button", class: "m-wsc", "aria-expanded": "false", "aria-controls": "m-wl", onclick: () => open(sc.getAttribute("aria-expanded") !== "true") },
+    name, el("span", { class: "m-wsx" }, "Change scale ⌃"),
+  );
   const btns = new Map();
-  const kids = SCALE.flatMap(([id, name, pow], i) => {
-    const b = el(
-      "button",
-      { type: "button", class: "m-lv", "data-layer": id, onclick: () => onLayer(id) },
-      el("span", { class: "m-lvn" }, name),
-      el("span", { class: "m-lvp" }, pow),
-    );
-    btns.set(id, b);
-    return i ? [el("span", { class: "m-lvs", "aria-hidden": "true" }, "›"), b] : [b];
-  });
-  const node = el("nav", { class: "m-bar", "aria-label": "Scale" }, kids);
+  const list = el(
+    "ol",
+    { class: "m-wl", id: "m-wl", hidden: true, "aria-label": "Scale" },
+    SCALE.map(([id, nm, pow]) => {
+      const b = el(
+        "button",
+        { type: "button", class: "m-lv", "data-layer": id, onclick: () => { open(false); onLayer(id); } },
+        el("span", { class: "m-lvn" }, nm),
+        el("span", { class: "m-lvp" }, pow),
+      );
+      btns.set(id, b);
+      return el("li", {}, b);
+    }),
+  );
+  const node = el("section", { class: "m-where bare", "aria-label": "Where you are" }, top, sc, list);
+  // ไม่มีอะไรในส่วนบน = ซ่อนส่วนบน (เหลือแถวสเกล)
+  const sync = () => node.classList.toggle("bare", k.hidden && s.hidden);
+  function open(on) {
+    list.hidden = !on;
+    sc.setAttribute("aria-expanded", String(on));
+  }
   function set(layer) {
-    for (const [k, b] of btns) {
-      if (k === layer) b.setAttribute("aria-current", "true");
+    name.textContent = SCALE_NAME[layer] ?? "";
+    for (const [id, b] of btns) {
+      if (id === layer) b.setAttribute("aria-current", "true");
       else b.removeAttribute("aria-current");
     }
   }
-  return { node, set };
+  // r = { k, v, skip } หรือ null (ซ่อน)
+  function setReadout(r) {
+    k.hidden = v.hidden = !r;
+    skip.hidden = !r?.skip;
+    node.classList.toggle("warp", !!r?.skip);
+    if (r) {
+      if (k.textContent !== r.k) k.textContent = r.k;
+      if (v.textContent !== (r.v || "")) v.textContent = r.v || "";
+      v.hidden = !r.v;
+    }
+    sync();
+  }
+  function setSpan(text) {
+    s.hidden = !text;
+    if (text && s.textContent !== text) s.textContent = text;
+    sync();
+  }
+  set("solar");
+  return { node, set, setReadout, setSpan, open, get isOpen() { return !list.hidden; } };
+}
+// ชื่อเดิม (เฟส 3) ยังใช้ได้
+export const scaleBar = whereCard;
+
+// ปุ่ม "/" เปิดช่องค้นหา: ไม่ทำงานตอนพิมพ์ในช่องกรอก หรือกด Ctrl/Alt/Cmd ค้าง
+export function slashKey(e) {
+  if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return false;
+  const t = e.target;
+  const tag = t?.tagName;
+  return !(tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || t?.isContentEditable);
 }
 
 // รายการจุดหมายแยกกลุ่ม: คืน { node, filter(q), setSelected(id), showGroup(i) }
@@ -180,26 +234,17 @@ export function buildUi(root, h) {
   const fade = el("div", { class: "m-fade", "aria-hidden": "true" });
   const stage = el("div", { class: "m-stage" }, canvas, canvas2, canvas3, canvas4, labels, labels2, labels3, labels4, fade);
 
-  // ตัวบอกระยะตอน warp (แตะ = ข้าม)
-  const readMain = el("span", { class: "m-rmain" });
-  const readSub = el("span", { class: "m-rsub", "aria-hidden": "true" }); // เปลี่ยนทุกเฟรม ห้ามอ่านออกเสียง
-  const readSkip = el("span", { class: "m-rskip" }, "Skip ⏭");
   // ประกาศครั้งเดียวต่อ warp (เช่น "Travelling to Mars")
   const announce = el("span", { class: "m-sr", role: "status", "aria-live": "polite" });
-  const readout = el(
-    "button",
-    { class: "m-read", type: "button", hidden: true, title: "Skip (Esc)", onclick: () => h.onSkip() },
-    readMain, readSub, readSkip,
-  );
   stage.append(announce);
 
-  // แถบสเกล + คำใบ้ตอนซูมถึงขอบชั้น (ตัวที่เห็นไม่อ่านออกเสียง; อ่านผ่าน hintSr ครั้งเดียว)
-  const bar = scaleBar((layer) => h.onLayer(layer));
+  // การ์ด where (ตัวบอกระยะ + View spans + แถวสเกล) + คำใบ้ซูมทะลุเหนือการ์ด (อ่านผ่าน hintSr ครั้งเดียว)
+  const where = whereCard((layer) => h.onLayer(layer), () => h.onSkip());
   const hint = el("p", { class: "m-hint", "aria-hidden": "true" });
   const hintSr = el("span", { class: "m-sr", role: "status", "aria-live": "polite" });
   stage.append(hintSr);
 
-  // แผงจุดหมาย + ค้นหา
+  // แผงจุดหมาย + ค้นหา: เริ่มพับเป็นปุ่ม "Find a planet, star or galaxy" (ปุ่มลัด /)
   const list = destList((id) => {
     if (narrow()) setPanel(false);
     h.onSelect(id);
@@ -208,25 +253,37 @@ export function buildUi(root, h) {
     type: "search", class: "m-search", placeholder: "Search: Mars, Sirius, Proxima b…",
     "aria-label": "Search destinations", autocomplete: "off", spellcheck: "false",
   });
-  const tog = el("button", { class: "m-tog", type: "button", "aria-expanded": "true", "aria-controls": "m-list" }, "Hide");
   list.node.id = "m-list";
+  const find = el(
+    "button",
+    { class: "m-find", type: "button", "aria-expanded": "false", "aria-controls": "m-panel", "aria-keyshortcuts": "/", onclick: () => setPanel(true, true) },
+    el("span", { class: "m-mag", "aria-hidden": "true" }),
+    "Find a planet, star or galaxy",
+    el("kbd", { class: "m-kbd", "aria-hidden": "true" }, "/"),
+  );
+  const tog = el("button", { class: "m-tog", type: "button", "aria-controls": "m-panel", onclick: () => setPanel(false, true) }, "Close");
   // ปุ่มสเกลจริง + ข้อความบอกสเกล
   const trueBtn = el("button", { class: "m-tog m-true", type: "button", "aria-pressed": "false", onclick: () => h.onScale() }, "True scale");
   const note = el("p", { class: "m-scale" }, "Sizes not to scale");
   const title = el("h2", {}, "Solar System");
   const panel = el(
     "aside",
-    { class: "m-panel", "aria-label": "Destinations" },
+    { class: "m-panel", id: "m-panel", "aria-label": "Destinations", hidden: true },
     el("div", { class: "m-ph" }, el("div", {}, title), tog),
     el("div", { class: "m-sc" }, note, trueBtn),
     search,
     list.node,
   );
-  function setPanel(open) {
-    panel.dataset.open = open ? "true" : "false";
-    tog.setAttribute("aria-expanded", String(open));
-    tog.textContent = open ? "Hide" : "List";
-    if (open) toGroup();
+  // เปิด/พับแผง; focus = ย้ายโฟกัส (เปิด → ช่องค้นหา, พับ → ปุ่ม Find)
+  function setPanel(open, focus = false) {
+    panel.hidden = !open;
+    find.hidden = open;
+    find.setAttribute("aria-expanded", String(open));
+    hud.classList.toggle("panel-open", open);
+    if (open) {
+      toGroup();
+      if (focus) search.focus();
+    } else if (focus) find.focus();
   }
   // เปลี่ยนชั้น → เลื่อนแผงไปกลุ่มของชั้นนั้น (เฉพาะตอนช่องค้นหาว่าง); แผงซ่อนอยู่ = ค้างไว้ทำตอนเปิด
   let wantGroup = -1;
@@ -235,10 +292,9 @@ export function buildUi(root, h) {
     list.showGroup(wantGroup);
     wantGroup = -1;
   }
-  tog.addEventListener("click", () => setPanel(panel.dataset.open !== "true"));
   search.addEventListener("input", () => {
     list.filter(search.value);
-    setPanel(true);
+    if (panel.hidden) setPanel(true);
   });
   search.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
@@ -255,11 +311,11 @@ export function buildUi(root, h) {
 
   // การ์ด
   const slot = el("div", { class: "m-slot" });
-  const info = el("button", { class: "m-info", type: "button", hidden: true, onclick: () => h.onInfo() }, "ⓘ Info");
+  const info = el("button", { class: "m-info", type: "button", hidden: true, onclick: () => h.onInfo() }, "Info");
   let card = null;
   let closing = 0; // ตัวจับเวลาตอนการ์ดกำลังเลื่อนออก
 
-  // แถบเวลา
+  // แถบเวลา (เฉพาะชั้นสุริยะ: ชั้นอื่นซ่อนจริง ไม่อยู่ในลำดับ Tab)
   const dateOut = el("output", { class: "m-date" });
   const rateBtns = RATES.map((r, i) =>
     el("button", { type: "button", class: "m-rate", "aria-pressed": "false", onclick: () => h.onRate(r) }, RATE_LABELS[i]),
@@ -271,50 +327,80 @@ export function buildUi(root, h) {
     el("div", { class: "m-rates" }, rateBtns),
     el("button", { type: "button", class: "m-now", onclick: () => h.onNow() }, "Now"),
   );
-  const hud = el("div", { class: "m-hud" }, bar.node, hint, readout, panel, slot, info, time);
+  const hud = el("div", { class: "m-hud" }, find, panel, info, slot, time, hint, where.node);
   root.replaceChildren(stage, hud);
   root.classList.add("m-live");
 
   const mq = globalThis.matchMedia?.("(max-width: 759px)");
   const narrow = () => !!mq?.matches;
-  setPanel(!narrow()); // มือถือ: เริ่มแบบพับ
-  // ข้ามขนาดจอ (หมุนจอ/ย่อหน้าต่าง) → พับ/กางแผงให้เหมาะ
-  const onMq = () => setPanel(!narrow());
+  setPanel(false); // เริ่มพับทุกชั้น ทุกขนาดจอ
+  // ข้ามขนาดจอ (หมุนจอ/ย่อหน้าต่าง) → พับแผง
+  const onMq = () => setPanel(false);
   mq?.addEventListener?.("change", onMq);
 
-  // ส่วนของจอที่ถูกแผงบัง (px) → ให้แอปเลื่อนภาพไปกลางพื้นที่ว่าง
-  // band = แถบบน/ล่างที่แถบสเกล + แถบเวลาบัง (เต็มความกว้าง) ใช้จัดกรอบภาพรวม Milky Way
+  // ปุ่มลัด: / เปิดค้นหา; Esc พับแผง (ก่อนกฎ Esc ของแอป) หรือพับรายการสเกล
+  const onKey = (e) => {
+    if (slashKey(e)) {
+      e.preventDefault();
+      setPanel(true, true);
+    } else if (e.key === "Escape" && !panel.hidden) {
+      e.stopPropagation();
+      setPanel(false, true);
+    } else if (e.key === "Escape" && where.isOpen) where.open(false);
+  };
+  document.addEventListener("keydown", onKey);
+
+  // ส่วนของจอที่ถูกบัง (px เทียบ stage) → ให้แอปเลื่อนภาพไปกลางพื้นที่ว่าง
+  // ins = แผง/การ์ด (เลื่อนภาพ); boxes = กรอบห้ามวางสำหรับภาพรวม Milky Way (A = แถบบน/ล่าง, B = คอลัมน์ซ้าย)
   let ins = { l: 0, r: 0, t: 0, b: 0 };
-  let band = { t: 0, b: 0 };
+  let boxes = [{ ...ins }];
+  const R = (n) => {
+    if (n.hidden) return null;
+    const r = n.getBoundingClientRect();
+    return r.width && r.height ? r : null;
+  };
   const measureIns = () => {
     const S = stage.getBoundingClientRect();
-    const R = (n) => {
-      const r = n.getBoundingClientRect();
-      return r.width && r.height ? r : null;
-    };
-    const p = R(panel), c = R(slot), t = R(time);
+    const p = R(panel), c = R(slot), t = R(time), w = R(where.node), f = R(find), i = R(info);
+    const whereH = w ? w.height : 0;
+    let topH = 0;
+    for (const r of [f, i, t]) if (r && r.top - S.top < S.height / 2) topH = Math.max(topH, r.bottom - S.top);
+    // ตัวแปร CSS: แผง/การ์ด/คำใบ้วางเทียบการ์ด where และแถวบน
+    hud.style.setProperty("--where-h", `${Math.round(whereH)}px`);
+    hud.style.setProperty("--top-h", `${Math.round(topH)}px`);
+    hud.style.setProperty("--card-h", `${Math.round(c ? c.height + 8 : 0)}px`);
     if (narrow()) {
       ins = {
-        l: 0, r: 0,
-        t: t ? t.bottom - S.top : 0,
-        b: Math.max(p ? S.bottom - p.top : 0, c ? S.bottom - c.top : 0),
+        l: 0, r: 0, t: topH,
+        b: Math.max(w ? S.bottom - w.top : 0, c ? S.bottom - c.top : 0),
       };
     } else {
       ins = { l: p ? p.right - S.left : 0, r: c ? S.right - c.left : 0, t: 0, b: 0 };
     }
-    band = { t: 0, b: 0 };
-    for (const n of [bar.node, time]) {
-      const r = R(n);
-      if (!r) continue;
-      if (r.top - S.top < S.height / 2) band.t = Math.max(band.t, r.bottom - S.top);
-      else band.b = Math.max(band.b, S.bottom - r.top);
+    // ปุ่ม/การ์ดเล็กตามมุม: แบบ A ทุกตัวเป็นแถบเต็มกว้าง; แบบ B ตัวที่อยู่ซ้ายล้วนเป็นคอลัมน์ซ้าย
+    const items = [f, i, t, w].filter(Boolean);
+    const band = (list) => {
+      const o = { t: 0, b: 0 };
+      for (const r of list) {
+        if (r.top - S.top + r.height / 2 < S.height / 2) o.t = Math.max(o.t, r.bottom - S.top);
+        else o.b = Math.max(o.b, S.bottom - r.top);
+      }
+      return o;
+    };
+    const A = band(items);
+    boxes = [{ l: ins.l, r: ins.r, t: Math.max(ins.t, A.t), b: Math.max(ins.b, A.b) }];
+    if (!narrow()) {
+      const left = items.filter((r) => r.right - S.left < S.width / 2);
+      const B = band(items.filter((r) => !left.includes(r)));
+      const l = Math.max(ins.l, ...left.map((r) => r.right - S.left));
+      boxes.push({ l, r: ins.r, t: B.t, b: B.b });
     }
   };
   measureIns();
   const ro = new ResizeObserver(measureIns);
-  for (const n of [stage, panel, slot, time, bar.node]) ro.observe(n);
+  for (const n of [stage, panel, slot, time, where.node, find, info]) ro.observe(n);
 
-  let lastDate = "";
+  let lastDate = "", lastMain = null;
   let cur = "solar", onTrue = false, bhOn = false;
   const TITLES = { solar: "Solar System", stars: "Nearby stars", galaxy: "Milky Way" };
   const NOTES = {
@@ -326,15 +412,15 @@ export function buildUi(root, h) {
   };
   return {
     get insets() { return ins; },
-    // กรอบที่ห้ามวาง (รวมแผง + แถบสเกล + แถบเวลา) สำหรับภาพรวมที่ต้องเห็นทุกจุด
-    get frameBox() {
-      return { l: ins.l, r: ins.r, t: Math.max(ins.t, band.t), b: Math.max(ins.b, band.b) };
-    },
+    // กรอบที่ห้ามวางสำหรับภาพรวมที่ต้องเห็นทุกจุด (แบบแถบบน/ล่าง)
+    get frameBox() { return boxes[0]; },
+    // ทุกแบบที่ใช้ได้ → แอปเลือกแบบที่ภาพใหญ่สุด
+    get frameBoxes() { return boxes; },
     // กรอบ (px เทียบ stage) ของแผง/ปุ่มบน HUD ที่เห็นอยู่ → ป้ายชื่อไม่วางทับ
     hudRects() {
       const S = stage.getBoundingClientRect();
       const out = [];
-      for (const n of [bar.node, time, panel, slot, info, readout, hint]) {
+      for (const n of [find, panel, where.node, time, slot, info, hint]) {
         const r = n.getBoundingClientRect();
         if (!r.width || !r.height || (n === hint && !hint.classList.contains("on"))) continue;
         out.push({ x: r.left - S.left, y: r.top - S.top, w: r.width, h: r.height });
@@ -350,23 +436,24 @@ export function buildUi(root, h) {
     // ส่วนที่จะถูกบังเมื่อการ์ดเปิด (ใช้จัดกรอบตอนถึงก่อนการ์ดเปิดจริง) — ขนาดตาม CSS ของ .m-slot
     get cardInsets() {
       const S = stage.getBoundingClientRect();
-      if (narrow()) return { l: 0, r: 0, t: ins.t, b: 0.46 * S.height }; // มือถือ: แผงซ่อนเมื่อการ์ดเปิด
+      if (narrow()) {
+        const wb = R(where.node) ? S.bottom - where.node.getBoundingClientRect().top : 0;
+        return { l: 0, r: 0, t: ins.t, b: wb + 8 + 0.46 * S.height }; // มือถือ: การ์ดอยู่เหนือการ์ด where
+      }
       return { l: ins.l, r: 14 + 320, t: 0, b: 0 };
     },
     canvas, canvas2, canvas3, canvas4, stage, labels, labels2, labels3, labels4,
     narrow,
-    // quiet = ค่าที่อ่านอยู่กับที่ (เช่น ระยะถึงหลุมดำ): ไม่มีปุ่มข้าม ไม่ประกาศ "Travelling to"
+    // ตัวบอกระยะในการ์ด where: main = ป้าย, sub = ค่า
+    // quiet = ค่าที่อ่านอยู่กับที่ (ระยะถึงหลุมดำ/จากดวงอาทิตย์): ไม่มีปุ่มข้าม ไม่ประกาศ "Travelling to"
     setReadout(main, sub, quiet = false) {
-      if (main == null) { readout.hidden = true; announce.textContent = ""; return; }
-      readout.hidden = false;
-      readSkip.hidden = quiet;
-      readout.title = quiet ? "" : "Skip (Esc)";
-      if (readMain.textContent !== main) {
-        readMain.textContent = main;
-        announce.textContent = quiet ? "" : `Travelling to ${main.split(" · ")[0]}`;
-      }
-      if (readSub.textContent !== (sub || "")) readSub.textContent = sub || "";
+      if (main == null) { where.setReadout(null); announce.textContent = ""; lastMain = null; return; }
+      where.setReadout({ k: main, v: sub || "", skip: !quiet });
+      if (main !== lastMain) announce.textContent = quiet ? "" : `Travelling to ${main.split(" · ")[0]}`;
+      lastMain = main;
     },
+    // บรรทัด View spans (null = ไม่แสดง)
+    setSpan: where.setSpan,
     // หลุมดำเปิด: ป้าย Milky Way ซ่อน ป้ายหลุมดำแสดง; canvas หลุมดำรับอินพุต
     setBh(on) {
       bhOn = on;
@@ -424,13 +511,14 @@ export function buildUi(root, h) {
       cur = layer;
       title.textContent = TITLES[layer];
       trueBtn.hidden = layer !== "solar";
+      time.hidden = layer !== "solar";
       labels.hidden = layer !== "solar";
       labels2.hidden = layer !== "stars";
       labels3.hidden = layer !== "galaxy" || bhOn;
-      bar.set(layer);
+      where.set(layer);
       setNote();
       toGroup();
     },
-    destroy() { clearTimeout(closing); ro.disconnect(); mq?.removeEventListener?.("change", onMq); root.replaceChildren(); root.classList.remove("m-live"); },
+    destroy() { clearTimeout(closing); ro.disconnect(); document.removeEventListener("keydown", onKey); mq?.removeEventListener?.("change", onMq); root.replaceChildren(); root.classList.remove("m-live"); },
   };
 }

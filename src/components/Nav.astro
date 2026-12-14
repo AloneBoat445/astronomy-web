@@ -66,6 +66,18 @@ const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
     color: var(--ink); font: 500 .9375rem var(--font-body); cursor: pointer;
   }
 
+  /* หน้าแผนที่ (เต็มจอ): nav บางลง จาง 55% กลับเต็มเมื่อชี้หรือโฟกัสข้างใน */
+  :global(html.fs) .nav {
+    opacity: .55; border-bottom: 0;
+    background: linear-gradient(var(--plate), var(--void));
+    transition: opacity var(--t-feedback) var(--ease-out);
+  }
+  :global(html.fs) .nav:hover, :global(html.fs) .nav:focus-within { opacity: 1; }
+  :global(html.fs) .nav-row { min-height: 52px; }
+  :global(html.fs) .logo { font-size: .9375rem; }
+  :global(html.fs) ul { gap: 1.5rem; }
+  :global(html.fs) li a { font-size: .8125rem; }
+
   /* มือถือ: เมนูหุบเป็นปุ่มเดียว */
   @media (max-width: 760px) {
     .nav-row { flex-wrap: wrap; min-height: 64px; }
@@ -75,5 +87,8 @@ const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
     ul { flex-direction: column; gap: 0; }
     li a { padding: .875rem 0; border-bottom: 1px solid var(--edge); font-size: 1.125rem; }
     li a[aria-current="page"] { border-bottom-color: var(--blue); }
+    :global(html.fs) .nav-row { min-height: 52px; }
+    :global(html.fs) ul { gap: 0; }
+    :global(html.fs) li a { font-size: 1rem; }
   }
 </style>

@@ -16,6 +16,7 @@ import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoint
 import { createEdge, crossTo, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
 import { BH_START, BH_HINT, bhPhase, bhStep, bhOwns, bhZoom, bhKOf, bhShadowPx } from "../bh.js";
 import { cardInfo, distRow } from "../card.js";
+import { viewSpan, bhSpan, spanText, SPAN_UNIT } from "../where.js";
 import { parseHash, hashFor, routeId, layerOf } from "../route.js";
 import { buildUi, el } from "./ui.js";
 import { createLabels } from "./labels.js";
@@ -110,7 +111,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   const cvs = { solar: ui.canvas, stars: ui.canvas2, galaxy: ui.canvas3 };
   const LS = ORDER;
   // ชั้น galaxy: ป้าย "You are here" ที่ดวงอาทิตย์ (กด = กลับระบบสุริยะ เหมือนป้าย Solar System ในชั้นดาว)
-  const home = { ...STAR_DESTS.find((d) => d.id === "solar-system"), name: "You are here" };
+  const home = { ...STAR_DESTS.find((d) => d.id === "solar-system"), name: "You are here", you: true };
   const lbls = {
     solar: createLabels(ui.labels, DESTINATIONS, select),
     stars: createLabels(ui.labels2, STAR_DESTS, select, true),
@@ -184,7 +185,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     if (bhShown) {
       bhShown = false;
       ui.setBh(false);
-      if (!warp) ui.setReadout(null);
+      if (!warp) { ui.setReadout(null); lastWhere = 0; }
     }
     if (hintOn && bh.to === 0) hint(null);
   }
@@ -235,6 +236,22 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     if (bhv.lost) { bhKill(); return; } // พังตอนวาดครั้งแรก
     bhLabels();
     if (!warp && bh.to === 1) ui.setReadout("Distance to Sagittarius A*", `${bh.dist.toFixed(1)} AU`, true);
+  }
+
+  // ---- การ์ด where: ระยะจากดวงอาทิตย์ของเป้ากล้อง (ตอนพัก) + View spans (ทุก 200 ms) ----
+  let lastWhere = 0;
+  const shortLy = (t) => t.replace(" light-years", " ly");
+  function whereFrame(now) {
+    if (now - lastWhere < 200) return;
+    lastWhere = now;
+    const { w, h } = size();
+    if (warp) { ui.setSpan(null); return; } // ข้ามชั้นได้ หน่วยเปลี่ยนกลางทาง: ไม่แสดง
+    if (bhShown && bh.to === 1) { ui.setSpan(spanText(bhSpan(bh.dist, w, h), SPAN_UNIT.bh)); return; }
+    const km = cam === GALAXY_OV ? kmOf(GALAXY_OV) : realKm(find(cam), clock.date);
+    const d = Math.hypot(km.x, km.y, km.z);
+    if (d > 0) ui.setReadout("Distance from the Sun", shortLy(formatDistance(d)), true);
+    else ui.setReadout(null); // ดวงอาทิตย์/ภาพรวมระบบสุริยะ/ภาพรวมดาวใกล้: ไม่มีระยะให้บอก
+    ui.setSpan(spanText(viewSpan(act().pose().dist, act().fov, w, h), SPAN_UNIT[layer]));
   }
 
   // id ในฉาก: solar-system ในชั้นสุริยะ = ดวงอาทิตย์
@@ -300,12 +317,16 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   let ovFit = null, ovKey = "";
   const galOvFit = () => {
     const { w, h } = size();
-    const b = ui.frameBox;
-    const key = [w, h, galSc.fov, b.l, b.r, b.t, b.b].join();
+    const bs = ui.frameBoxes;
+    const key = [w, h, galSc.fov, ...bs.flatMap((b) => [b.l, b.r, b.t, b.b])].join();
     if (key !== ovKey) {
       ovKey = key;
-      const box = { l: b.l + OV_PAD, r: b.r + OV_PAD, t: b.t + OV_PAD, b: b.b + OV_PAD };
-      ovFit = fitPoints(OV_PTS, dirFrom(GAL_AE.az, GAL_AE.el), galSc.fov, w, h, box);
+      // ลองทุกกรอบที่ HUD ให้มา เลือกที่ภาพใหญ่สุด (ระยะกล้องน้อยสุด)
+      for (const b of bs) {
+        const box = { l: b.l + OV_PAD, r: b.r + OV_PAD, t: b.t + OV_PAD, b: b.b + OV_PAD };
+        const f = fitPoints(OV_PTS, dirFrom(GAL_AE.az, GAL_AE.el), galSc.fov, w, h, box);
+        if (b === bs[0] || f.dist < ovFit.dist) ovFit = f;
+      }
     }
     return ovFit;
   };
@@ -510,6 +531,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     const [mn, mx] = limits(w.toId);
     sc.rest(mn, mx, spinOn());
     ui.setReadout(null);
+    lastWhere = 0; // ตัวบอกระยะตอนพักขึ้นทันทีเฟรมนี้
     ui.setFade(0);
     if (w.to === "galaxy" && w.toId === SGR) bhIn(); // พักที่ Sagittarius A* แล้วค่อยเฟดเข้าหลุมดำ
     if (wantCard) {
@@ -621,7 +643,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     if (bh.to || bh.a) bhFrame(dt); // ก่อนวาด: ปรับความทึบ Milky Way
     for (const L of LS) scs[L].render(); // ชั้นที่ซ่อนไม่วาด
     const { w, h } = act().size;
-    if (!(layer === "galaxy" && bh.a > 0)) lbls[layer].update(act().project, sel, w, h, layer === "galaxy" ? ui.hudRects() : undefined); // ป้ายนอกดิสก์ไม่ลอดใต้แผง
+    whereFrame(now);
+    if (!(layer === "galaxy" && bh.a > 0)) lbls[layer].update(act().project, sel, w, h, ui.hudRects()); // ป้ายไม่ลอดใต้ปุ่ม/การ์ดของ HUD (ทุกชั้น)
     schedule();
   }
   // หยุดวาดเมื่อแท็บซ่อนหรือเลื่อนหน้าออกไป

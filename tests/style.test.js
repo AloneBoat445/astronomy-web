@@ -57,3 +57,21 @@ describe("nebula palette is gone", () => {
   it.each(["#0e0830", "#3a2a7a", "#ff6fb5", "#7b5cff"])("%s flagged as old", (c) =>
     expect(rules(`<style>a{color:${c}}</style>`)).toContain("oldColor"));
 });
+
+// HUD เงียบ (เฟสภาพ): ป้ายไม่มีกล่อง, ไม่มีเงา/เบลอ, nav หน้าแผนที่จาง 55%
+describe("quiet HUD styles", () => {
+  const map = readFileSync("src/pages/map.astro", "utf8");
+  const rule = (sel) => map.match(new RegExp(`\\n\\s*${sel.replace(/[.*]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+  it("labels are ring + text with no box", () => {
+    const lb = rule(".m-label");
+    expect(lb).not.toBe("");
+    expect(lb).not.toMatch(/background:\s*rgba|border:\s*1px|border-radius|padding:\s*3px 8px/);
+    expect(rule(".m-label::before")).toMatch(/width:\s*7px/);
+  });
+  it("no glow, shadow or blur on the map page", () => expect(map).not.toMatch(/text-shadow|box-shadow|backdrop-filter|drop-shadow/));
+  it("the map-page nav sits at 55% and comes back on hover or focus", () => {
+    const nav = readFileSync("src/components/Nav.astro", "utf8");
+    expect(nav).toMatch(/html\.fs\)\s*\.nav\s*\{[^}]*opacity:\s*\.55/);
+    expect(nav).toMatch(/\.nav:hover[^{]*\.nav:focus-within|\.nav:focus-within[^{]*\.nav:hover/);
+  });
+});

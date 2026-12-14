@@ -7,7 +7,7 @@ export function createLabels(layer, dests, onPick, diag = false) {
   const items = dests.map((d) => {
     const node = el(
       "button",
-      { type: "button", class: `m-label k-${d.kind}`, tabindex: "-1", "data-id": d.id, onclick: () => onPick(d.id) },
+      { type: "button", class: `m-label k-${d.kind}${d.you ? " you" : ""}`, tabindex: "-1", "data-id": d.id, onclick: () => onPick(d.id) },
       d.name,
     );
     layer.append(node);
