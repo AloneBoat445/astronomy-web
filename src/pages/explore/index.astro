@@ -13,7 +13,7 @@ const topics = (await getCollection("topics")).sort((a, b) => rank(a) - rank(b))
   <section class="wrap">
     <h1 class="glow-text">Explore the strange universe</h1>
     <p class="muted intro">From our cosmic address to shortcuts through space-time. Pick a topic.</p>
-    <p><a class="scale" href="/scale/">Zoom out: the scale of the universe</a></p>
+    <p><a class="ln" href="/scale/">Zoom out: the scale of the universe</a></p>
     <div class="grid list">
       {topics.map((t) => (
         <TopicCard href={`/explore/${t.id}/`} cover={t.data.cover} tag={t.data.category} title={t.data.title} summary={t.data.summary} />

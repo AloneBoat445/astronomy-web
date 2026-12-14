@@ -88,19 +88,10 @@ const steps = [
 <script>
   import gsap from "gsap";
   import { ScrollTrigger } from "gsap/ScrollTrigger";
-  import { renderOrb } from "../lib/sky.js";
+  import { paintAll } from "../lib/sky.js";
   gsap.registerPlugin(ScrollTrigger);
 
-  // วาดวัตถุของแต่ละขั้น (ครั้งเดียว ตามขนาดจริงบนจอ)
-  function paintOrbs() {
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    for (const c of document.querySelectorAll(".orb canvas")) {
-      const size = c.parentElement.clientWidth;
-      c.width = size * dpr; c.height = size * dpr;
-      c.getContext("2d").drawImage(renderOrb(c.dataset.kind, size, dpr), 0, 0);
-    }
-  }
-  if ("OffscreenCanvas" in window) paintOrbs();
+  paintAll(); // วาดวัตถุของแต่ละขั้น
 
   // การเดินทางข้ามมาตราส่วน: เลื่อนลง = ภาพไปด้านข้าง (จอกว้าง + ไม่ลดการเคลื่อนไหว)
   const mm = gsap.matchMedia();

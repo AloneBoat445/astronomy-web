@@ -284,7 +284,73 @@ function drawLaniakea(ctx, s) {
   marker(ctx, c - R * 0.5, c + R * 0.35, "the Milky Way");
 }
 
-const DRAW = { you: drawYou, earth: drawEarth, solar: drawSolar, proxima: drawProxima, milkyway: drawMilkyWay, laniakea: drawLaniakea };
+// เอกภพที่สังเกตได้: ทรงกลมเต็มไปด้วยดาราจักร เราอยู่ตรงกลางเสมอ
+function drawObservable(ctx, s) {
+  const c = s / 2, R = s * 0.44, r = rng("obs");
+  ctx.strokeStyle = "rgba(154,148,136,.35)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(c, c, R, 0, TAU); ctx.stroke();
+  for (let i = 0; i < 2600; i++) {
+    const d = Math.sqrt(r()) * R, a = r() * TAU;
+    const [rr, g, b] = starTint(r());
+    ctx.fillStyle = `rgba(${rr},${g},${b},${0.2 + r() * 0.5})`;
+    ctx.fillRect(c + Math.cos(a) * d, c + Math.sin(a) * d, 1, 1);
+  }
+  // ขอบ = แสงแรกสุด (ไมโครเวฟพื้นหลัง) จาง ๆ อุ่น ๆ
+  const g = ctx.createRadialGradient(c, c, R * 0.85, c, c, R);
+  g.addColorStop(0, "rgba(227,161,92,0)"); g.addColorStop(1, "rgba(227,161,92,.18)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c, c, R, 0, TAU); ctx.fill();
+  marker(ctx, c, c, "you");
+}
+
+// ใยจักรวาล: จุดรวมกระจุก (ปม) เชื่อมกันด้วยเส้นใย
+function drawWeb(ctx, s) {
+  const r = rng("web"), N = 26;
+  const nodes = Array.from({ length: N }, () => ({ x: s * (0.08 + r() * 0.84), y: s * (0.08 + r() * 0.84) }));
+  for (const a of nodes) {
+    const near = nodes.map((b) => ({ b, d: Math.hypot(a.x - b.x, a.y - b.y) })).sort((p, q) => p.d - q.d).slice(1, 4);
+    for (const { b } of near) {
+      // ดาราจักรเรียงตามเส้นใย
+      for (let k = 0; k < 40; k++) {
+        const t = r();
+        const x = a.x + (b.x - a.x) * t + (r() - 0.5) * 6, y = a.y + (b.y - a.y) * t + (r() - 0.5) * 6;
+        ctx.fillStyle = "rgba(196,212,255,.4)"; ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+  for (const a of nodes) glow(ctx, a.x, a.y, 9 + r() * 8, "255,236,210", 0.55);
+}
+
+// ช่องว่างจักรวาล: ฟองว่าง ดาราจักรอยู่ตามผนังฟอง
+function drawVoids(ctx, s) {
+  const r = rng("voids");
+  const bubbles = Array.from({ length: 7 }, () => ({ x: s * (0.15 + r() * 0.7), y: s * (0.15 + r() * 0.7), R: s * (0.12 + r() * 0.14) }));
+  for (const b of bubbles) {
+    for (let k = 0; k < 260; k++) {
+      const a = r() * TAU, d = b.R * (0.92 + r() * 0.12);
+      const x = b.x + Math.cos(a) * d, y = b.y + Math.sin(a) * d;
+      const inside = bubbles.some((o) => o !== b && Math.hypot(x - o.x, y - o.y) < o.R * 0.9);
+      if (inside) continue;
+      ctx.fillStyle = "rgba(236,230,218,.55)"; ctx.fillRect(x, y, 1, 1);
+    }
+  }
+}
+
+// กระจุกดาราจักร: ดาราจักรรีหลายร้อยรอบดาราจักรยักษ์ตรงกลาง
+function drawCluster(ctx, s) {
+  const c = s / 2, r = rng("cluster");
+  glow(ctx, c, c, s * 0.3, "255,226,190", 0.12);
+  for (let i = 0; i < 160; i++) {
+    const d = Math.abs((r() + r() + r() - 1.5) / 1.5) * s * 0.42, a = r() * TAU;
+    const x = c + Math.cos(a) * d, y = c + Math.sin(a) * d * 0.8;
+    const big = r() < 0.12;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(r() * Math.PI); ctx.scale(1, 0.5 + r() * 0.4);
+    glow(ctx, 0, 0, big ? 7 : 3, r() < 0.7 ? "255,230,196" : "206,222,255", 0.8);
+    ctx.restore();
+  }
+  glow(ctx, c, c, 16, "255,236,210", 0.9);
+}
+
+const DRAW = { observable: drawObservable, web: drawWeb, voids: drawVoids, cluster: drawCluster, you: drawYou, earth: drawEarth, solar: drawSolar, proxima: drawProxima, milkyway: drawMilkyWay, laniakea: drawLaniakea };
 
 // วาดวัตถุลงภาพ offscreen ความละเอียดสูง (ครั้งเดียว) แล้วคืนภาพนั้น
 export function renderOrb(kind, size, dpr = 1) {
@@ -340,4 +406,16 @@ export function initStarfield(canvas, { reduced = false } = {}) {
     if (e.pointerType !== "mouse") return;
     tmx = e.clientX / innerWidth - 0.5; tmy = e.clientY / innerHeight - 0.5; kick();
   }, { passive: true });
+}
+
+// วาดทุก canvas[data-kind] ในหน้า (ขนาดตามกล่องที่ครอบ)
+export function paintAll(root = document) {
+  if (!("OffscreenCanvas" in globalThis)) return;
+  const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+  for (const c of root.querySelectorAll("canvas[data-kind]")) {
+    const size = Math.min(c.parentElement.clientWidth, c.parentElement.clientHeight || Infinity);
+    c.width = size * dpr; c.height = size * dpr;
+    c.style.width = size + "px"; c.style.height = size + "px";
+    c.getContext("2d").drawImage(renderOrb(c.dataset.kind, size, dpr), 0, 0);
+  }
 }

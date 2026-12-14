@@ -5,14 +5,13 @@ import ScaleLevel from "../components/ScaleLevel.astro";
 ---
 <Base title="Scale of the Universe" description="Zoom from the observable universe down to our Sun, one level at a time.">
   <section class="wrap intro">
-    <p class="kicker">Zoom in, one level at a time</p>
-    <h1 class="glow-text">The scale of the universe</h1>
+    <h1>The scale of the universe</h1>
     <p class="lead">Start with everything we can ever see, then dive down through the cosmic web, our supercluster
       and our galaxy until you find the Sun. Keep scrolling.</p>
   </section>
   <section class="wrap">
     <ScaleLevel n={1} title="The observable universe" size="~93 billion light-years across"
-      img="/media/scale/observable.jpg" alt="Sphere filled with faint points representing galaxies"
+      kind="observable" alt="Sphere filled with faint points representing galaxies"
       facts={[
         "Everything whose light has had time to reach us in 13.8 billion years.",
         "It is wider than 13.8 billion light-years because space kept expanding while the light travelled.",
@@ -21,7 +20,7 @@ import ScaleLevel from "../components/ScaleLevel.astro";
       <p>We sit at the centre of our own observable sphere, and so does every other observer. It is a horizon, not an edge.</p>
     </ScaleLevel>
     <ScaleLevel n={2} title="The cosmic web" size="filaments: tens to hundreds of millions of light-years"
-      img="/media/scale/web.jpg" alt="Glowing knots joined by thin filaments"
+      kind="web" alt="Glowing knots joined by thin filaments"
       facts={[
         "Galaxies line up along filaments of dark matter and gas.",
         "Where filaments meet, dense knots form the biggest galaxy clusters.",
@@ -30,7 +29,7 @@ import ScaleLevel from "../components/ScaleLevel.astro";
       <p>On the largest scales matter is arranged like foam or a spider web, shaped by gravity over billions of years.</p>
     </ScaleLevel>
     <ScaleLevel n={3} title="Cosmic voids" size="up to hundreds of millions of light-years"
-      img="/media/scale/voids.jpg" alt="Speckled field with large empty circular regions"
+      kind="voids" alt="Speckled field with large empty circular regions"
       facts={[
         "Voids are giant bubbles with very few galaxies.",
         "The Boötes Void is about 330 million light-years across.",
@@ -39,16 +38,16 @@ import ScaleLevel from "../components/ScaleLevel.astro";
       <p>Most of the volume of the universe is almost empty. The galaxies live on the walls between the bubbles.</p>
     </ScaleLevel>
     <ScaleLevel n={4} title="Laniakea, our supercluster" size="~520 million light-years across"
-      img="/media/laniakea.jpg" alt="Golden flow lines converging toward one region"
+      kind="laniakea" alt="Golden flow lines converging toward one region"
       facts={[
         "About 100,000 galaxies whose motions flow toward the same gravitational basin.",
         "Mapped in 2014 by tracking how galaxies move, not just where they are.",
         "Its name is Hawaiian for 'immeasurable heaven'.",
       ]}>
-      <p><a href="/explore/laniakea/">Read the full story of Laniakea</a></p>
+      <p><a class="ln" href="/explore/laniakea/">Read the full story of Laniakea</a></p>
     </ScaleLevel>
     <ScaleLevel n={5} title="Galaxy clusters" size="a few million to ~10 million light-years"
-      img="/media/scale/cluster.jpg" alt="Dense swarm of galaxies around a bright centre"
+      kind="cluster" alt="Dense swarm of galaxies around a bright centre"
       facts={[
         "The Virgo Cluster, about 54 million light-years away, holds more than a thousand galaxies.",
         "Our Local Group is a smaller group: the Milky Way, Andromeda and dozens of dwarf galaxies.",
@@ -57,7 +56,7 @@ import ScaleLevel from "../components/ScaleLevel.astro";
       <p>Clusters are the largest structures held together by their own gravity.</p>
     </ScaleLevel>
     <ScaleLevel n={6} title="The Milky Way" size="~100,000 light-years across"
-      img="/media/scale/milkyway.jpg" alt="Spiral galaxy with a circle marking the Sun's position"
+      kind="milkyway" alt="Spiral galaxy with a circle marking the Sun's position"
       facts={[
         "Hundreds of billions of stars in a barred spiral disc.",
         "The Sun is about 26,000 light-years from the centre, where the black hole Sagittarius A* sits.",
@@ -69,17 +68,12 @@ import ScaleLevel from "../components/ScaleLevel.astro";
 </Base>
 
 <script>
-  // แสดงทีละระดับเมื่อเลื่อนมาถึง
-  const levels = document.querySelectorAll(".level");
-  if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add("in")), { threshold: 0.2 });
-    levels.forEach((l) => io.observe(l));
-  } else levels.forEach((l) => l.classList.add("in"));
+  import { paintAll } from "../lib/sky.js";
+  paintAll();
 </script>
 
 <style>
   .intro { padding-block: 4rem 1rem; }
-  .kicker { color: var(--disc); font-size: .875rem; margin: 0; }
   h1 { font-size: clamp(2.2rem, 5.5vw, 3.8rem); margin: .4rem 0 .8rem; }
   .lead { max-width: 56ch; color: var(--dust); font-size: 1.25rem; }
 </style>
