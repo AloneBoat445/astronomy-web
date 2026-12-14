@@ -1,6 +1,8 @@
 // ซูมทะลุขอบชั้น — คณิตล้วน ไม่มี DOM
 // นับก้าวซูมทิศเดียวกันที่ขอบ: ก้าวแรก = บอกใบ้, ครบ need ก้าวติดกัน = ข้ามชั้น; ซูมเล็ก ๆ ครั้งเดียวไม่ข้าม
 import { ORDER } from "./layers.js";
+import { OVERVIEW } from "./stars.js";
+import { GALAXY_OV } from "./galaxy.js";
 
 const LOCK_MS = 1200; // หลังข้าม: ไม่รับอินพุตอย่างน้อยเท่านี้
 
@@ -42,6 +44,21 @@ export function nextLayer(layer, dir) {
 // กล้องอยู่ที่ขอบซูมของทิศนั้นแล้วหรือยัง (เผื่อ 1%)
 export function atLimit(dist, min, max, dir, eps = 0.01) {
   return dir === "out" ? dist >= max * (1 - eps) : dist <= min * (1 + eps);
+}
+
+// ภาพรวมของแต่ละชั้น (แถบสเกล/ซูมทะลุ)
+export const OV_OF = { solar: "sun", stars: OVERVIEW, galaxy: GALAXY_OV };
+// "sun" กับ "solar-system" = ภาพรวมระบบสุริยะเดียวกัน
+const stop = (id) => (id === "solar-system" ? "sun" : id);
+export const sameStop = (a, b) => stop(a) === stop(b);
+// กล้องเล็งภาพรวมของชั้นอยู่ไหม
+export const isOverview = (layer, cam) => OV_OF[layer] != null && sameStop(cam, OV_OF[layer]);
+
+// ซูมทะลุ: ได้เฉพาะจากภาพรวมของชั้น ที่ขอบของทิศนั้น → ชั้นปลายทาง; ไม่ได้ = null (ไม่บอกใบ้ ไม่นับ)
+export function crossTo(layer, cam, dir, dist, min, max) {
+  const to = nextLayer(layer, dir);
+  if (!to || !isOverview(layer, cam)) return null;
+  return atLimit(dist, min, max, dir) ? to : null;
 }
 
 const HINT = {

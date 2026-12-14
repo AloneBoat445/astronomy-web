@@ -16,6 +16,19 @@ describe("units", () => {
     expect(formatDistance(0)).toBe("0 km");
     expect(formatDistance(NaN)).toBe("—");
   });
+  // ไกลกว่า 1,000 ปีแสง: ไม่มีทศนิยม (ไม่แสร้งแม่น)
+  it("formatDistance has no decimals from 1,000 light-years", () => {
+    expect(formatDistance(LY_KM * 162000)).toBe("162,000 light-years");
+    expect(formatDistance(LY_KM * 26700.4)).toBe("26,700 light-years");
+    expect(formatDistance(LY_KM * 1000)).toBe("1,000 light-years");
+    expect(formatDistance(LY_KM * 999.5)).toBe("999.50 light-years");
+    expect(formatDistance(LY_KM * 548.71)).toBe("548.71 light-years");
+  });
+  it("formatIn (stars layer) follows the same rule", () => {
+    expect(formatIn(LY_KM * 1500.25, "stars")).toBe("1,500 light-years");
+    expect(formatIn(LY_KM * 4.24, "stars")).toBe("4.24 light-years");
+    expect(formatIn(AU_KM * 5, "stars")).toBe("0.00 light-years");
+  });
   it("formatIn: stars layer always in light-years, solar as before", () => {
     expect(formatIn(AU_KM * 1.5, "stars")).toBe("0.00 light-years");
     expect(formatIn(LY_KM * 4.2, "stars")).toBe("4.20 light-years");

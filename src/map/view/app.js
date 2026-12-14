@@ -2,7 +2,7 @@
 import sbdb from "../../data/sbdb.json";
 import { findDestination, ALL, DESTINATIONS, STAR_DESTS, GALAXY_DESTS, SYSTEMS } from "../search.js";
 import { VISITORS } from "../data/visitors.js";
-import { ORDER, planCross, crossPoseAt, blendAt, canvasAlpha, convertPose, crossDone, realKm } from "../layers.js";
+import { ORDER, planCross, crossPoseAt, blendAt, canvasAlpha, convertPose, crossDone, realKm, srcKm } from "../layers.js";
 import { OVERVIEW, EDGE_LY } from "../stars.js";
 import { GALAXY_OV, CENTRE } from "../galaxy.js";
 import { galView, ovPoints } from "../galaxy-geom.js";
@@ -13,7 +13,7 @@ import { isSoftwareGpu } from "../../lib/quality.js?map";
 import { formatDistance, formatIn, LY_KM } from "../units.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
 import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld } from "../frame.js";
-import { createEdge, nextLayer, atLimit, hintText, wheelStep, pinchStep } from "../edge.js";
+import { createEdge, crossTo, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
 import { cardInfo, distRow } from "../card.js";
 import { parseHash, hashFor, routeId, layerOf } from "../route.js";
 import { buildUi } from "./ui.js";
@@ -29,7 +29,6 @@ const GAL_TILT = 30;
 const GAL_AE = azEl(galView(GAL_TILT));
 const GAL_EL = 90 - GAL_TILT; // องศาเหนือระนาบดิสก์ สำหรับจัดกรอบ
 const OVS = new Set([OVERVIEW, GALAXY_OV]); // id ภาพรวมของชั้น (ไม่มีการ์ด)
-const OV_OF = { solar: "sun", stars: OVERVIEW, galaxy: GALAXY_OV }; // ภาพรวมของแต่ละชั้น (แถบสเกล/ซูมทะลุ)
 // ภาพรวม Milky Way ต้องเห็น: ขอบดิสก์ + เมฆแมเจลแลน (พิกัดโลกเทียบใจกลาง)
 const OV_PTS = ovPoints(GALAXY_DESTS).map(toWorld);
 const OV_PAD = 24; // px เผื่อป้ายชื่อรอบกรอบ
@@ -126,7 +125,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
 
   let sel = "sun"; // วัตถุของการ์ด
   let cam = "sun"; // วัตถุที่กล้องเล็ง ("sun"/"solar-system" ระยะภาพรวม, OVERVIEW = ภาพรวมชั้นดาว)
-  let warp = null; // { cross, t, fromId, srcId, toId, from, to, az, az1, el0, fit }
+  let warp = null; // { cross, t, fromId, srcId, src, toId, from, to, az, az1, el0, fit }
   let wantCard = false; // เปิดการ์ดเมื่อถึง
   // ซูมทะลุ: นับก้าวที่ขอบ + คำใบ้ (ซ่อนเองหลังไม่มีอินพุต 1.5 วิ)
   const edge = createEdge();
@@ -315,6 +314,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
       t: 0,
       fromId: warp ? null : cam, // เริ่มใหม่กลางทาง = เริ่มจากท่าปัจจุบัน
       srcId: cam, // ใช้คำนวณระยะจริงบนตัวบอกระยะ
+      src: warp ? srcKm(p, from) : null, // เริ่มใหม่กลางทาง: ต้นทาง = ท่ากล้องตอนนี้ (กม.) ไม่ใช่เป้าเดิม
       toId: id, from, to, az, el0: el, fit,
       az1: end.az, el1: end.el,
     };
@@ -381,7 +381,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     ui.setFade(c.reduced ? p.fade : 0); // ครอสเฟดจริงไม่ทำจอมืด
 
     // ระยะจริงระหว่างสองเป้า (ไม่ใช่ระยะที่วาด) + ส่วนที่เดินทางไปแล้ว; ชั้นดาวบอกเป็นปีแสง
-    const total = dist3(kmOf(w.srcId), kmOf(w.toId));
+    const total = dist3(w.src ?? kmOf(w.srcId), kmOf(w.toId));
     const name = find(w.toId)?.name ?? (w.toId === GALAXY_OV ? "Milky Way" : "Nearby stars");
     ui.setReadout(
       `${name} · ${formatDistance(total)}`,
@@ -576,20 +576,18 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
   // แถบสเกล / ซูมทะลุ → ภาพรวมของชั้น L (ลิงก์ตามไปด้วย; ระบบสุริยะ = ไม่มี #)
   function goLayer(L) {
     const r = L === "solar" ? null : OV_OF[L];
-    if (warp && warp.toId === (r ?? "sun")) return; // กดซ้ำระหว่างทาง: ไม่เริ่มใหม่
+    if (warp && sameStop(warp.toId, r ?? "sun")) return; // กดซ้ำระหว่างทาง (sun = solar-system): ไม่เริ่มใหม่
     history.replaceState(null, "", r ? hashFor(r) : location.pathname + location.search);
     goOv(r);
   }
 
   // ---- ซูมทะลุขอบชั้น (ล้อเมาส์/ทัชแพด/บีบนิ้ว) ----
   // ก้าวที่นับ = ตอนกล้องอยู่ที่ขอบแล้ว (ฟังแบบ capture ก่อน OrbitControls ขยับกล้อง)
-  // ซูมออก: ที่ maxDistance ของชั้นไหนก็ได้; ซูมเข้า: เฉพาะภาพรวมของชั้น ที่ minDistance
+  // ทั้งออกและเข้า: เฉพาะตอนกล้องอยู่ที่ภาพรวมของชั้น (ออก = maxDistance, เข้า = minDistance)
   function edgeTo(dir) {
-    const to = nextLayer(layer, dir);
     const c = act().controls;
-    if (warp || !to || !c.enabled) return null;
-    if (dir === "in" && cam !== OV_OF[layer]) return null;
-    return atLimit(act().pose().dist, c.minDistance, c.maxDistance, dir) ? to : null;
+    if (warp || !c.enabled) return null;
+    return crossTo(layer, cam, dir, act().pose().dist, c.minDistance, c.maxDistance);
   }
   function zoomStep(dir, now) {
     const to = edgeTo(dir);

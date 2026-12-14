@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createEdge, nextLayer, atLimit, hintText, wheelStep, pinchStep } from "../../src/map/edge.js";
+import { createEdge, nextLayer, atLimit, hintText, wheelStep, pinchStep, OV_OF, isOverview, crossTo, sameStop } from "../../src/map/edge.js";
 
 describe("createEdge (brief)", () => {
   it("one flick only hints", () => { const e = createEdge(); expect(e.push("out", 0)).toBe("hint"); });
@@ -151,5 +151,52 @@ describe("pinchStep", () => {
     const dirs = [];
     for (let i = 0; i < 20; i++) { s = pinchStep(s.acc, 1.02); dirs.push(s.dir); }
     expect(dirs.filter(Boolean)).toEqual(["in", "in"]); // 1.02^20 ≈ 1.49 = สองก้าว
+  });
+});
+
+// ซูมทะลุได้เฉพาะจากภาพรวมของชั้น (ทั้งออกและเข้า)
+describe("crossTo (zoom-through only from a layer's overview)", () => {
+  it("knows each layer's overview; solar accepts sun and solar-system", () => {
+    expect(OV_OF).toEqual({ solar: "sun", stars: "stars-overview", galaxy: "galaxy-overview" });
+    expect(isOverview("solar", "sun")).toBe(true);
+    expect(isOverview("solar", "solar-system")).toBe(true);
+    expect(isOverview("solar", "mars")).toBe(false);
+    expect(isOverview("stars", "stars-overview")).toBe(true);
+    expect(isOverview("stars", "solar-system")).toBe(false);
+    expect(isOverview("stars", "proxima-cen-b")).toBe(false);
+    expect(isOverview("galaxy", "galaxy-overview")).toBe(true);
+    expect(isOverview("galaxy", "lmc")).toBe(false);
+  });
+  it("wheel at Mars max does not cross (no hint, no count)", () => {
+    expect(crossTo("solar", "mars", "out", 40, 1, 40)).toBe(null);
+    expect(crossTo("solar", "earth", "out", 4, 0.1, 4)).toBe(null);
+  });
+  it("a star or galaxy destination at its own max does not cross", () => {
+    expect(crossTo("stars", "proxima-cen-b", "out", 8, 1, 8)).toBe(null);
+    expect(crossTo("galaxy", "lmc", "in", 1, 1, 8)).toBe(null);
+  });
+  it("crosses out from an overview at its max, in only at its min", () => {
+    expect(crossTo("solar", "sun", "out", 100, 1, 100)).toBe("stars");
+    expect(crossTo("solar", "solar-system", "out", 100, 1, 100)).toBe("stars");
+    expect(crossTo("solar", "sun", "out", 50, 1, 100)).toBe(null);
+    expect(crossTo("stars", "stars-overview", "out", 100, 1, 100)).toBe("galaxy");
+    expect(crossTo("stars", "stars-overview", "in", 1, 1, 100)).toBe("solar");
+    expect(crossTo("galaxy", "galaxy-overview", "in", 1, 1, 100)).toBe("stars");
+  });
+  it("nothing past the ends", () => {
+    expect(crossTo("galaxy", "galaxy-overview", "out", 100, 1, 100)).toBe(null);
+    expect(crossTo("solar", "sun", "in", 1, 1, 100)).toBe(null);
+  });
+});
+
+// เป้า warp เดียวกัน: "sun" กับ "solar-system" = ภาพรวมระบบสุริยะเดียวกัน
+describe("sameStop", () => {
+  it("treats sun and solar-system as one target", () => {
+    expect(sameStop("solar-system", "sun")).toBe(true);
+    expect(sameStop("sun", "solar-system")).toBe(true);
+    expect(sameStop("sun", "sun")).toBe(true);
+    expect(sameStop("stars-overview", "stars-overview")).toBe(true);
+    expect(sameStop("mars", "sun")).toBe(false);
+    expect(sameStop("solar-system", "stars-overview")).toBe(false);
   });
 });

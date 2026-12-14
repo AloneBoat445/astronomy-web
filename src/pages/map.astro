@@ -222,9 +222,9 @@ import Base from "../layouts/Base.astro";
     .m-x { width: 44px; height: 44px; }
     .m-item, .m-tog, .m-rate, .m-now, .m-btn, .m-lv { min-height: 44px; }
   }
-  /* จอกลาง: แถบสเกลชิดขวาของแผง; การ์ด/Info ลงมาใต้แถบสเกล */
+  /* จอกลาง: แถบสเกล + คำใบ้ชิดขวาของแผง; การ์ด/Info ลงมาใต้แถบสเกล */
   @media (min-width: 760px) and (max-width: 1099px) {
-    .m-bar { left: 278px; transform: none; }
+    .m-bar, .m-hint { left: 278px; transform: none; }
     .m-slot, .m-info { top: calc(14px + var(--bar-h) + 8px); }
     .m-slot { max-height: calc(100% - 108px - var(--bar-h)); }
   }

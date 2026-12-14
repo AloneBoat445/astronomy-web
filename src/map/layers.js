@@ -247,6 +247,13 @@ export function crossDone(cross, t) {
 const O = () => ({ x: 0, y: 0, z: 0 });
 // ตำแหน่งจริง (กม., กรอบ ecliptic) ของจุดหมาย: ดาว = ระยะจริง (ดาวขอบก็ด้วย), ดาวเคราะห์นอกระบบ = ดาวแม่
 // ชั้น galaxy: pos (ly) + distanceLy อยู่บนตัวจุดหมายเอง
+// ท่ากล้อง (พิกัด Three ของชั้น layer) → ตำแหน่งจริง (กม., กรอบเดียวกับ realKm)
+// ดวงอาทิตย์เป็นจุดกำเนิดของทุกชั้น จึงคูณหน่วยตรง ๆ ได้; กลับด้าน toWorld: (x, y, z) → (x, −z, y)
+export function srcKm(pose, layer) {
+  const t = pose.target, k = KM[layer];
+  return { x: t.x * k, y: -t.z * k, z: t.y * k };
+}
+
 export function realKm(dest, date) {
   if (!dest || dest.kind === "anchor") return O();
   if (dest.layer === "stars" || dest.layer === "galaxy") {

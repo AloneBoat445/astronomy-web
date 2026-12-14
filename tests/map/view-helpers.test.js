@@ -9,7 +9,7 @@ import { parseHash, hashFor, routeId, layerOf } from "../../src/map/route.js";
 import { cardInfo, JPL_POS, JPL_SBDB } from "../../src/map/card.js";
 import { findDestination, DESTINATIONS, ALL, STAR_DESTS, GALAXY_DESTS } from "../../src/map/search.js";
 import { galaxyDestinations } from "../../src/map/galaxy.js";
-import { listGroups } from "../../src/map/view/ui.js";
+import { listGroups, layerGroup } from "../../src/map/view/ui.js";
 import { PLANETS } from "../../src/map/data/planets.js";
 import { AU_KM } from "../../src/map/units.js";
 
@@ -211,6 +211,20 @@ describe("route", () => {
     expect(layerOf("sirius", ALL)).toBe("stars");
     expect(layerOf("proxima-cen-b", ALL)).toBe("stars");
     expect(layerOf("pluto", ALL)).toBe("solar");
+  });
+});
+
+// แผงเลื่อนไปกลุ่มของชั้นปัจจุบัน (ไม่ต้องเลื่อนผ่าน ~53 แถว)
+describe("layerGroup", () => {
+  const g = listGroups(ALL);
+  it("galaxy layer panel shows the Milky Way group", () => {
+    expect(g[layerGroup("galaxy")].title).toBe("Milky Way");
+    expect(g[layerGroup("galaxy")].items.map((i) => i.id)).toContain("lmc");
+  });
+  it("stars layer → Nearby stars; solar → the top of the list", () => {
+    expect(g[layerGroup("stars")].title).toBe("Nearby stars");
+    expect(layerGroup("solar")).toBe(0);
+    expect(layerGroup("nope")).toBe(0);
   });
 });
 

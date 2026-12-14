@@ -49,7 +49,7 @@ export const GALAXY = [
     l: 90, b: 0, distanceLy: 1000, kpc: null, here: true,
     facts: [
       "Our Sun lies in the Orion Arm, also called the Orion Spur or Local Arm, between the Sagittarius and Perseus arms.",
-      "Radio measurements show it is a long arm with active star formation, not just a short spur.",
+      "Radio measurements suggest it is a long arm, possibly a branch of the Perseus arm, rather than a short spur.",
     ],
     sources: [NASA_MW, NASA_LOC, XU],
   },

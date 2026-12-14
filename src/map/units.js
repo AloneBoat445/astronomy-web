@@ -6,18 +6,21 @@ export const AU_PER_LY = LY_KM / AU_KM; // ≈ 63,241.077 AU ต่อปีแ�
 const nf = (n, d = 0) =>
   n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
+// ปีแสง: ตั้งแต่ 1,000 ไม่มีทศนิยม (ไม่แสร้งแม่น), ต่ำกว่านั้น 2 ตำแหน่ง
+const lyText = (ly) => `${nf(ly, Math.round(ly * 100) >= 1e5 ? 0 : 2)} light-years`; // ปัดก่อนเทียบ (1000 × LY_KM / LY_KM ≈ 999.99…)
+
 // แปลงกม. เป็นข้อความที่อ่านง่าย
 export function formatDistance(km) {
   if (!Number.isFinite(km)) return "—";
   const ly = km / LY_KM;
   if (km < 0.1 * AU_KM) return `${nf(Math.round(km))} km`;
   if (ly < 0.05) return `${nf(km / AU_KM, 2)} AU`;
-  if (ly < 1e6) return `${nf(ly, 2)} light-years`;
+  if (ly < 1e6) return lyText(ly);
   return `${nf(ly / 1e6, 1)} million light-years`;
 }
 
 // ระยะตามชั้น: ชั้นดาวใกล้แสดงเป็นปีแสงเสมอ (ตัวบอกระยะสลับ AU → ly ตอนข้ามชั้น)
 export function formatIn(km, layer) {
   if (layer !== "stars" || !Number.isFinite(km)) return formatDistance(km);
-  return `${nf(km / LY_KM, 2)} light-years`;
+  return lyText(km / LY_KM);
 }

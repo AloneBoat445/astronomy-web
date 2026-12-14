@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  LAYERS, ORDER, toLayer, planCross, crossPoseAt, clipFor, mixAt, blendAt, canvasAlpha, convertPose, crossDone, realKm,
+  LAYERS, ORDER, toLayer, planCross, crossPoseAt, clipFor, mixAt, blendAt, canvasAlpha, convertPose, crossDone, realKm, srcKm,
 } from "../../src/map/layers.js";
 import { planWarp, poseAt } from "../../src/map/warp.js";
 import { AU_PER_LY, AU_KM, LY_KM } from "../../src/map/units.js";
@@ -234,6 +234,38 @@ describe("realKm", () => {
     expect(realKm(find("proxima-cen-b"), D)).toEqual(px);
     expect(realKm(find("solar-system"), D)).toEqual({ x: 0, y: 0, z: 0 });
     expect(realKm(null, D)).toEqual({ x: 0, y: 0, z: 0 });
+  });
+});
+
+// ต้นทางของ warp ที่เริ่มใหม่กลางทาง = ท่ากล้องปัจจุบัน (พิกัด Three) × กม.ต่อหน่วยของชั้น
+describe("srcKm", () => {
+  const D = new Date("2026-12-01T00:00:00Z");
+  const find = (id) => findDestination(id, ALL);
+  const w = (p) => ({ x: p.x, y: p.z, z: -p.y }); // toWorld
+  const near = (a, b, rel = 1e-9) => {
+    const s = Math.hypot(b.x, b.y, b.z) || 1;
+    expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) / s).toBeLessThan(rel);
+  };
+  it("solar pose target in AU → real km (same frame as realKm)", () => {
+    const b = bodyPos("mars", D);
+    near(srcKm({ target: w(b), dist: 1 }, "solar"), realKm(find("mars"), D));
+  });
+  it("stars and galaxy pose targets in ly → real km", () => {
+    const px = realKm(find("proxima-centauri"), D);
+    const t = { x: px.x / LY_KM, y: px.y / LY_KM, z: px.z / LY_KM };
+    near(srcKm({ target: w(t), dist: 3 }, "stars"), px);
+    const lmc = realKm(find("lmc"), D);
+    const g = { x: lmc.x / LY_KM, y: lmc.y / LY_KM, z: lmc.z / LY_KM };
+    near(srcKm({ target: w(g), dist: 3 }, "galaxy"), lmc);
+  });
+  it("mid-chain re-pick: Proxima reads light-years from the pose, not ~162,000", () => {
+    // ท่ากล้องอยู่ใกล้ดวงอาทิตย์ในชั้นดาว (กำลังข้ามไป LMC) → ระยะถึง Proxima ≈ 4.2 ly
+    const px = realKm(find("proxima-centauri"), D);
+    const s = srcKm({ target: { x: 0.5, y: 0.1, z: -0.2 }, dist: 40 }, "stars");
+    const ly = Math.hypot(px.x - s.x, px.y - s.y, px.z - s.z) / LY_KM;
+    expect(ly).toBeLessThan(10);
+    const o = srcKm({ target: { x: 0, y: 0, z: 0 }, dist: 1 }, "galaxy");
+    expect(Math.hypot(o.x, o.y, o.z)).toBe(0);
   });
 });
 
