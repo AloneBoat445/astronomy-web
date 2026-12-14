@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { toWorld } from "../frame.js";
 import { CENTRE, GALAXY_OV } from "../galaxy.js";
-import { galaxyDisc, cloudPoints, DISC_LY } from "../galaxy-geom.js";
+import { galaxyDisc, cloudPoints, galBasis, DISC_LY } from "../galaxy-geom.js";
 import { glowTex } from "./mesh.js";
 import { createRig } from "./rig.js";
 
@@ -16,11 +16,12 @@ const BLUE = 0x8fb0db; // --blue ใน MASTER.md: ดวงอาทิตย�
 const INK = 0xece6da; // --ink: จุดหมาย
 const ALPHA = 0.5;
 const CLOUD_R = { lmc: 7000, smc: 3500 }; // รัศมีเมฆแมเจลแลน (ly)
-// รัศมีที่ควรเห็นในกรอบเมื่อไปถึง (ly); ไม่มีในตาราง = 5,000 ly รอบจุด
-const FRAME = { [GALAXY_OV]: DISC_LY, "sgr-a-star": 10000, lmc: CLOUD_R.lmc * 1.5, smc: CLOUD_R.smc * 1.5 };
+// รัศมีที่ควรเห็นในกรอบเมื่อไปถึง (ly); ไม่มีในตาราง = 5,000 ly รอบจุด; ภาพรวมเผื่อ 10% ไม่ให้ขอบดิสก์ชนแถบเวลา
+const FRAME = { [GALAXY_OV]: DISC_LY * 1.1, "sgr-a-star": 10000, lmc: CLOUD_R.lmc * 1.5, smc: CLOUD_R.smc * 1.5 };
 const FRAME_DEF = 5000;
 
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
+const HOME = "solar-system";
 
 export function createGalaxyScene(canvas, { dests }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -28,7 +29,8 @@ export function createGalaxyScene(canvas, { dests }) {
   renderer.setClearColor(0x05060f, 1);
 
   const scene = new THREE.Scene();
-  const rig = createRig(canvas, renderer, "galaxy"); // near/far จาก clipFor(dist, "galaxy")
+  // near/far จาก clipFor(dist, "galaxy"); หมุน/ลากรอบขั้วดาราจักร → ดิสก์ไม่หันสันเข้ากล้องตอนหมุนช้า ๆ
+  const rig = createRig(canvas, renderer, "galaxy", undefined, toWorld(galBasis()[2]));
   const { camera, controls, place, rest, pose, resize, setShift } = rig;
 
   const disposables = [];
@@ -91,7 +93,8 @@ export function createGalaxyScene(canvas, { dests }) {
   const follow = (id, dt) => rig.track(posV(id), dt);
 
   const OFF = { x: 0, y: 0, r: 0, front: false };
-  const project = (id) => (at.has(id) ? rig.project(at.get(id), 0) : OFF);
+  // HOME = ป้าย "You are here" ที่ดวงอาทิตย์ (ไม่ใช่จุดหมายของชั้นนี้ จึงไม่อยู่ใน ids/pick)
+  const project = (id) => (at.has(id) ? rig.project(at.get(id), 0) : id === HOME ? rig.project(SUN, 0) : OFF);
 
   // คลิก: ไม่มี mesh → จุดที่ใกล้สุดบนจอ (14 px)
   const pick = (x, y) => rig.pick(x, y, [], ids, project);

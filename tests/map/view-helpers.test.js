@@ -7,7 +7,8 @@ import {
 import { declutter, labelPriority, labelSpots, skyFlux } from "../../src/map/declutter.js";
 import { parseHash, hashFor, routeId, layerOf } from "../../src/map/route.js";
 import { cardInfo, JPL_POS, JPL_SBDB } from "../../src/map/card.js";
-import { findDestination, DESTINATIONS, ALL, STAR_DESTS } from "../../src/map/search.js";
+import { findDestination, DESTINATIONS, ALL, STAR_DESTS, GALAXY_DESTS } from "../../src/map/search.js";
+import { galaxyDestinations } from "../../src/map/galaxy.js";
 import { listGroups } from "../../src/map/view/ui.js";
 import { PLANETS } from "../../src/map/data/planets.js";
 import { AU_KM } from "../../src/map/units.js";
@@ -215,8 +216,8 @@ describe("route", () => {
 
 describe("listGroups", () => {
   const g = listGroups(ALL);
-  it("adds Nearby stars after Interstellar visitors", () => {
-    expect(g.map((x) => x.title)).toEqual(["Star", "Planets", "Moon", "Interstellar visitors", "Nearby stars"]);
+  it("adds Nearby stars after Interstellar visitors, then the Milky Way", () => {
+    expect(g.map((x) => x.title)).toEqual(["Star", "Planets", "Moon", "Interstellar visitors", "Nearby stars", "Milky Way"]);
     const solar = g.slice(0, 4).flatMap((x) => x.items.map((i) => i.id));
     expect(solar.sort()).toEqual(DESTINATIONS.map((d) => d.id).sort());
   });
@@ -236,6 +237,15 @@ describe("listGroups", () => {
         expect(host.id).toBe(d.hostId);
       }
     });
+  });
+  it("lists the six Milky Way destinations in data order, by layer not kind", () => {
+    const n = g[5].items;
+    expect(n.map((i) => i.id)).toEqual(galaxyDestinations().map((d) => d.id));
+    expect(n.map((i) => i.id)).toEqual(["sgr-a-star", "orion-arm", "carina-nebula", "omega-centauri", "lmc", "smc"]);
+    expect(n.every((i) => i.sub === false)).toBe(true);
+    // จุดหมาย galaxy ไม่หลุดไปอยู่กลุ่มอื่น
+    const rest = g.slice(0, 5).flatMap((x) => x.items.map((i) => i.id));
+    for (const d of GALAXY_DESTS) expect(rest).not.toContain(d.id);
   });
 });
 
@@ -303,6 +313,11 @@ describe("overviewDist", () => {
     const free = overviewDist(31, 50, 800, 600, ins);
     const cut = overviewDist(31, 50, 800, 600, { l: 300, r: 0, t: 0, b: 0 });
     expect(cut).toBeGreaterThan(free);
+  });
+  it("takes the camera elevation (default 25°): a steeper view of a disc needs more distance", () => {
+    expect(overviewDist(31, 50, 800, 600, ins, 25)).toBe(overviewDist(31, 50, 800, 600, ins));
+    expect(overviewDist(31, 50, 800, 600, ins, 60)).toBeCloseTo(fitDistance(31, 50, 800 / 600, 60), 9);
+    expect(overviewDist(31, 50, 800, 600, ins, 60)).toBeGreaterThan(overviewDist(31, 50, 800, 600, ins));
   });
 });
 

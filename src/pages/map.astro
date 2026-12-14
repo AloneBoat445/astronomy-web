@@ -1,7 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 ---
-<Base title="Space Map" description="An interactive 3D map of the Solar System and the nearby stars, with real exoplanets." fullscreen>
+<Base title="Space Map" description="An interactive 3D map of the Solar System, the nearby stars and the Milky Way, with real exoplanets." fullscreen>
   <div id="map-root">
     <noscript><p class="map-msg muted">The space map needs JavaScript.</p></noscript>
   </div>
@@ -48,7 +48,7 @@ import Base from "../layouts/Base.astro";
 
   /* ---- ฉาก ---- */
   .m-stage { position: absolute; inset: 0; }
-  /* สอง canvas ซ้อนกัน (ชั้นดาวอยู่บน) */
+  /* สาม canvas ซ้อนกันตามลำดับชั้น (สุริยะ → ดาวใกล้ → Milky Way อยู่บนสุด) ทรงเดียวกันทุกอัน */
   .m-canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; touch-action: none; cursor: grab; }
   .m-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .m-label {

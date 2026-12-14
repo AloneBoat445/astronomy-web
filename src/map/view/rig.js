@@ -8,10 +8,14 @@ const HFOV_MIN = (36 * Math.PI) / 180;
 const PICK_PX = 14;
 
 // onClip(): เรียกทุกครั้งที่ปรับระยะตัดภาพ (เช่น ให้ดาวพื้นหลังตามกล้อง)
-export function createRig(canvas, renderer, layer, onClip) {
+// axis: แกนหมุนรอบเป้า (พิกัดโลก) ถ้าไม่ใช่แกนขึ้น — OrbitControls จำแกนจาก camera.up ตอนสร้าง
+// แล้วคืน camera.up เป็นแกนขึ้นของโลก → หมุน/ลากรอบ axis แต่ภาพไม่เอียง (ขอบจอบนยังเป็นทิศเหนือ ecliptic)
+export function createRig(canvas, renderer, layer, onClip, axis) {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.001, 5000);
 
+  if (axis) camera.up.set(axis.x, axis.y, axis.z).normalize();
   const controls = new OrbitControls(camera, canvas);
+  camera.up.set(0, 1, 0);
   controls.enablePan = false;
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;

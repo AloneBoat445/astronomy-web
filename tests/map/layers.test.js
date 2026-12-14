@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  LAYERS, ORDER, toLayer, planCross, crossPoseAt, clipFor, mixAt, blendAt, convertPose, crossDone, realKm,
+  LAYERS, ORDER, toLayer, planCross, crossPoseAt, clipFor, mixAt, blendAt, canvasAlpha, convertPose, crossDone, realKm,
 } from "../../src/map/layers.js";
 import { planWarp, poseAt } from "../../src/map/warp.js";
 import { AU_PER_LY, AU_KM, LY_KM } from "../../src/map/units.js";
@@ -172,6 +172,49 @@ describe("cross-fade helpers", () => {
     const r = planCross(A, "solar", B, "stars", { reduced: true });
     expect(crossDone(r, 0.39)).toBe(0);
     expect(crossDone(r, 0.41)).toBe(1);
+  });
+});
+
+describe("canvasAlpha", () => {
+  const on = (al) => ORDER.filter((L) => al[L] > 0);
+  it("at rest: only that layer, fully opaque", () => {
+    for (const L of ORDER) {
+      const al = canvasAlpha({ a: L, b: L, m: 1 });
+      expect(on(al)).toEqual([L]);
+      expect(al[L]).toBe(1);
+      expect(Object.keys(al).sort()).toEqual([...ORDER].sort());
+    }
+  });
+  it("in a fade: lower canvas opaque, upper canvas carries its weight (either direction)", () => {
+    expect(canvasAlpha({ a: "solar", b: "stars", m: 0.3 })).toEqual({ solar: 1, stars: 0.3, galaxy: 0 });
+    expect(canvasAlpha({ a: "galaxy", b: "stars", m: 0.3 })).toEqual({ solar: 0, stars: 1, galaxy: 0.7 });
+    expect(canvasAlpha({ a: "stars", b: "galaxy", m: 0 })).toEqual({ solar: 0, stars: 1, galaxy: 0 });
+    // ชั้นบนทึบเต็มแล้ว ไม่ต้องวาดชั้นล่าง
+    expect(canvasAlpha({ a: "stars", b: "galaxy", m: 1 })).toEqual({ solar: 0, stars: 0, galaxy: 1 });
+  });
+  const far = { target: { x: 1, y: 0, z: 0 }, dist: 0.001 };
+  const gal = { target: { x: 0, y: 0, z: 26700 }, dist: 120000 };
+  it("solar → galaxy shows the Stars canvas on the way, never more than two canvases", () => {
+    const c = planCross(far, "solar", gal, "galaxy");
+    const seen = new Set();
+    for (let t = 0; t <= c.duration + 1e-9; t += 0.01) {
+      const vis = on(canvasAlpha(blendAt(c, t)));
+      expect(vis.length).toBeGreaterThanOrEqual(1);
+      expect(vis.length).toBeLessThanOrEqual(2);
+      vis.forEach((L) => seen.add(L));
+    }
+    expect([...seen].sort()).toEqual(["galaxy", "solar", "stars"]);
+    expect(on(canvasAlpha(blendAt(c, 0)))).toEqual(["solar"]);
+    expect(on(canvasAlpha(blendAt(c, c.duration)))).toEqual(["galaxy"]);
+    expect(on(canvasAlpha(blendAt(c, c.handoffs[0] + (c.handoffs[1] - c.handoffs[0]) / 2)))).toEqual(["stars"]);
+  });
+  it("reduced motion: one canvas at a time, the middle layer never shows", () => {
+    const c = planCross(far, "solar", gal, "galaxy", { reduced: true });
+    for (let t = 0; t <= c.duration + 1e-9; t += 0.01) {
+      const vis = on(canvasAlpha(blendAt(c, t)));
+      expect(vis.length).toBe(1);
+      expect(vis).not.toContain("stars");
+    }
   });
 });
 

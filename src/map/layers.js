@@ -197,6 +197,20 @@ export function blendAt(cross, t) {
   return one;
 }
 
+// ความทึบของแต่ละ canvas จาก blendAt: canvas ซ้อนตาม ORDER (ชั้นนอกอยู่บน) และทึบทั้งคู่
+// → ชั้นล่างทึบ 1, ชั้นบนใช้น้ำหนักของตัวเอง; ไม่อยู่ในเฟด = เห็นชั้นเดียว
+export function canvasAlpha({ a, b, m }) {
+  const out = Object.fromEntries(ORDER.map((L) => [L, 0]));
+  if (a === b) {
+    out[a] = 1;
+    return out;
+  }
+  const [lo, hi] = ORDER.indexOf(a) < ORDER.indexOf(b) ? [a, b] : [b, a];
+  out[hi] = hi === b ? m : 1 - m;
+  out[lo] = out[hi] >= 1 ? 0 : 1; // ชั้นบนทึบเต็ม = ไม่ต้องวาดชั้นล่าง
+  return out;
+}
+
 // น้ำหนักของชั้นปลายทาง: 0 → 0.5 (จุดส่งต่อสุดท้าย) → 1; ลดการเคลื่อนไหว = ตัดตอนกึ่งกลาง
 export function mixAt(cross, t) {
   const { legs } = cross;

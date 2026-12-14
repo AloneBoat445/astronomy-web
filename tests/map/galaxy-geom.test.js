@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints } from "../../src/map/galaxy-geom.js";
+import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView } from "../../src/map/galaxy-geom.js";
+import { toWorld } from "../../src/map/frame.js";
 import { armAngle } from "../../src/lib/sky.js";
 import { CENTRE, galToXyz } from "../../src/map/galaxy.js";
 
@@ -96,5 +97,19 @@ describe("cloudPoints", () => {
     const inside = P.filter((p) => gap(p, C) <= R).length;
     expect(inside / 600).toBeGreaterThan(0.6);
     expect(P.every((p) => gap(p, C) <= R * 1.5 * Math.sqrt(3))).toBe(true);
+  });
+});
+
+describe("galView", () => {
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const [X, , Z] = galBasis().map(toWorld);
+  it("is a unit world vector tilt° off the galactic pole, leaning to the Sun's side", () => {
+    for (const tilt of [0, 25, 30, 35]) {
+      const d = galView(tilt);
+      expect(Math.hypot(d.x, d.y, d.z)).toBeCloseTo(1, 12);
+      expect((Math.acos(dot(d, Z)) * 180) / Math.PI).toBeCloseTo(tilt, 9);
+      if (tilt) expect(dot(d, X)).toBeLessThan(0); // ฝั่งดวงอาทิตย์ (ตรงข้ามใจกลาง)
+    }
+    expect(galView()).toEqual(galView(30));
   });
 });

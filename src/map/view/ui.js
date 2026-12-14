@@ -29,14 +29,18 @@ export const GROUPS = [
   ["moon", "Moon"],
   ["visitor", "Interstellar visitors"],
   ["stars", "Nearby stars"], // ทั้งชั้นดาวใกล้: ระบบเรียงตามระยะ ดาวเคราะห์ย่อหน้าใต้ดาวแม่
+  ["galaxy", "Milky Way"], // ทั้งชั้น Milky Way ตามลำดับข้อมูล
 ];
+
+// กลุ่มทั้งชั้น (เลือกด้วย layer ไม่ใช่ kind)
+const WHOLE = new Set(["stars", "galaxy"]);
 
 // กลุ่มของรายการ: [{ title, items: [{ id, name, sub }] }]
 export function listGroups(dests) {
   return GROUPS.map(([key, title]) => ({
     title,
     items: dests
-      .filter((d) => (d.layer === "stars" ? key === "stars" : d.kind === key))
+      .filter((d) => (WHOLE.has(d.layer) ? key === d.layer : d.kind === key))
       .map((d) => ({ id: d.id, name: d.name, sub: d.kind === "exoplanet" })),
   }));
 }
@@ -120,13 +124,15 @@ export function destList(onPick) {
 }
 
 export function buildUi(root, h) {
-  // สอง canvas ซ้อนกัน: ชั้นสุริยะ (ล่าง) + ชั้นดาวใกล้ (บน, ปรับความทึบตอนครอสเฟด)
+  // สาม canvas ซ้อนกันตาม ORDER: ชั้นสุริยะ (ล่าง) → ดาวใกล้ → Milky Way (บน); ชั้นบนปรับความทึบตอนครอสเฟด
   const canvas = el("canvas", { class: "m-canvas", "aria-label": "3D map of the Solar System. Use the destination list to travel." });
   const canvas2 = el("canvas", { class: "m-canvas", "aria-label": "3D map of nearby stars. Use the destination list to travel." });
+  const canvas3 = el("canvas", { class: "m-canvas", "aria-label": "3D map of the Milky Way. Use the destination list to travel." });
   const labels = el("div", { class: "m-labels" });
   const labels2 = el("div", { class: "m-labels", hidden: true });
+  const labels3 = el("div", { class: "m-labels", hidden: true });
   const fade = el("div", { class: "m-fade", "aria-hidden": "true" });
-  const stage = el("div", { class: "m-stage" }, canvas, canvas2, labels, labels2, fade);
+  const stage = el("div", { class: "m-stage" }, canvas, canvas2, canvas3, labels, labels2, labels3, fade);
 
   // ตัวบอกระยะตอน warp (แตะ = ข้าม)
   const readMain = el("span", { class: "m-rmain" });
@@ -239,11 +245,14 @@ export function buildUi(root, h) {
   for (const n of [stage, panel, slot, time]) ro.observe(n);
 
   let lastDate = "";
-  let stars = false, onTrue = false;
+  let cur = "solar", onTrue = false;
+  const TITLES = { solar: "Solar System", stars: "Nearby stars", galaxy: "Milky Way" };
+  const NOTES = {
+    stars: "Sizes and orbits not to scale. Faint background stars are decorative.",
+    galaxy: "Positions are real; the spiral arms are an illustration.",
+  };
   const setNote = () => {
-    note.textContent = stars
-      ? "Sizes and orbits not to scale. Faint background stars are decorative."
-      : onTrue ? "True scale: real sizes and distances" : "Sizes not to scale";
+    note.textContent = NOTES[cur] ?? (onTrue ? "True scale: real sizes and distances" : "Sizes not to scale");
   };
   return {
     get insets() { return ins; },
@@ -253,7 +262,7 @@ export function buildUi(root, h) {
       if (narrow()) return { l: 0, r: 0, t: ins.t, b: 0.46 * S.height }; // มือถือ: แผงซ่อนเมื่อการ์ดเปิด
       return { l: ins.l, r: 14 + 320, t: 0, b: 0 };
     },
-    canvas, canvas2, stage, labels, labels2,
+    canvas, canvas2, canvas3, stage, labels, labels2, labels3,
     narrow,
     setReadout(main, sub) {
       if (main == null) { readout.hidden = true; announce.textContent = ""; return; }
@@ -308,13 +317,14 @@ export function buildUi(root, h) {
       trueBtn.setAttribute("aria-pressed", String(on));
       setNote();
     },
-    // สลับชั้น: หัวแผง, ข้อความสเกล, ปุ่มสเกลจริง (ชั้นดาวไม่มี), ชุดป้ายชื่อ
+    // สลับชั้น: หัวแผง, ข้อความสเกล, ปุ่มสเกลจริง (เฉพาะชั้นสุริยะ), ชุดป้ายชื่อ
     setLayer(layer) {
-      stars = layer === "stars";
-      title.textContent = stars ? "Nearby stars" : "Solar System";
-      trueBtn.hidden = stars;
-      labels.hidden = stars;
-      labels2.hidden = !stars;
+      cur = layer;
+      title.textContent = TITLES[layer];
+      trueBtn.hidden = layer !== "solar";
+      labels.hidden = layer !== "solar";
+      labels2.hidden = layer !== "stars";
+      labels3.hidden = layer !== "galaxy";
       setNote();
     },
     destroy() { clearTimeout(closing); ro.disconnect(); mq?.removeEventListener?.("change", onMq); root.replaceChildren(); root.classList.remove("m-live"); },
