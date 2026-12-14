@@ -10,6 +10,7 @@ import { toWorld } from "../frame.js";
 import { surfaceColor, cloudAlpha, ringColor, RING, CLOUD } from "../surface.js";
 import { rng } from "../rng.js";
 import { faceColors, glowTex } from "./mesh.js";
+import { lodPlan } from "../lod.js";
 import { createRig } from "./rig.js";
 
 const YEAR = 365.25 * 864e5;
@@ -135,13 +136,17 @@ export function createScene(canvas, { date }) {
       mesh = new THREE.Mesh(geo, keep(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 })));
       g.scale.set(1.6, 0.6, 0.6); // ทรงยาว (ภาพประกอบ)
     } else {
-      // ความละเอียด: โลก 4, ดาวที่มีลวดลายมาก 3, ที่เหลือ 2
-      const detail = d.id === "earth" ? 4 : ["mars", "venus", "jupiter", "saturn"].includes(d.id) ? 3 : 2;
-      const geo = keep(paint(new THREE.IcosahedronGeometry(r, detail), d.id));
-      mesh = new THREE.Mesh(geo, keep(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 })));
+      // low-poly 3 ระดับ: ใกล้กล้องละเอียด ไกลหยาบ (lod.js) ใช้วัสดุร่วมกัน
+      const mat = keep(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 }));
+      mesh = new THREE.LOD();
+      for (const { detail, dist } of lodPlan(d.id, r)) {
+        const lvl = new THREE.Mesh(keep(paint(new THREE.IcosahedronGeometry(r, detail), d.id)), mat);
+        lvl.userData.id = d.id;
+        mesh.addLevel(lvl, dist);
+      }
       if (d.id === "earth") {
         // เปลือกเมฆโปร่งแสง (ลูกของโลก → หมุน/ย่อขยายตาม) อัปเดตแค่ค่า alpha
-        const cg = keep(new THREE.IcosahedronGeometry(r * 1.02, 4));
+        const cg = keep(new THREE.IcosahedronGeometry(r * 1.02, 10)); // เมฆละเอียดใกล้เคียงพื้นผิว
         const dirs = faceDirs(cg);
         const ct = new THREE.Color(CLOUD.tint);
         const ca = new Float32Array(dirs.length * 12);
@@ -171,7 +176,7 @@ export function createScene(canvas, { date }) {
     g.add(mesh);
     scene.add(obj);
     meshes.push(mesh);
-    bodies.set(d.id, { obj, g, mesh, r, r0: r, k0: g.scale.clone(), dest: d, kind: d.kind });
+    bodies.set(d.id, { obj, g, mesh, r, r0: r, k0: g.scale.clone(), dest: d, kind: d.kind, lod0: mesh.isLOD ? mesh.levels.map((l) => l.distance) : null });
   }
 
   // อัปเดต alpha ของเมฆตามเวลา t (วินาที)
@@ -268,6 +273,8 @@ export function createScene(canvas, { date }) {
     for (const b of bodies.values()) {
       b.r = drawRadius(b.dest, s);
       b.g.scale.copy(b.k0).multiplyScalar(b.r / b.r0);
+      // ดาวขยาย/ย่อ → ระยะสลับความละเอียดขยาย/ย่อตาม
+      if (b.mesh.isLOD) b.mesh.levels.forEach((l, i) => { l.distance = b.lod0[i] * (b.r / b.r0); });
     }
     orbits.get("moon").scale.setScalar(moonDrawDist(s) / moonR0);
     setDate(lastDate);
