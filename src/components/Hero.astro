@@ -1,20 +1,37 @@
 ---
-// ส่วนหัวหน้าแรก: หลุมดำ real-time + ภาพสำรองถ้า WebGL ใช้ไม่ได้
+// ส่วนหัวหน้าแรก: หลุมดำ real-time (กลม มีจานโค้งข้ามบน-ล่าง) + ไม้บรรทัดมาตราส่วน
+// ภาพสำรองเป็นภาพนิ่งจาก shader ตัวเดียวกัน
+const marks = [
+  { e: 0, label: "you" },
+  { e: 7, label: "Earth" },
+  { e: 13, label: "Solar System" },
+  { e: 21, label: "Milky Way" },
+  { e: 24, label: "Laniakea" },
+];
 ---
 <section class="hero">
-  <img class="fallback" src="/blackhole-fallback.jpg" alt="Rendered black hole with a glowing, lensed accretion disc" />
-  <canvas class="bh" aria-hidden="true"></canvas>
+  <div class="stage">
+    <img class="fallback" src="/blackhole-fallback.jpg" alt="Rendered black hole: a round shadow with a glowing disc of gas bent over and under it" />
+    <canvas class="bh" aria-hidden="true"></canvas>
+  </div>
   <div class="wrap copy">
-    <h1 class="glow-text">Light bends around a black hole.</h1>
+    <h1>Light bends around a black hole.</h1>
     <p class="lead">
-      This one is being drawn in your browser right now, ray by ray. Fly through real stars and planets
-      on the space map, or read how the strangest things out there work.
+      This one is being drawn in your browser right now, ray by ray. Move your pointer over it and
+      the starlight bends around you too.
     </p>
     <div class="cta">
-      <a class="btn press" href="/map/">Open the space map</a>
-      <a class="link" href="/explore/">Read the topics</a>
+      <a class="btn" href="/map/">Open the space map</a>
+      <a class="ln" href="#journey">Zoom out to Laniakea</a>
     </div>
   </div>
+  <ol class="wrap rule" aria-label="Scales on this site, in metres">
+    {marks.map((m, i) => (
+      <li class={i === 0 ? "here" : undefined} data-minor={i === 1 || i === 3 ? "" : undefined}>
+        <span>10<sup>{m.e}</sup> m</span><small>{m.label}</small>
+      </li>
+    ))}
+  </ol>
 </section>
 
 <script>
@@ -37,46 +54,65 @@
 <style>
   .hero {
     position: relative;
-    min-height: min(100svh, 720px);
-    display: flex;
-    align-items: center;
-    overflow: hidden;
+    min-height: min(100svh, 860px);
+    display: grid;
+    grid-template-rows: 1fr auto;
     isolation: isolate;
+    overflow: hidden;
+    padding: 0;
   }
+  .stage { position: absolute; inset: 0; z-index: -1; }
   .fallback, .bh {
     position: absolute; inset: 0;
     width: 100%; height: 100%;
     object-fit: cover; object-position: 72% center;
-    z-index: -2;
-    /* ภาพจางลงด้านล่าง ให้ฉากหลังทั้งหน้าโผล่ต่อกันเนียน */
-    -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 92%);
-    mask-image: linear-gradient(to bottom, black 50%, transparent 92%);
+    /* ภาพจางลงสู่สีพื้นด้านล่าง: ต่อกับหน้าเว็บแบบไม่มีรอย */
+    -webkit-mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
+    mask-image: linear-gradient(to bottom, black 60%, transparent 100%);
   }
-  .bh { opacity: 0; transition: opacity 1.2s ease; }
+  .bh { opacity: 0; transition: opacity 1.2s var(--ease-out); }
   .hero:global(.live) .bh { opacity: 1; }
-  /* ม่วงทับด้านซ้ายให้อ่านง่าย + ไล่ลงไปหาสีพื้นแบบนุ่ม ไม่มีรอยต่อ */
-  .hero::after {
-    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-    -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 92%);
-    mask-image: linear-gradient(to bottom, black 50%, transparent 92%);
-    background:
-      radial-gradient(ellipse 55% 70% at 72% 50%, rgba(255, 111, 181, .16), transparent 70%),
-      linear-gradient(90deg, rgba(14, 8, 48, .95) 0%, rgba(40, 16, 96, .6) 40%, transparent 66%);
+  /* ด้านซ้ายมืดลงให้อ่านง่าย (ไม่ใช่แสงเรือง แค่เงา) */
+  .stage::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgba(7, 8, 11, .92) 0%, rgba(7, 8, 11, .6) 38%, transparent 62%);
   }
-  .copy { padding-block: 5rem 4rem; }
-  h1 { font-size: clamp(2.4rem, 5vw, 3.75rem); line-height: 1.06; margin: 0; max-width: 11em; }
-  .lead { max-width: 30em; color: var(--soft); font-size: 1.25rem; margin: 1.25rem 0 0; }
-  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; margin-top: 2rem; }
-  .btn { box-shadow: 0 0 32px rgba(255, 111, 181, .45); }
-  .link { color: var(--text); font-weight: 700; text-underline-offset: 4px; }
+
+  .copy { align-self: center; padding-block: 7rem 3rem; }
+  h1 { margin: 0; max-width: 9.5em; }
+  .lead { max-width: 32ch; color: var(--dust); font-size: 1.125rem; margin: 1.75rem 0 0; }
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem 2rem; margin-top: 2.5rem; }
+
+  /* ไม้บรรทัดมาตราส่วน: 10^0 → 10^24 m */
+  .rule {
+    display: flex; justify-content: space-between; gap: 1rem;
+    list-style: none; margin: 0 auto; padding: 0 0 2.5rem;
+    position: relative;
+  }
+  /* เส้นยาวด้านบน + ขีดสั้นที่แต่ละจุด ตัวเลขอยู่ใต้เส้น ไม่ทับภาพ */
+  .rule::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0;
+    height: 1px; background: var(--edge);
+  }
+  .rule li { position: relative; display: grid; gap: .125rem; padding-top: .875rem; font-size: .875rem; color: var(--dust); }
+  .rule li::before { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 8px; background: var(--dust); }
+  .rule li:last-child { text-align: right; }
+  .rule li:last-child::before { left: auto; right: 0; }
+  .rule .here::before { background: var(--blue); }
+  .rule span { color: var(--ink); }
+  .rule .here span { color: var(--blue); }
+  .rule sup { font-size: .7em; }
+
+  /* มือถือ: หลุมดำด้านบน (ไม่เกินครึ่งจอ) ข้อความอยู่ใต้ ไม่ทับกัน */
   @media (max-width: 760px) {
-    .hero { align-items: flex-end; }
-    /* มือถือ: ข้อความอยู่ล่าง จึงจางชั้นมืดแค่ขอบล่างสุด และทำมืดขึ้นใต้ข้อความ */
-    .hero::after {
-      -webkit-mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
-      mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
-      background: linear-gradient(0deg, rgba(14, 8, 48, .92) 0%, rgba(14, 8, 48, .85) 45%, transparent 75%);
-    }
-    .copy { padding-block: 40svh 2.5rem; }
+    .hero { display: block; min-height: 0; }
+    .stage { position: relative; height: min(50svh, 420px); }
+    .fallback, .bh { object-position: center; }
+    .stage::after { background: none; }
+    .copy { padding-block: 1.5rem 2.5rem; }
+    h1 { font-size: 2.5rem; }
+    .lead { font-size: 1rem; margin-top: 1.25rem; }
+    .cta { margin-top: 2rem; }
+    .rule li[data-minor] { display: none; }
   }
 </style>

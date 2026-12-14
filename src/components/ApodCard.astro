@@ -54,11 +54,11 @@ const short = ok && apod.explanation.length > 320 ? apod.explanation.slice(0, 32
 
 <style>
   .apod { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-  .media { background: var(--bg); min-height: 260px; display: grid; place-items: center; }
+  .media { background: var(--void); min-height: 260px; display: grid; place-items: center; }
   .media img, .media video { width: 100%; height: 100%; object-fit: cover; }
   .media iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
   .body { padding: 1.6rem; }
   .body h2 { margin: .6rem 0; font-size: 1.6rem; }
-  .credit { font-size: .875rem; color: var(--muted); }
+  .credit { font-size: .875rem; color: var(--dust); }
   @media (max-width: 760px) { .apod { grid-template-columns: 1fr; } }
 </style>

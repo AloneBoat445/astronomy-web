@@ -1,127 +1,110 @@
-/* ธีมหลัก: ม่วงเนบิวลา + accent ส้มไปชมพู (สีจากจานหลุมดำ) */
+/* ธีม Starlight and disc (ดู MASTER.md): พื้นเกือบดำ ตัวหนังสือสีแสงดาว สีอำพันจากจานหลุมดำ */
 :root {
-  --bg: #0e0830;
-  --surface: rgba(28, 18, 80, .88);
-  --surface-solid: #1c1250;
-  --line: #3a2a7a;
-  --line-hi: #7b5cff;
-  --text: #f3eefe;
-  --soft: #c9bfe8;
-  --muted: #b3a8d9;
-  --ember: #ffb36b;
-  --rose: #ff6fb5;
-  --grad: linear-gradient(90deg, var(--ember), var(--rose));
-  --ink: #1a0a3a;
-  --teal: #5fe0d0;
-  --lilac: #c9b8ff;
-  --warm: #ffb36b; /* สีจานหลุมดำ */
-  --danger: #ff6b81;
-  /* พื้นการ์ดเนบิวลา (ใช้กับกล่องเกม) */
-  --nebula-card:
-    radial-gradient(circle at 88% 80%, #ff9a5a 0 22px, rgba(255, 111, 181, .55) 24px, rgba(123, 63, 255, .25) 70px, transparent 120px),
-    linear-gradient(135deg, #2a1470 0%, #4a1c80 55%, #7a2a7a 100%);
+  --void: #07080b;
+  --plate: #101217;
+  --edge: #262a33;
+  --ink: #ece6da;
+  --dust: #9a9488;
+  --disc: #e3a15c;
+  --on-disc: #1a1206;
+  --blue: #8fb0db;
+  --red: #e07a6a;
+  --warm: #e3a15c; /* สีจานหลุมดำ (shader) */
 
-  --r-sm: 6px;
-  --r-md: 12px;
-  --r-lg: 16px;
+  --r-control: 2px;
+  --r-pill: 999px;
 
-  --font-head: "Spectral", Georgia, serif;
-  --font-body: "Atkinson Hyperlegible", system-ui, sans-serif;
-  --max: 1160px;
-  --ease-pop: cubic-bezier(.34, 1.56, .64, 1);
+  --font-head: "Archivo", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+  --max: 1200px;
+  --gutter: clamp(24px, 5vw, 64px);
 
-  /* ชื่อเก่า: ชี้ไปค่าใหม่ จนกว่าทุกหน้าจะย้ายเสร็จ */
-  --accent: var(--ember);
-  --accent-2: var(--ember);
-  --surface-2: var(--surface-solid);
-  --border: var(--line);
-  --radius: var(--r-lg);
+  /* motion tokens */
+  --t-feedback: 160ms;
+  --t-press: 120ms;
+  --t-ripple: 700ms;
+  --t-travel: 800ms;
+  --ease-out: cubic-bezier(.25, .46, .45, .94); /* power2.out */
+  --ease-expo: cubic-bezier(.16, 1, .3, 1); /* expo.out */
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { color-scheme: dark; }
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-body);
-  font-size: 1rem;
-  line-height: 1.6;
+  background: var(--void);
+  color: var(--ink);
+  font: 400 1.125rem/1.6 var(--font-body);
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
 }
-h1, h2, h3 { font-family: var(--font-head); font-weight: 700; line-height: 1.15; }
-h3 { font-weight: 600; }
-a { color: var(--ember); }
+h1, h2, h3 { font-family: var(--font-head); font-weight: 700; line-height: 1.1; letter-spacing: -.01em; }
+h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: 1.0; letter-spacing: -.02em; }
+h2 { font-size: clamp(1.75rem, 3.5vw, 2.25rem); }
+h3 { font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
+a { color: var(--ink); }
 img, video, canvas { max-width: 100%; display: block; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 
-.wrap { width: min(100% - 2rem, var(--max)); margin-inline: auto; }
+.wrap { width: min(100% - 2 * var(--gutter), var(--max)); margin-inline: auto; }
+section { padding-block: clamp(4rem, 8vw, 8rem); }
+.muted { color: var(--dust); }
+/* หัวข้อสีเดียว (เลิกใช้ตัวหนังสือไล่สี) */
+.glow-text { color: var(--ink); }
 
-/* หัวข้อไล่สีทั้งบรรทัด (ห้ามใช้กับคำเดียว) */
-.glow-text {
-  background: linear-gradient(100deg, #fff4dc 0%, var(--ember) 45%, var(--rose) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+/* พื้นแผ่น: เส้นขอบบาง ไม่มีเงา ไม่เบลอ */
+.panel, .card { background: var(--plate); border: 1px solid var(--edge); border-radius: var(--r-control); }
+.card { overflow: hidden; }
 
-.panel, .card {
-  background: var(--surface);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-}
-.card { border-radius: var(--r-lg); overflow: hidden; }
-
+/* ปุ่มหลัก: แคปซูลขอบอำพัน → เต็มอำพันตอนชี้ */
 .btn {
   display: inline-flex; align-items: center; gap: .5rem;
-  min-height: 48px; padding: 0 1.5rem; border-radius: 999px;
-  background: var(--grad); color: var(--ink); font-weight: 700;
-  text-decoration: none; border: 0; cursor: pointer; font-family: var(--font-body);
+  min-height: 48px; padding: 0 1.625rem; border-radius: var(--r-pill);
+  border: 1px solid var(--disc); background: transparent; color: var(--disc);
+  font: 500 1rem var(--font-body); text-decoration: none; cursor: pointer;
+  transition: background-color var(--t-feedback) var(--ease-out), color var(--t-feedback) var(--ease-out), transform var(--t-press) var(--ease-out), translate var(--t-feedback) var(--ease-out);
 }
-.btn.ghost { background: var(--text); color: var(--ink); }
-.muted { color: var(--muted); }
-.tag { display: inline-block; font-size: .875rem; color: var(--lilac); }
-.grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-section { padding-block: 3rem; }
-:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; }
+.btn:hover { background: var(--disc); color: var(--on-disc); }
+.btn:active { transform: scale(.96); }
+.btn[disabled], .btn[aria-disabled="true"] { border-color: var(--edge); color: var(--dust); background: transparent; cursor: default; }
+.btn.ghost { border-color: var(--edge); color: var(--ink); }
+.btn.ghost:hover { border-color: var(--disc); background: transparent; color: var(--disc); }
 
-/* ฉากหลังทั้งหน้า: เนบิวลาแสงนุ่ม (ผืนเดียว ไม่มีรอยต่อ) */
-.atmos {
-  position: relative;
+/* ลิงก์ข้อความ: เส้นใต้สีอำพันลากจากซ้ายตอนชี้ */
+.ln {
+  color: var(--ink); text-decoration: none; padding-bottom: 3px;
   background:
-    radial-gradient(ellipse 700px 520px at 95% 820px, rgba(123, 63, 255, .30), transparent 70%),
-    radial-gradient(ellipse 620px 480px at 0% 1180px, rgba(255, 111, 181, .14), transparent 70%),
-    radial-gradient(ellipse 700px 420px at 85% 1520px, rgba(123, 63, 255, .20), transparent 70%),
-    radial-gradient(ellipse 600px 400px at 10% 300px, rgba(123, 63, 255, .16), transparent 70%),
-    var(--bg);
+    linear-gradient(var(--disc), var(--disc)) left bottom / 0 1px no-repeat,
+    linear-gradient(var(--edge), var(--edge)) left bottom / 100% 1px no-repeat;
+  transition: background-size 180ms var(--ease-out), color var(--t-feedback) var(--ease-out), translate var(--t-feedback) var(--ease-out);
+  display: inline-block;
 }
-.atmos > * { position: relative; }
-/* ดาวหลายสี เป็นลายซ้ำ */
-.stars {
-  background-image:
-    radial-gradient(1.5px 1.5px at 20px 30px, #fff 50%, transparent 51%),
-    radial-gradient(1px 1px at 90px 120px, var(--lilac) 50%, transparent 51%),
-    radial-gradient(2px 2px at 160px 60px, var(--ember) 50%, transparent 51%),
-    radial-gradient(1px 1px at 230px 190px, #fff 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 300px 90px, var(--teal) 50%, transparent 51%),
-    radial-gradient(1px 1px at 40px 220px, var(--rose) 50%, transparent 51%),
-    radial-gradient(1px 1px at 330px 260px, #fff 50%, transparent 51%);
-  background-size: 360px 300px;
-}
-.atmos > .stars { position: absolute; inset: 0; opacity: .55; pointer-events: none; }
+.ln:hover { background-size: 100% 1px, 100% 1px; }
+.ln:active { color: var(--disc); }
 
-/* pop: การ์ดลอยขึ้นตอนชี้ ยุบตอนกด */
-.pop { transition: transform 200ms var(--ease-pop), box-shadow 200ms ease, border-color 200ms ease; }
-.pop:hover { transform: translateY(-4px) scale(1.015); border-color: var(--line-hi); box-shadow: 0 12px 32px rgba(123, 63, 255, .35); }
-.pop:active { transform: scale(.98); transition-duration: 90ms; }
-.zoom { transition: transform 400ms ease; }
-.pop:hover .zoom { transform: scale(1.06); }
-/* press: ปุ่มขยายตอนชี้ ยุบตอนกด */
-.press { transition: transform 160ms var(--ease-pop), filter 160ms ease; }
-.press:hover { transform: scale(1.05); filter: brightness(1.1); }
-.press:active { transform: scale(.94); transition-duration: 80ms; }
+.tag { display: inline-block; font-size: .875rem; color: var(--dust); }
+.dist { display: inline-block; padding: 2px 10px; border: 1px solid var(--edge); border-radius: var(--r-pill); font-size: .875rem; color: var(--blue); }
+.grid { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+
+/* pop: แถว/การ์ดเลื่อนไปขวา 6px ตอนชี้ */
+.pop { transition: transform var(--t-feedback) var(--ease-out), border-color var(--t-feedback) var(--ease-out); }
+.pop:hover { transform: translateX(6px); }
+.zoom { transition: transform var(--t-travel) var(--ease-expo); }
+.pop:hover .zoom { transform: scale(1.04); }
+.press { transition: transform var(--t-press) var(--ease-out); }
+.press:active { transform: scale(.96); }
+
+/* วงคลื่นตอนคลิก (สร้างโดย feel.js) */
+.ripple {
+  position: fixed; z-index: 100; pointer-events: none;
+  width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
+  border: 1px solid var(--disc);
+  animation: ripple var(--t-ripple) var(--ease-expo) forwards;
+}
+@keyframes ripple { from { opacity: .8; transform: scale(1); } to { opacity: 0; transform: scale(9); } }
 
 @media (prefers-reduced-motion: reduce) {
-  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-  .pop:hover, .pop:active, .pop:hover .zoom, .press:hover, .press:active { transform: none; }
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .pop:hover, .pop:hover .zoom, .press:active, .btn:active { transform: none; }
 }

@@ -43,8 +43,17 @@ describe("migrated files stay clean", () => {
 
 describe("theme tokens", () => {
   const css = readFileSync("src/styles/theme.css", "utf8");
-  it.each([["--bg", "#0e0830"], ["--line", "#3a2a7a"], ["--ember", "#ffb36b"], ["--rose", "#ff6fb5"], ["--r-md", "12px"]])(
+  it.each([["--void", "#07080b"], ["--plate", "#101217"], ["--edge", "#262a33"], ["--ink", "#ece6da"], ["--dust", "#9a9488"], ["--disc", "#e3a15c"], ["--on-disc", "#1a1206"], ["--blue", "#8fb0db"], ["--r-control", "2px"]])(
     "%s is %s", (k, v) => expect(css).toMatch(new RegExp(`${k}:\\s*${v}`)),
   );
-  it("reduced motion covers pop and press", () => expect(css).toMatch(/prefers-reduced-motion[\s\S]*\.pop[\s\S]*\.press/));
+  it("has no gradient text, glass blur or glow", () => {
+    expect(css).not.toMatch(/background-clip:\s*text/);
+    expect(css).not.toMatch(/backdrop-filter/);
+  });
+  it("reduced motion is handled", () => expect(css).toMatch(/prefers-reduced-motion/));
+});
+
+describe("nebula palette is gone", () => {
+  it.each(["#0e0830", "#3a2a7a", "#ff6fb5", "#7b5cff"])("%s flagged as old", (c) =>
+    expect(rules(`<style>a{color:${c}}</style>`)).toContain("oldColor"));
 });

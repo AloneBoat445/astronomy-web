@@ -54,12 +54,12 @@ import Base from "../../layouts/Base.astro";
 <style>
   .game { padding-block: 2rem 4rem; display: grid; grid-template-columns: 1fr 280px; gap: 1.2rem; }
   .back, .top { grid-column: 1 / -1; }
-  .back { color: var(--muted); text-decoration: none; font-size: .9rem; }
+  .back { color: var(--dust); text-decoration: none; font-size: .9rem; }
   .top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
   h1 { margin: 0; font-size: clamp(1.8rem, 4vw, 2.6rem); }
-  .hud { display: flex; gap: 1.4rem; font-family: var(--font-head); color: var(--muted); }
-  .hud b { color: var(--text); }
-  .lives { color: var(--danger); letter-spacing: .15em; }
+  .hud { display: flex; gap: 1.4rem; font-family: var(--font-head); color: var(--dust); }
+  .hud b { color: var(--ink); }
+  .lives { color: var(--red); letter-spacing: .15em; }
   .stage { position: relative; height: min(70vh, 620px); }
   canvas { width: 100%; height: 100%; display: block; }
   .type-input { position: absolute; opacity: 0; pointer-events: none; left: 0; bottom: 0; width: 1px; height: 1px; }
@@ -68,20 +68,20 @@ import Base from "../../layouts/Base.astro";
   .overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
     text-align: center; gap: .6rem; padding: 2rem; background: rgba(4, 5, 13, .78); backdrop-filter: blur(3px); }
   .overlay[hidden] { display: none; }
-  .overlay p { max-width: 42ch; color: var(--soft); margin: 0; }
+  .overlay p { max-width: 42ch; color: var(--dust); margin: 0; }
   .overlay h2 { margin: 0; font-size: 2rem; }
   .save-form { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: center; margin-top: .6rem; }
   .save-form[hidden] { display: none; }
-  .save-form input { padding: .65rem .9rem; border-radius: 999px; border: 1px solid var(--border);
-    background: var(--surface); color: var(--text); font: inherit; }
-  .ghost { background: transparent; border: 1px solid var(--border); }
+  .save-form input { padding: .65rem .9rem; border-radius: 999px; border: 1px solid var(--edge);
+    background: var(--plate); color: var(--ink); font: inherit; }
+  .ghost { background: transparent; border: 1px solid var(--edge); }
   .side { padding: 1.2rem 1.3rem; align-self: start; }
   .side h2 { font-size: 1.05rem; margin: 0 0 .6rem; }
   .board { margin: 0; padding-left: 1.4rem; min-width: 220px; text-align: left; }
   .board :global(li) { padding: .2rem 0; }
   .board :global(li span) { display: inline-block; min-width: 9ch; }
-  .board :global(li b) { float: right; color: var(--accent-2); }
-  .board :global(li.empty) { list-style: none; margin-left: -1.4rem; color: var(--muted); }
+  .board :global(li b) { float: right; color: var(--disc); }
+  .board :global(li.empty) { list-style: none; margin-left: -1.4rem; color: var(--dust); }
   .small { font-size: .82rem; }
   @media (max-width: 860px) { .game { grid-template-columns: 1fr; } }
 </style>

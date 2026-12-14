@@ -21,27 +21,26 @@ const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Spectral:ital,wght@0,600;0,700;1,600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Sans:wght@400;500&display=swap"
     />
   </head>
   <body class={fullscreen ? "fs" : undefined}>
     <Nav />
-    {fullscreen ? (
-      <main><slot /></main>
-    ) : (
-      <div class="atmos">
-        <div class="stars" aria-hidden="true"></div>
-        <main><slot /></main>
-        <footer class="foot">
-          <div class="wrap">
-            <p class="muted">
-              A personal portfolio project. Space data from NASA, JPL and The Space Devs.
-              <a href="/credits/">Credits</a>
-            </p>
-          </div>
-        </footer>
-      </div>
+    <main><slot /></main>
+    {!fullscreen && (
+      <footer class="foot">
+        <div class="wrap">
+          <p class="muted">
+            A personal portfolio project. Space data from NASA, JPL and The Space Devs.
+            <a class="ln" href="/credits/">Credits</a>
+          </p>
+        </div>
+      </footer>
     )}
+    <script>
+      import { initFeel } from "../lib/feel.js";
+      initFeel();
+    </script>
   </body>
 </html>
 
@@ -50,5 +49,5 @@ const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web
   /* เต็มจอ: ไม่มี footer ไม่มี scroll ของหน้า */
   :global(html.fs), :global(body.fs) { height: 100%; overflow: hidden; }
   body.fs main { min-height: 0; }
-  .foot { border-top: 1px solid var(--line); padding-block: 1.5rem; font-size: .875rem; }
+  .foot { border-top: 1px solid var(--edge); padding-block: 2.5rem; font-size: .875rem; }
 </style>

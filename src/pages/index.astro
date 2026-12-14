@@ -5,44 +5,74 @@ import ApodCard from "../components/ApodCard.astro";
 import TopicCard from "../components/TopicCard.astro";
 import { getCollection } from "astro:content";
 
-const topics = (await getCollection("topics")).sort((a, b) => a.data.order - b.data.order);
+const topics = (await getCollection("topics")).sort((a, b) => a.data.order - b.data.order).slice(0, 4);
 const news = (await getCollection("news")).sort((a, b) => b.data.date - a.data.date).slice(0, 3);
-const [first, ...rest] = topics.slice(0, 4);
-// สีหมวดของแต่ละการ์ด
-const TONES = ["ember", "lilac", "teal", "rose"];
 const fmt = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+// การเดินทางข้ามมาตราส่วน (ตัวเลขจริง ปัดเป็นเลขยกกำลังของเมตร)
+const steps = [
+  { e: 0, name: "You", size: "about 1.7 m tall", line: "Where every journey on this site starts.", href: null },
+  { e: 7, name: "Earth", size: "12,742 km across", line: "About 7.5 million of you, end to end, reach across it.", href: "/map/" },
+  { e: 13, name: "Solar System", size: "about 60 AU across, to Neptune's orbit", line: "Earth is now too small to draw: a dot inside a dot.", href: "/map/" },
+  { e: 16, name: "Proxima Centauri", size: "4.24 light-years from the Sun", line: "The nearest star. Its light left when you were a few years younger.", href: "/map/" },
+  { e: 21, name: "The Milky Way", size: "about 100,000 light-years across", line: "A few hundred billion stars. The Sun is one of them.", href: "/scale/" },
+  { e: 24, name: "Laniakea", size: "about 520 million light-years across", line: "Our galaxy's home supercluster: 100,000 galaxies flowing the same way.", href: "/explore/laniakea/" },
+];
 ---
 <Base title="Astronomy Web">
   <Hero />
-  <section class="wrap">
-    <ApodCard />
+
+  <section id="journey" class="journey" aria-labelledby="journey-h">
+    <div class="wrap jhead">
+      <h2 id="journey-h">Zoom out, one power of ten at a time</h2>
+      <p class="muted">Keep scrolling. Each step is the last one shrunk to a point.</p>
+    </div>
+    <div class="jview">
+      <ol class="track">
+        {steps.map((s, i) => (
+          <li class="step">
+            <div class="orb" aria-hidden="true">
+              <span class="ring"></span>
+              {i > 0 && <span class="prev"><i></i><small>{steps[i - 1].name}</small></span>}
+            </div>
+            <p class="exp">10<sup>{s.e}</sup> m</p>
+            <h3>{s.name}</h3>
+            <p class="size dist">{s.size}</p>
+            <p class="line">{s.line}</p>
+            {s.href && <a class="ln" href={s.href}>{s.e < 21 ? "Fly there on the map" : "Read more"}</a>}
+          </li>
+        ))}
+      </ol>
+    </div>
+    <div class="wrap jbar" aria-hidden="true"><span class="fill"></span></div>
   </section>
+
   <section class="wrap">
     <div class="head">
       <h2>Topics</h2>
-      <a href="/explore/">See all topics</a>
+      <a class="ln" href="/explore/">See all topics</a>
     </div>
-    <div class="topics">
-      {first && (
-        <TopicCard feature href={`/explore/${first.id}/`} cover={first.data.cover} tag={first.data.category} title={first.data.title} summary={first.data.summary} tone={TONES[0]} />
-      )}
-      <div class="stack">
-        {rest.map((t, i) => (
-          <TopicCard href={`/explore/${t.id}/`} cover={t.data.cover} tag={t.data.category} title={t.data.title} summary={t.data.summary} tone={TONES[(i + 1) % TONES.length]} />
-        ))}
-      </div>
+    <div class="rows">
+      {topics.map((t) => (
+        <TopicCard href={`/explore/${t.id}/`} cover={t.data.cover} tag={t.data.category} title={t.data.title} summary={t.data.summary} />
+      ))}
     </div>
   </section>
+
+  <section class="wrap">
+    <ApodCard />
+  </section>
+
   <section class="wrap duo">
-    <div class="panel news">
+    <div class="news">
       <div class="head">
         <h2>News</h2>
-        <a href="/news/">All news</a>
+        <a class="ln" href="/news/">All news</a>
       </div>
       <ul>
         {news.map((n) => (
           <li>
-            <a href={`/news/${n.id}/`}>
+            <a class="pop" href={`/news/${n.id}/`}>
               <time datetime={n.data.date.toISOString().slice(0, 10)}>{fmt(n.data.date)}</time>
               <span>{n.data.title}</span>
             </a>
@@ -50,44 +80,112 @@ const fmt = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short
         ))}
       </ul>
     </div>
-    <div class="game">
-      <div class="stars" aria-hidden="true"></div>
-      <div class="gbody">
-        <h2>Meteor Typing</h2>
-        <p>Type the word on each falling meteor before it hits. How long can you defend the planet?</p>
-        <a class="btn ghost press" href="/games/meteor/">Play Meteor Typing</a>
-      </div>
+    <div class="panel game">
+      <h2>Meteor Typing</h2>
+      <p>Type the word on each falling meteor before it hits. How long can you defend the planet?</p>
+      <a class="btn" href="/games/meteor/">Play Meteor Typing</a>
     </div>
   </section>
 </Base>
 
+<script>
+  import gsap from "gsap";
+  import { ScrollTrigger } from "gsap/ScrollTrigger";
+  gsap.registerPlugin(ScrollTrigger);
+
+  // การเดินทางข้ามมาตราส่วน: เลื่อนลง = ภาพไปด้านข้าง (จอกว้าง + ไม่ลดการเคลื่อนไหว)
+  const mm = gsap.matchMedia();
+  mm.add("(min-width: 761px) and (prefers-reduced-motion: no-preference)", () => {
+    const sec = document.querySelector(".journey");
+    const track = sec.querySelector(".track");
+    // ระยะเลื่อน = ความยาวแถบ + ขอบขวา − ความกว้างจอ
+    const dist = () => track.scrollWidth + parseFloat(getComputedStyle(track).paddingLeft) - document.documentElement.clientWidth;
+
+    // scroll-linked: ease none + scrub 0.8 (ความหนักมาจากการตามช้ากว่านิ้วเล็กน้อย)
+    const move = gsap.to(track, {
+      x: () => -dist(),
+      ease: "none",
+      scrollTrigger: {
+        trigger: sec,
+        pin: true,
+        scrub: 0.8,
+        end: () => "+=" + dist(),
+        invalidateOnRefresh: true,
+      },
+    });
+    gsap.to(".jbar .fill", { scaleX: 1, ease: "none", scrollTrigger: { trigger: sec, start: "top top", end: () => "+=" + dist(), scrub: 0.8 } });
+
+    // แต่ละขั้น: วงของขั้นก่อนหน้าหดเป็นจุด
+    for (const step of sec.querySelectorAll(".step")) {
+      const prev = step.querySelector(".prev i");
+      if (!prev) continue;
+      gsap.fromTo(prev, { scale: 6 }, {
+        scale: 1, ease: "none",
+        scrollTrigger: { trigger: step, containerAnimation: move, start: "left 100%", end: "left 70%", scrub: true },
+      });
+    }
+  });
+</script>
+
 <style>
-  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1.5rem; margin-bottom: 1.25rem; }
-  .head h2 { font-size: 2.4rem; margin: 0; }
-  .head a { font-weight: 700; text-underline-offset: 4px; }
-  .topics { display: flex; flex-wrap: wrap; gap: 1.25rem; }
-  .topics > :global(.feature), .stack { flex: 1 1 440px; min-width: 0; }
-  .stack { display: flex; flex-direction: column; gap: .75rem; }
-  .stack > :global(.row) { flex: 1; }
-
-  .duo { display: flex; flex-wrap: wrap; gap: 1.25rem; padding-top: 0; }
-  .news { flex: 3 1 460px; min-width: 0; padding: 1.5rem 1.75rem; }
-  .news .head h2 { font-size: 1.6rem; }
-  .news ul { list-style: none; margin: 0; padding: 0; }
-  .news li + li { border-top: 1px solid var(--line); }
-  .news li a { display: flex; gap: 1.25rem; padding: .9rem 0; color: var(--text); text-decoration: none; }
-  .news time { flex: none; width: 6.5rem; color: var(--muted); font-size: .875rem; padding-top: .2rem; }
-  .news span { font-family: var(--font-head); font-size: 1.2rem; line-height: 1.35; }
-  .news li a:hover span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-
-  /* กล่องเกม: พื้นเนบิวลาของตัวเอง + ดาวเคราะห์เรืองแสง */
-  .game {
-    flex: 2 1 320px; min-width: 0; position: relative; overflow: hidden;
-    border-radius: var(--r-lg); border: 1px solid var(--line-hi); padding: 1.75rem;
-    background: var(--nebula-card);
+  /* ---- การเดินทางข้ามมาตราส่วน ---- */
+  .journey { padding-block: 5rem 3rem; overflow: hidden; }
+  .jhead { margin-bottom: 3rem; }
+  .jhead h2 { margin: 0 0 .5rem; max-width: 18em; }
+  .jhead p { margin: 0; }
+  .jview { overflow: hidden; }
+  .track {
+    display: flex; gap: clamp(3rem, 6vw, 6rem);
+    list-style: none; margin: 0; padding: 0 var(--gutter);
+    width: max-content;
   }
-  .game .stars { position: absolute; inset: 0; opacity: .7; }
-  .gbody { position: relative; max-width: 22em; }
-  .game h2 { font-size: 1.6rem; margin: 0 0 .5rem; }
-  .game p { margin: 0 0 1.25rem; color: var(--text); }
+  .step { width: min(360px, 80vw); display: grid; align-content: start; gap: .5rem; }
+  .orb { position: relative; width: 200px; height: 200px; margin-bottom: 1.5rem; }
+  .ring { position: absolute; inset: 0; border: 1px solid var(--edge); border-radius: 50%; }
+  .prev { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; gap: .5rem; }
+  .prev i { display: block; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--disc); }
+  .prev small { color: var(--dust); font-size: .875rem; white-space: nowrap; }
+  .step:first-child .ring { border-color: var(--blue); }
+  .exp { margin: 0; font: 700 2.25rem/1 var(--font-head); color: var(--ink); }
+  .exp sup { font-size: .55em; }
+  .step h3 { margin: .25rem 0 0; }
+  .size { justify-self: start; margin: .25rem 0; }
+  .line { margin: .25rem 0 .75rem; color: var(--dust); }
+  .step .ln { justify-self: start; }
+  .jbar { height: 1px; background: var(--edge); margin-top: 3rem; position: relative; }
+  .fill { position: absolute; inset: 0; background: var(--blue); transform: scaleX(0); transform-origin: left; }
+
+  /* จอแคบ หรือ ลดการเคลื่อนไหว: เป็นรายการแนวตั้งธรรมดา */
+  @media (max-width: 760px) {
+    .journey { padding-top: 3rem; }
+    .track { flex-direction: column; width: auto; gap: 3rem; }
+    .step { width: auto; }
+    .orb { width: 120px; height: 120px; }
+    .jbar { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .track { flex-direction: column; width: auto; gap: 3rem; }
+    .step { width: auto; }
+    .jbar { display: none; }
+  }
+
+  /* ---- ส่วนอื่น ---- */
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1.5rem; margin-bottom: 1.5rem; }
+  .head h2 { margin: 0; }
+  .rows { border-bottom: 1px solid var(--edge); }
+
+  .duo { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: clamp(2rem, 5vw, 4rem); align-items: start; }
+  .news ul { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--edge); }
+  .news li a { display: flex; gap: 1.5rem; padding: 1.125rem 0; border-top: 1px solid var(--edge); color: var(--ink); text-decoration: none; }
+  .news time { flex: none; width: 7rem; color: var(--dust); font-size: .875rem; padding-top: .2rem; }
+  .news span { font: 600 1.125rem/1.35 var(--font-head); transition: color var(--t-feedback) var(--ease-out); }
+  .news li a:hover { border-top-color: var(--disc); }
+  .news li a:hover span { color: var(--disc); }
+  .game { padding: 2rem; }
+  .game h2 { font-size: 1.375rem; margin: 0 0 .5rem; }
+  .game p { margin: 0 0 1.5rem; color: var(--dust); }
+  @media (max-width: 760px) {
+    .duo { grid-template-columns: 1fr; }
+    .news li a { flex-direction: column; gap: .25rem; }
+  }
 </style>

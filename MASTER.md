@@ -36,6 +36,7 @@ feedback is fast (120–180ms).
 The one motion: the home scale journey. Trigger: vertical scroll; the section pins and the steps
 (Earth 10^7 m → Solar System 10^13 m → Milky Way 10^21 m → Laniakea 10^24 m) travel sideways.
 At rest it shows the first step. Reduced motion: the steps sit as a normal vertical list, no pin.
+Revised after LOAD (accepted 2026-12-14): the pinned scroll tween uses `ease: "none"` with `scrub: 0.8` (the weight comes from the scrub lag) - gsap and motion-principles: scroll-synced motion is linear and maps 1:1 to input. 800ms expo out stays for moves that are not scroll-linked.
 
 ## Tokens
 
