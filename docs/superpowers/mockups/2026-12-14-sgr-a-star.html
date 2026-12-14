@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Sagittarius A*</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/500.css">
+<style>
+  :root{--void:#07080b;--plate:#101217;--edge:#262a33;--ink:#ece6da;--dust:#9a9488;--disc:#e3a15c;--on-disc:#1a1206;--blue:#8fb0db;--r-pill:999px;--r-control:2px}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--void);color:var(--ink);font:400 14px/1.45 "IBM Plex Sans",system-ui,sans-serif;overflow:hidden}
+  .ttl{font-family:Archivo,system-ui,sans-serif;font-weight:700}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}
+  canvas#c:active{cursor:grabbing}
+  #labels{position:fixed;inset:0;pointer-events:none}
+  .lb{position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;font-size:12.5px;color:rgba(236,230,218,.86);text-shadow:0 0 6px rgba(7,8,11,.9);white-space:nowrap;transition:opacity .3s}
+  .lb::before{content:"";width:7px;height:7px;border:1.5px solid currentColor;border-radius:50%;flex:none;margin-left:-4px}
+  .lb.bh{color:var(--disc);font-weight:500}
+  .lb.bh::before{display:none}
+  button{font:inherit;color:inherit;cursor:pointer}
+  .nav2{position:fixed;top:0;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;z-index:10;background:linear-gradient(var(--void),rgba(7,8,11,0));opacity:.55;transition:opacity .16s cubic-bezier(.25,.46,.45,.94)}
+  .nav2:hover{opacity:1}
+  .nav2 .brand{display:flex;gap:8px;align-items:center;font-size:15px}
+  .nav2 .brand i{width:11px;height:11px;border:2px solid var(--disc);border-radius:50%}
+  .nav2 ul{display:flex;gap:22px;list-style:none;margin:0;padding:0;color:var(--dust);font-size:13px}
+  .nav2 li.cur{color:var(--ink)}
+  .sbtn{position:fixed;top:64px;left:20px;z-index:10;display:flex;align-items:center;gap:8px;padding:8px 14px 8px 12px;background:rgba(16,18,23,.72);border:1px solid var(--edge);border-radius:var(--r-pill);color:var(--dust);transition:color .16s,border-color .16s}
+  .sbtn:hover{color:var(--ink);border-color:var(--disc)}
+  .sbtn kbd{font:500 11px "IBM Plex Sans";border:1px solid var(--edge);border-radius:var(--r-control);padding:0 5px;color:var(--dust)}
+  .crumb{position:fixed;top:110px;left:22px;z-index:10;font-size:12px;color:var(--dust)}
+  .crumb b{color:var(--ink);font-weight:500}
+  .where{position:fixed;left:20px;bottom:20px;z-index:10;width:250px;background:rgba(16,18,23,.78);border:1px solid var(--edge)}
+  .where .top{padding:12px 14px 10px}
+  .where .k{font-size:11px;color:var(--dust)}
+  .where .v{font-family:Archivo;font-size:28px;line-height:1.1;margin:2px 0}
+  .where .s{font-size:12px;color:var(--dust)}
+  .where .sc{display:flex;justify-content:space-between;align-items:center;width:100%;padding:9px 14px;border:0;border-top:1px solid var(--edge);background:transparent;font-size:12px;color:var(--blue)}
+  .where .sc em{font-style:normal;color:var(--dust)}
+  .card{position:fixed;top:64px;right:20px;z-index:10;width:300px;padding:16px 18px;background:rgba(16,18,23,.82);border:1px solid var(--edge)}
+  .card .tag{font-size:11px;color:var(--dust)}
+  .card h2{margin:2px 0 10px;font-size:22px}
+  .card dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0 0 12px;font-size:13px}
+  .card dt{color:var(--dust)} .card dd{margin:0}
+  .card p{margin:0 0 8px;font-size:13px;color:rgba(236,230,218,.86)}
+  .card .src{font-size:11px;color:var(--dust)}
+  .card .src a{color:var(--blue)}
+  .card .x{position:absolute;top:10px;right:12px;border:0;background:none;color:var(--dust);font-size:18px}
+  #cmp{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:50;display:flex;gap:6px;align-items:center;padding:6px;background:rgba(16,18,23,.92);border:1px solid var(--edge);border-radius:var(--r-pill)}
+  #cmp button{border:1px solid var(--edge);background:transparent;border-radius:var(--r-pill);padding:6px 14px;transition:background .16s cubic-bezier(.25,.46,.45,.94),color .16s}
+  #cmp button[aria-pressed="true"]{background:var(--disc);color:var(--on-disc);border-color:var(--disc)}
+  #fps{font-size:12px;color:var(--dust);padding:0 8px;min-width:58px;text-align:right}
+  .hint{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);font-size:12px;color:var(--dust);z-index:10}
+  @media (max-width:760px){.card{top:auto;bottom:150px;left:12px;right:12px;width:auto}.nav2 ul{display:none}.where{bottom:12px;left:12px;width:auto;right:12px}#cmp{bottom:auto;top:12px}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<nav class="nav2"><div class="brand ttl"><i></i>Astronomy Web</div><ul><li>Home</li><li>Explore</li><li class="cur">Map</li><li>News</li><li>Games</li><li>About</li></ul></nav>
+<button class="sbtn" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Find a planet, star or galaxy <kbd>/</kbd></button>
+<div class="crumb">Milky Way › <b>Sagittarius A*</b></div>
+<aside class="card" id="card">
+  <button class="x" type="button" aria-label="Close" onclick="this.parentNode.hidden=true">×</button>
+  <div class="tag">Black hole · centre of the Milky Way</div>
+  <h2 class="ttl">Sagittarius A*</h2>
+  <dl><dt>From the Sun</dt><dd>≈ 26,700 light-years</dd><dt>Mass</dt><dd>≈ 4.15 million Suns</dd></dl>
+  <p>The supermassive black hole at the centre of our galaxy. Stars like S2 race around it in orbits that take only a few years.</p>
+  <p>Its glowing ring was first imaged by the Event Horizon Telescope in 2022.</p>
+  <div class="src">Sources: <a href="https://arxiv.org/abs/1904.05721">GRAVITY Collaboration 2019</a>, <a href="https://eventhorizontelescope.org/">EHT</a></div>
+</aside>
+<div class="where">
+  <div class="top"><div class="k">Distance to Sagittarius A*</div><div class="v" id="dv">2.4 AU</div><div class="s">About 30 times the size of its event horizon</div></div>
+  <button class="sc" type="button">Galactic scale <em>Change scale ⌃</em></button>
+</div>
+<div class="hint">Drag to look around the black hole</div>
+<div id="cmp"><button type="button" id="bl" aria-pressed="true">Bloom</button><button type="button" id="cd" aria-pressed="true">Card</button><span id="fps">— fps</span></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const FRAG = `// หลุมดำแบบ Schwarzschild (ประมาณ) : แสงโค้งรอบหลุมดำ + จานพอกพูนมวล
+// หน่วย: รัศมีชวาร์ซชิลด์ = 1
+precision highp float;
+
+uniform vec2 uRes;      // ขนาด canvas (px)
+uniform float uTime;    // เวลา (วินาที)
+uniform int uSteps;     // จำนวนก้าวสูงสุดของแสง
+uniform vec2 uMouse;    // ตำแหน่งเมาส์ -1..1
+uniform vec2 uShift;    // เลื่อนตำแหน่งหลุมดำบนจอ (x ขวา, y ขึ้น)
+uniform vec3 uLens;     // เลนส์ที่เมาส์: x,y = พิกเซลบน canvas, z = ความแรง 0..1
+
+out vec4 outColor;
+
+const int MAX_STEPS = 400;
+const float R_IN = 1.95;   // ขอบในของจาน
+const float R_OUT = 12.0; // ขอบนอกของจาน
+
+// ---------- noise ----------
+float hash(vec3 p) {
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float noise(vec3 x) {
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x),
+        mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x),
+        mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y),
+    f.z);
+}
+
+float fbm(vec3 p) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 5; i++) {
+    s += a * noise(p);
+    p = p * 2.03 + 1.7;
+    a *= 0.5;
+  }
+  return s;
+}
+
+// ---------- ฉากหลัง: ใจกลางทางช้างเผือก ----------
+uniform vec3 uS[4];   // ทิศดาว S (โคจรรอบหลุมดำ)
+vec3 stars(vec3 d) {
+  vec3 col = vec3(0.0);
+  for (int l = 0; l < 4; l++) {
+    float sc = 38.0 + float(l) * 48.0;
+    vec3 id = floor(d * sc);
+    float h = hash(id + float(l) * 13.1);
+    if (h > 0.90) {
+      vec3 s = normalize(id + 0.5 + (vec3(hash(id + 1.3), hash(id + 2.9), hash(id + 5.1)) - 0.5) * 0.6);
+      float ang = (1.0 - dot(d, s)) * sc * sc;
+      float b = exp(-ang * 1100.0) * pow((h - 0.90) / 0.10, 2.0);
+      vec3 tint = mix(vec3(1.0, 0.62, 0.32), vec3(1.0, 0.86, 0.68), hash(id + 3.7));
+      tint = mix(tint, vec3(0.75, 0.82, 1.0), step(0.93, hash(id + 8.1)));
+      col += b * tint * (1.25 - float(l) * 0.22);
+    }
+  }
+  // หมอกฝุ่นสีน้ำตาลส้ม + เลนฝุ่นมืด
+  float f = fbm(d * 2.2 + 3.0);
+  float lane = smoothstep(0.35, 0.75, fbm(d * 3.4 + 11.0));
+  col += vec3(0.05, 0.016, 0.005) * pow(f, 1.6) * (1.0 - 0.75 * lane);
+  col *= 1.0 - 0.55 * lane;
+  // ดาว S: สว่างฟ้าขาว
+  for (int i = 0; i < 4; i++) {
+    float a = 1.0 - dot(d, normalize(uS[i]));
+    col += vec3(0.8, 0.88, 1.0) * (exp(-a * 9e4) * 6.0 + exp(-a * 2.5e3) * 0.25);
+  }
+  return col;
+}
+
+// ---------- จานพอกพูนมวล ----------
+vec4 disk(vec3 p, float r, vec3 rayDir) {
+  float ang = atan(p.z, p.x);
+  float omega = 0.9 * pow(r, -1.5);          // หมุนแบบเคปเลอร์ วงในเร็วกว่า
+  float a2 = ang - uTime * omega * 6.0;
+  // ลายก๊าซ: ยืดตามแนวการหมุน + ก้อนเมฆ
+  vec3 q = vec3(cos(a2) * r, sin(a2) * r, r * 0.9);
+  float n = fbm(q * 0.55);
+  float clump = fbm(vec3(cos(a2) * r * 0.35, sin(a2) * r * 0.35, r * 0.9) + 7.0);
+  float streak = 0.45 + 0.95 * n * (0.6 + 0.8 * clump);
+
+  // ความสว่างตามรัศมี + ขอบนุ่ม
+  float x = R_IN / r;
+  float prof = pow(x, 1.6) * (1.0 - 0.5 * sqrt(x));
+  float edge = smoothstep(R_IN, R_IN + 0.5, r) * (1.0 - smoothstep(R_OUT - 4.5, R_OUT, r));
+  float I = prof * edge * streak * 2.1;
+
+  // Doppler beaming: ฝั่งที่วิ่งเข้าหากล้องสว่างกว่า
+  vec3 vdir = normalize(vec3(-p.z, 0.0, p.x));
+  float v = clamp(sqrt(0.5 / r), 0.0, 0.7);
+  float g = 1.0 / ((1.0 / sqrt(1.0 - v * v)) * (1.0 - v * dot(vdir, -rayDir)));
+  I *= mix(1.0, pow(g, 3.0), 0.45);
+
+  // สี: ส้มแดง (เย็น) -> ส้มทอง -> ขาวร้อน
+  float heat = clamp(I * 0.32, 0.0, 1.4);
+  vec3 col = mix(vec3(0.7, 0.07, 0.01), vec3(1.0, 0.3, 0.05), smoothstep(0.0, 0.5, heat));
+  col = mix(col, vec3(1.0, 0.78, 0.5), smoothstep(0.5, 1.2, heat));
+
+  float alpha = clamp(I * 1.1, 0.0, 1.0) * 0.95;
+  return vec4(col * I, alpha);
+}
+
+// ---------- กล้อง ----------
+mat3 lookAt(vec3 ro, vec3 ta) {
+  vec3 f = normalize(ta - ro);
+  vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
+  vec3 u = cross(r, f);
+  return mat3(r, u, f);
+}
+
+void main() {
+  // ขนาดหลุมดำอิงความกว้าง: จอแนวตั้งซูมออก, จอสูงเกิน 16:9 ไม่ขยาย
+  float base = uRes.x < uRes.y ? uRes.x * 0.85 : min(uRes.y, uRes.x * 0.5625);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / base;
+  uv -= uShift;
+
+  // เมาส์เป็นมวลเล็ก ๆ: ดัดแสงรอบตัว (เลนส์ความโน้มถ่วงแบบย่อ)
+  vec2 lp = (uLens.xy - 0.5 * uRes) / base - uShift;
+  vec2 dp = uv - lp;
+  float d2 = dot(dp, dp);
+  uv -= uLens.z * 0.0016 * dp / (d2 + 0.0009);
+
+  float az = 0.55 + uTime * 0.01 + uMouse.x;
+  float el = clamp(0.42 + uMouse.y, 0.06, 1.3);   // มองเฉียงลงมา (ต่างจากหน้าแรกที่มองแนวจาน)
+  float dist = 30.0;
+  vec3 ro = dist * vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az));
+  vec3 rd = lookAt(ro, vec3(0.0)) * normalize(vec3(uv, 2.2));
+
+  vec3 pos = ro;
+  vec3 vel = rd;
+  float h2 = dot(cross(pos, vel), cross(pos, vel));
+  vec3 col = vec3(0.0);
+  float alpha = 0.0;
+  float rmin = 1e9;
+  bool captured = false;
+
+  for (int i = 0; i < MAX_STEPS; i++) {
+    if (i >= uSteps) break;
+    float r = length(pos);
+    if (r < 1.0) { captured = true; break; }
+    rmin = min(rmin, r);
+    float dt = clamp(0.08 * (r - 0.9), 0.015, 1.2);
+    vec3 prev = pos;
+    vel += -1.5 * h2 * pos / pow(r, 5.0) * dt;  // สมการโค้งของแสง
+    pos += vel * dt;
+
+    // แสงตัดผ่านระนาบจาน (y = 0)
+    if (prev.y * pos.y < 0.0) {
+      vec3 hit = mix(prev, pos, prev.y / (prev.y - pos.y));
+      float hr = length(hit.xz);
+      if (hr > R_IN && hr < R_OUT) {
+        vec4 d = disk(hit, hr, normalize(vel));
+        col += (1.0 - alpha) * d.rgb;
+        alpha += (1.0 - alpha) * d.a;
+        if (alpha > 0.98) break;
+      }
+    }
+    if (r > 45.0 && dot(pos, vel) > 0.0) break;   // หลุดออกไปแล้ว
+  }
+
+  if (!captured) col += (1.0 - alpha) * stars(normalize(vel));
+
+  // วงแหวนโฟตอนเรืองแสงบาง ๆ
+  float ring = exp(-pow((rmin - 1.5) * 9.0, 2.0));
+  col += vec3(1.0, 0.6, 0.3) * ring * 0.5 * (1.0 - alpha);
+
+  // tone map + vignette
+  col = 1.0 - exp(-col * 1.45);
+  col *= 1.0 - 0.35 * dot(uv * 0.9, uv * 0.9);
+  // เอาต์พุตเป็น linear (OutputPass แปลง sRGB ให้)
+  outColor = vec4(col, 1.0);
+}
+`;
+const VERT = `in vec3 position; void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const cvs = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: false });
+const SCALE = 0.75; // เรนเดอร์ที่ 75% แล้วขยาย (ประหยัดแรง)
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * SCALE);
+renderer.setSize(innerWidth, innerHeight);
+const scene = new THREE.Scene(), cam = new THREE.Camera();
+const S = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+const U = { uRes: { value: new THREE.Vector2() }, uTime: { value: 0 }, uSteps: { value: 260 }, uMouse: { value: new THREE.Vector2() },
+  uShift: { value: new THREE.Vector2(-0.12, 0) }, uLens: { value: new THREE.Vector3() }, uS: { value: S } };
+const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG, uniforms: U, depthTest: false });
+scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+const comp = new EffectComposer(renderer);
+comp.addPass(new RenderPass(scene, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.32, 0.7);
+comp.addPass(bloom); comp.addPass(new OutputPass());
+let useBloom = true;
+const size = () => { renderer.setSize(innerWidth, innerHeight); comp.setSize(innerWidth, innerHeight); renderer.getDrawingBufferSize(U.uRes.value);
+  const narrow = innerWidth < 760; U.uShift.value.set(narrow ? 0 : -0.12, narrow ? 0.12 : 0); };
+addEventListener("resize", size); size();
+
+// ลากเพื่อหมุนมุมมอง
+let drag = null; const look = { x: 0, y: 0 }, aim = { x: 0, y: 0 };
+cvs.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, ax: aim.x, ay: aim.y }; cvs.setPointerCapture(e.pointerId); });
+cvs.addEventListener("pointermove", (e) => { if (!drag) return; aim.x = drag.ax + (e.clientX - drag.x) * 0.005; aim.y = Math.max(-0.36, Math.min(0.85, drag.ay + (e.clientY - drag.y) * 0.004)); });
+addEventListener("pointerup", () => (drag = null));
+
+// ดาว S: วงโคจรเอียง ๆ รอบหลุมดำ (ภาพประกอบ ไม่ใช่ตามจริง)
+const ORB = [
+  { n: "S2", a: 55, e: 0.5, inc: 1.1, node: 0.4, w: 0.09, p: 0.3 },
+  { n: "S14", a: 70, e: 0.3, inc: 0.4, node: 2.2, w: 0.06, p: 2.1 },
+  { n: "S29", a: 42, e: 0.4, inc: 1.6, node: 4.0, w: 0.11, p: 4.0 },
+  { n: "S62", a: 85, e: 0.2, inc: 0.8, node: 5.1, w: 0.05, p: 5.3 },
+];
+function orbitPos(o, t, out) {
+  const M = o.p + t * o.w; const r = o.a * (1 - o.e * Math.cos(M)), th = M;
+  const x = r * Math.cos(th), z = r * Math.sin(th);
+  const y1 = z * Math.sin(o.inc), z1 = z * Math.cos(o.inc);
+  return out.set(x * Math.cos(o.node) - z1 * Math.sin(o.node), y1, x * Math.sin(o.node) + z1 * Math.cos(o.node));
+}
+
+// ป้ายชื่อ: ใช้กล้องเดียวกับ shader
+const lw = document.getElementById("labels");
+const L = [{ n: "Sagittarius A*", cls: "bh", dir: null }, ...ORB.map((o) => ({ n: o.n, o }))];
+L.forEach((l) => { l.el = document.createElement("div"); l.el.className = "lb " + (l.cls || ""); l.el.textContent = l.n; lw.appendChild(l.el); });
+const ro = new THREE.Vector3(), f = new THREE.Vector3(), rr = new THREE.Vector3(), u = new THREE.Vector3(), d = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+function project(dir) {
+  const z = dir.dot(f); if (z <= 0) return null;
+  const W = innerWidth, H = innerHeight, base = W < H ? W * 0.85 : Math.min(H, W * 0.5625);
+  const ux = dir.dot(rr) / z * 2.2 + U.uShift.value.x, uy = dir.dot(u) / z * 2.2 + U.uShift.value.y;
+  return [W / 2 + ux * base, H / 2 - uy * base];
+}
+
+const bl = document.getElementById("bl"); bl.onclick = () => { useBloom = !useBloom; bl.setAttribute("aria-pressed", useBloom); };
+const cd = document.getElementById("cd"), card = document.getElementById("card");
+cd.onclick = () => { card.hidden = !card.hidden; cd.setAttribute("aria-pressed", !card.hidden); };
+const fpsEl = document.getElementById("fps"); let fr = 0, t0 = performance.now(), last = performance.now(), T = 0;
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!reduced) T += dt;
+  look.x += (aim.x - look.x) * 0.08; look.y += (aim.y - look.y) * 0.08;
+  U.uTime.value = T; U.uMouse.value.set(look.x, look.y);
+  // กล้องแบบเดียวกับ shader
+  const az = 0.55 + T * 0.01 + look.x, el = Math.max(0.06, Math.min(1.3, 0.42 + look.y));
+  ro.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)).multiplyScalar(30);
+  f.copy(ro).negate().normalize(); rr.crossVectors(f, up).normalize(); u.crossVectors(rr, f);
+  ORB.forEach((o, i) => { orbitPos(o, T, S[i]); S[i].sub(ro).normalize(); });
+  for (const l of L) {
+    const p = l.o ? project(S[ORB.indexOf(l.o)]) : project(f);
+    if (!p) { l.el.style.opacity = 0; continue; }
+    l.el.style.opacity = 1;
+    const dx = l.o ? 9 : 150, dy = l.o ? -9 : -150;
+    l.el.style.transform = `translate(${(p[0] + dx) | 0}px,${(p[1] + dy) | 0}px)`;
+  }
+  useBloom ? comp.render() : renderer.render(scene, cam);
+  fr++; if (now - t0 > 1000) { fpsEl.textContent = Math.round(fr * 1000 / (now - t0)) + " fps"; fr = 0; t0 = now; }
+});
+</script>
+</body>
+</html>
