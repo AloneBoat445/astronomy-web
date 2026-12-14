@@ -17,7 +17,7 @@ Redesign mode: replaces the whole visual layer, previous tokens included.
   overlapping; headline ~40px; nav collapses to one menu button; ruler shows 3 marks; 24px side
   gutters; generous vertical rhythm. Nothing overflows or crowds at 390px.
 
-Allowed patterns: the live black-hole render looping in the hero; a starfield behind the hero only;
+Allowed patterns: the live black-hole render looping in the hero; a faint starfield behind every page (fixed, moves only with scroll and pointer parallax; user request 2026-12-14); hand-drawn objects in the scale journey (Earth, Solar System, Proxima Centauri, Milky Way, Laniakea);
 tabular figures for distances; one ripple ring per click; magnetic pull up to 6px; pinned
 horizontal scroll on the home scale journey.
 Forbidden: glass blur, gradient text, neon/glow shadows, fade-up on every section, bounce,

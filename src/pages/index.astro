@@ -11,12 +11,12 @@ const fmt = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short
 
 // การเดินทางข้ามมาตราส่วน (ตัวเลขจริง ปัดเป็นเลขยกกำลังของเมตร)
 const steps = [
-  { e: 0, name: "You", size: "about 1.7 m tall", line: "Where every journey on this site starts.", href: null },
-  { e: 7, name: "Earth", size: "12,742 km across", line: "About 7.5 million of you, end to end, reach across it.", href: "/map/" },
-  { e: 13, name: "Solar System", size: "about 60 AU across, to Neptune's orbit", line: "Earth is now too small to draw: a dot inside a dot.", href: "/map/" },
-  { e: 16, name: "Proxima Centauri", size: "4.24 light-years from the Sun", line: "The nearest star. Its light left when you were a few years younger.", href: "/map/" },
-  { e: 21, name: "The Milky Way", size: "about 100,000 light-years across", line: "A few hundred billion stars. The Sun is one of them.", href: "/scale/" },
-  { e: 24, name: "Laniakea", size: "about 520 million light-years across", line: "Our galaxy's home supercluster: 100,000 galaxies flowing the same way.", href: "/explore/laniakea/" },
+  { e: 0, kind: "you", name: "You", size: "about 1.7 m tall", line: "Where every journey on this site starts.", href: null },
+  { e: 7, kind: "earth", name: "Earth", size: "12,742 km across", line: "About 7.5 million of you, end to end, reach across it.", href: "/map/" },
+  { e: 13, kind: "solar", name: "Solar System", size: "about 60 AU across, to Neptune's orbit", line: "Earth is now too small to draw: a dot inside a dot.", href: "/map/" },
+  { e: 16, kind: "proxima", name: "Proxima Centauri", size: "4.24 light-years from the Sun", line: "The nearest star. Its light left when you were a few years younger.", href: "/map/" },
+  { e: 21, kind: "milkyway", name: "The Milky Way", size: "about 100,000 light-years across", line: "A few hundred billion stars. The Sun is one of them.", href: "/scale/" },
+  { e: 24, kind: "laniakea", name: "Laniakea", size: "about 520 million light-years across", line: "Our galaxy's home supercluster: 100,000 galaxies flowing the same way.", href: "/explore/laniakea/" },
 ];
 ---
 <Base title="Astronomy Web">
@@ -31,10 +31,7 @@ const steps = [
       <ol class="track">
         {steps.map((s, i) => (
           <li class="step">
-            <div class="orb" aria-hidden="true">
-              <span class="ring"></span>
-              {i > 0 && <span class="prev"><i></i><small>{steps[i - 1].name}</small></span>}
-            </div>
+            <div class="orb" aria-hidden="true"><canvas data-kind={s.kind}></canvas></div>
             <p class="exp">10<sup>{s.e}</sup> m</p>
             <h3>{s.name}</h3>
             <p class="size dist">{s.size}</p>
@@ -91,7 +88,19 @@ const steps = [
 <script>
   import gsap from "gsap";
   import { ScrollTrigger } from "gsap/ScrollTrigger";
+  import { renderOrb } from "../lib/sky.js";
   gsap.registerPlugin(ScrollTrigger);
+
+  // วาดวัตถุของแต่ละขั้น (ครั้งเดียว ตามขนาดจริงบนจอ)
+  function paintOrbs() {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    for (const c of document.querySelectorAll(".orb canvas")) {
+      const size = c.parentElement.clientWidth;
+      c.width = size * dpr; c.height = size * dpr;
+      c.getContext("2d").drawImage(renderOrb(c.dataset.kind, size, dpr), 0, 0);
+    }
+  }
+  if ("OffscreenCanvas" in window) paintOrbs();
 
   // การเดินทางข้ามมาตราส่วน: เลื่อนลง = ภาพไปด้านข้าง (จอกว้าง + ไม่ลดการเคลื่อนไหว)
   const mm = gsap.matchMedia();
@@ -115,11 +124,10 @@ const steps = [
     });
     gsap.to(".jbar .fill", { scaleX: 1, ease: "none", scrollTrigger: { trigger: sec, start: "top top", end: () => "+=" + dist(), scrub: 0.8 } });
 
-    // แต่ละขั้น: วงของขั้นก่อนหน้าหดเป็นจุด
-    for (const step of sec.querySelectorAll(".step")) {
-      const prev = step.querySelector(".prev i");
-      if (!prev) continue;
-      gsap.fromTo(prev, { scale: 6 }, {
+    // แต่ละขั้น: กล้องถอยออก (ภาพย่อจากใหญ่ลงมาขนาดจริง)
+    for (const step of [...sec.querySelectorAll(".step")].slice(1)) {
+      const img = step.querySelector(".orb canvas");
+      gsap.fromTo(img, { scale: 2.4 }, {
         scale: 1, ease: "none",
         scrollTrigger: { trigger: step, containerAnimation: move, start: "left 100%", end: "left 70%", scrub: true },
       });
@@ -140,12 +148,8 @@ const steps = [
     width: max-content;
   }
   .step { width: min(360px, 80vw); display: grid; align-content: start; gap: .5rem; }
-  .orb { position: relative; width: 200px; height: 200px; margin-bottom: 1.5rem; }
-  .ring { position: absolute; inset: 0; border: 1px solid var(--edge); border-radius: 50%; }
-  .prev { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; gap: .5rem; }
-  .prev i { display: block; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--disc); }
-  .prev small { color: var(--dust); font-size: .875rem; white-space: nowrap; }
-  .step:first-child .ring { border-color: var(--blue); }
+  .orb { position: relative; width: 260px; aspect-ratio: 1; margin-bottom: 1.5rem; overflow: hidden; }
+  .orb canvas { width: 100%; height: 100%; display: block; }
   .exp { margin: 0; font: 700 2.25rem/1 var(--font-head); color: var(--ink); }
   .exp sup { font-size: .55em; }
   .step h3 { margin: .25rem 0 0; }
@@ -160,7 +164,7 @@ const steps = [
     .journey { padding-top: 3rem; }
     .track { flex-direction: column; width: auto; gap: 3rem; }
     .step { width: auto; }
-    .orb { width: 120px; height: 120px; }
+    .orb { width: min(260px, 70vw); }
     .jbar { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {

@@ -26,6 +26,7 @@ const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web
   </head>
   <body class={fullscreen ? "fs" : undefined}>
     <Nav />
+    {!fullscreen && <canvas class="sky" aria-hidden="true"></canvas>}
     <main><slot /></main>
     {!fullscreen && (
       <footer class="foot">
@@ -39,13 +40,18 @@ const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web
     )}
     <script>
       import { initFeel } from "../lib/feel.js";
+      import { initStarfield } from "../lib/sky.js";
       initFeel();
+      // ดาวพื้นหลังทั้งเว็บ
+      const sky = document.querySelector("canvas.sky");
+      if (sky) initStarfield(sky, { reduced: matchMedia("(prefers-reduced-motion: reduce)").matches });
     </script>
   </body>
 </html>
 
 <style>
   main { min-height: 70vh; }
+  .sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
   /* เต็มจอ: ไม่มี footer ไม่มี scroll ของหน้า */
   :global(html.fs), :global(body.fs) { height: 100%; overflow: hidden; }
   body.fs main { min-height: 0; }
