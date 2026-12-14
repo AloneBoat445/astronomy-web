@@ -67,10 +67,13 @@ export function initBlackHole(canvas, opts = {}) {
     steps: gl.getUniformLocation(prog, "uSteps"),
     mouse: gl.getUniformLocation(prog, "uMouse"),
     shift: gl.getUniformLocation(prog, "uShift"),
+    lens: gl.getUniformLocation(prog, "uLens"),
   };
   gl.uniform1i(u.steps, q.steps);
 
   const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+  // เลนส์ที่เมาส์ (พิกเซล canvas) + ความแรงที่ค่อย ๆ ขึ้น/ลง
+  const lens = { x: 0, y: 0, k: 0, tk: 0 };
   let raf = 0;
   let alive = true;
   const start = performance.now() - (opts.startTime ?? 40) * 1000;
@@ -92,6 +95,8 @@ export function initBlackHole(canvas, opts = {}) {
     mouse.y += (mouse.ty - mouse.y) * 0.04;
     gl.uniform1f(u.time, (now - start) / 1000);
     gl.uniform2f(u.mouse, mouse.x, mouse.y);
+    lens.k += (lens.tk - lens.k) * 0.08;
+    gl.uniform3f(u.lens, lens.x, lens.y, lens.k);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -150,6 +155,14 @@ export function initBlackHole(canvas, opts = {}) {
   const onMove = (e) => {
     mouse.tx = (e.clientX / innerWidth) * 2 - 1;
     mouse.ty = -((e.clientY / innerHeight) * 2 - 1);
+    // เมาส์อยู่บน canvas ไหม → เปิดเลนส์ (เฉพาะเมาส์จริง ไม่ใช่นิ้ว)
+    const b = canvas.getBoundingClientRect();
+    const inside = e.pointerType === "mouse" && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom;
+    lens.tk = inside && q.animate ? 1 : 0;
+    if (inside) {
+      lens.x = ((e.clientX - b.left) / b.width) * canvas.width;
+      lens.y = (1 - (e.clientY - b.top) / b.height) * canvas.height;
+    }
   };
   const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : play());
   const onResize = () => { if (alive) { resize(); play(); } };

@@ -11,9 +11,9 @@ const topics = (await getCollection("topics")).sort((a, b) => rank(a) - rank(b))
 ---
 <Base title="Explore" description="Black holes, superclusters, interstellar visitors and ideas that bend space.">
   <section class="wrap">
-    <h1>Explore the <span class="grad-text">strange</span> universe</h1>
+    <h1 class="glow-text">Explore the strange universe</h1>
     <p class="muted intro">From our cosmic address to shortcuts through space-time. Pick a topic.</p>
-    <p><a class="scale" href="/scale/">✦ Zoom out: the scale of the universe →</a></p>
+    <p><a class="ln" href="/scale/">Zoom out: the scale of the universe</a></p>
     <div class="grid list">
       {topics.map((t) => (
         <TopicCard href={`/explore/${t.id}/`} cover={t.data.cover} tag={t.data.category} title={t.data.title} summary={t.data.summary} />
@@ -24,8 +24,8 @@ const topics = (await getCollection("topics")).sort((a, b) => rank(a) - rank(b))
 </Base>
 
 <style>
-  h1 { font-size: clamp(2rem, 5vw, 3.2rem); margin-bottom: .4rem; }
+  h1 { font-size: clamp(2.4rem, 5vw, 3.6rem); margin-bottom: .4rem; }
   .intro { max-width: 52ch; }
-  .list { margin-top: 2rem; }
-  .scale { font-weight: 600; }
+  .list { margin-top: 2rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
+  .scale { font-weight: 700; text-underline-offset: 4px; }
 </style>

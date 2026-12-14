@@ -1,9 +1,12 @@
 ---
-// ระดับขนาด 1 ขั้นในหน้า Scale of the Universe
-const { n, title, size, img, alt, facts } = Astro.props;
+// ระดับขนาด 1 ขั้นในหน้า Scale of the Universe (ภาพวาดด้วยโค้ดจาก sky.js)
+const { n, title, size, kind, alt, facts } = Astro.props;
 ---
 <article class="level">
-  <div class="pic"><img src={img} alt={alt} loading="lazy" /><span class="size">{size}</span></div>
+  <div class="pic">
+    <div class="frame"><canvas data-kind={kind} role="img" aria-label={alt}></canvas></div>
+    <span class="size dist">{size}</span>
+  </div>
   <div class="txt">
     <span class="num">{String(n).padStart(2, "0")}</span>
     <h2>{title}</h2>
@@ -14,19 +17,15 @@ const { n, title, size, img, alt, facts } = Astro.props;
 
 <style>
   .level {
-    display: grid; grid-template-columns: 1.1fr 1fr; gap: 2.2rem; align-items: center;
-    padding-block: 3rem; border-top: 1px solid var(--border);
-    opacity: .25; transform: translateY(24px) scale(.98); transition: opacity .8s, transform .8s;
+    display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: center;
+    padding-block: clamp(3rem, 6vw, 5rem); border-top: 1px solid var(--edge);
   }
-  .level:global(.in) { opacity: 1; transform: none; }
-  .pic { position: relative; }
-  img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border); }
-  .size { position: absolute; right: .8rem; bottom: .8rem; background: rgba(5, 6, 15, .75);
-    padding: .3rem .7rem; border-radius: 999px; font-size: .82rem; color: var(--accent-2); }
-  .num { font-family: var(--font-head); color: var(--accent); font-size: .9rem; letter-spacing: .1em; }
-  h2 { margin: .2rem 0 .6rem; font-size: clamp(1.5rem, 3vw, 2.1rem); }
-  ul { padding-left: 1.1rem; color: #cfd3ea; }
+  .pic { display: grid; gap: 1rem; justify-items: start; }
+  .frame { width: 100%; aspect-ratio: 4 / 3; display: grid; place-items: center; background: var(--plate); border: 1px solid var(--edge); border-radius: var(--r-control); overflow: hidden; }
+  .frame canvas { display: block; }
+  .num { font: 600 1rem var(--font-head); color: var(--dust); }
+  h2 { margin: .25rem 0 .75rem; }
+  ul { padding-left: 1.1rem; color: var(--dust); }
   li { margin-block: .3rem; }
-  @media (max-width: 760px) { .level { grid-template-columns: 1fr; gap: 1rem; } }
-  @media (prefers-reduced-motion: reduce) { .level { opacity: 1; transform: none; } }
+  @media (max-width: 760px) { .level { grid-template-columns: 1fr; } }
 </style>

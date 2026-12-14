@@ -9,7 +9,7 @@ const fmt = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short
 ---
 <Base title="News" description="Recent discoveries, each with an animation to see what it means.">
   <section class="wrap">
-    <h1>Space <span class="grad-text">news</span></h1>
+    <h1 class="glow-text">Space news</h1>
     <p class="muted">Recent discoveries, each with a short animation so you can see what it means.</p>
     <div class="grid list">
       {news.map((n) => (
@@ -20,6 +20,6 @@ const fmt = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short
 </Base>
 
 <style>
-  h1 { font-size: clamp(2rem, 5vw, 3.2rem); margin-bottom: .4rem; }
-  .list { margin-top: 2rem; }
+  h1 { font-size: clamp(2.4rem, 5vw, 3.6rem); margin-bottom: .4rem; }
+  .list { margin-top: 2rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); }
 </style>

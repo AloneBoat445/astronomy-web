@@ -1,21 +1,30 @@
 ---
-// การ์ดหัวข้อ/ข่าว: รูปด้านบน + ป้าย + ชื่อ + สรุป
-const { href, cover, tag, title, summary } = Astro.props;
+// แถวหัวข้อ (MASTER: Topic row): หมวด, ชื่อ, สรุป, เส้นบน; ชี้แล้วเลื่อนขวา 6px เป็นสีอำพัน
+const { href, tag, title, summary, cover } = Astro.props;
 ---
-<a class="card tcard" href={href}>
-  <img src={cover} alt="" loading="lazy" />
+<a class="trow pop" href={href}>
   <div class="tbody">
-    <span class="tag">{tag}</span>
+    <p class="tag">{tag}</p>
     <h3>{title}</h3>
-    <p class="muted">{summary}</p>
+    <p class="sum">{summary}</p>
   </div>
+  {cover && <img class="thumb" src={cover} alt="" loading="lazy" />}
 </a>
 
 <style>
-  .tcard { display: flex; flex-direction: column; text-decoration: none; color: var(--text); transition: transform .2s, border-color .2s; }
-  .tcard:hover { transform: translateY(-3px); border-color: rgba(124, 108, 255, .5); }
-  img { aspect-ratio: 16 / 9; object-fit: cover; width: 100%; }
-  .tbody { padding: 1.1rem 1.2rem 1.3rem; }
-  h3 { margin: .55rem 0 .4rem; font-size: 1.15rem; }
-  p { margin: 0; font-size: .93rem; }
+  .trow {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.5rem; align-items: center;
+    padding: 1.5rem 0; border-top: 1px solid var(--edge);
+    color: var(--ink); text-decoration: none;
+  }
+  .tag { margin: 0; }
+  h3 { margin: .25rem 0 .5rem; transition: color var(--t-feedback) var(--ease-out); }
+  .sum { margin: 0; color: var(--dust); max-width: 60ch; }
+  .thumb { width: 160px; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--r-control); opacity: .85; }
+  .trow:hover { border-top-color: var(--disc); }
+  .trow:hover h3 { color: var(--disc); }
+  @media (max-width: 560px) {
+    .trow { grid-template-columns: 1fr; }
+    .thumb { display: none; }
+  }
 </style>

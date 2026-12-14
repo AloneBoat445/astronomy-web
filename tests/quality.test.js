@@ -13,14 +13,14 @@ describe("chooseQuality", () => {
 
   it("mid devices get a middle tier", () => {
     expect(chooseQuality({ width: 900, dpr: 2, cores: 6, reducedMotion: false }))
-      .toEqual({ scale: 0.75, steps: 200, animate: true });
+      .toEqual({ scale: 0.9, steps: 170, animate: true });
   });
 
   it("low cores and narrow width lower scale and steps", () => {
     expect(chooseQuality({ width: 390, dpr: 3, cores: 8, reducedMotion: false }))
-      .toEqual({ scale: 0.5, steps: 140, animate: true });
+      .toEqual({ scale: 0.75, steps: 120, animate: true });
     expect(chooseQuality({ width: 1440, dpr: 1, cores: 2, reducedMotion: false }))
-      .toEqual({ scale: 0.5, steps: 140, animate: true });
+      .toEqual({ scale: 0.75, steps: 120, animate: true });
   });
 
   it("reducedMotion disables animation", () => {
@@ -28,7 +28,7 @@ describe("chooseQuality", () => {
   });
 
   it("missing values fall back to the low tier", () => {
-    expect(chooseQuality({})).toEqual({ scale: 0.5, steps: 140, animate: true });
+    expect(chooseQuality({})).toEqual({ scale: 0.75, steps: 120, animate: true });
   });
 });
 
@@ -51,14 +51,17 @@ describe("adjustQuality", () => {
   it("keeps quality when frames are fast", () => {
     expect(adjustQuality(q, 16)).toBe(q);
   });
-  it("lowers scale and steps when frames are slow", () => {
-    expect(adjustQuality(q, 60)).toEqual({ scale: 0.6, steps: 210, animate: true });
+  it("drops light steps first, keeping the picture sharp", () => {
+    expect(adjustQuality(q, 60)).toEqual({ scale: 1, steps: 225, animate: true });
+  });
+  it("lowers resolution only once steps are at the floor", () => {
+    expect(adjustQuality({ scale: 1, steps: 90, animate: true }, 60)).toEqual({ scale: 0.8, steps: 90, animate: true });
   });
   it("stops animating when already at the lowest quality", () => {
-    expect(adjustQuality({ scale: 0.3, steps: 100, animate: true }, 80)).toEqual({ scale: 0.3, steps: 100, animate: false });
+    expect(adjustQuality({ scale: 0.5, steps: 90, animate: true }, 80)).toEqual({ scale: 0.5, steps: 90, animate: false });
   });
   it("never goes below the floor", () => {
-    expect(adjustQuality({ scale: 0.4, steps: 110, animate: true }, 80)).toEqual({ scale: 0.3, steps: 100, animate: true });
+    expect(adjustQuality({ scale: 0.55, steps: 90, animate: true }, 80)).toEqual({ scale: 0.5, steps: 90, animate: true });
   });
 });
 

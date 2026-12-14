@@ -21,13 +21,13 @@ const pending = "Data appears after the daily update runs.";
   <p class="muted">Refreshed every day from NASA, JPL and The Space Devs.</p>
   <div class="cols">
     <div class="card box">
-      <h3>☄️ Asteroids passing Earth this week</h3>
+      <h3>Asteroids passing Earth this week</h3>
       {neo.length ? (
         <ul>
           {neo.map((a) => (
             <li>
               <span>{a.name}{a.hazardous && <em title="Potentially hazardous asteroid (classification, not a threat)"> PHA</em>}</span>
-              <small>{a.date} · {(a.missKm / LD_KM).toFixed(1)}× Moon distance · up to {a.diameterMax ? fmtInt(a.diameterMax) : "?"} m</small>
+              <small>{a.date}: passes at {(a.missKm / LD_KM).toFixed(1)}× the Moon's distance, up to {a.diameterMax ? fmtInt(a.diameterMax) : "?"} m wide</small>
             </li>
           ))}
         </ul>
@@ -35,7 +35,7 @@ const pending = "Data appears after the daily update runs.";
       <p class="src">NASA NeoWs</p>
     </div>
     <div class="card box">
-      <h3>🪐 Nearest known exoplanets</h3>
+      <h3>Nearest known exoplanets</h3>
       {exo.length ? (
         <ul>
           {exo.map((p) => (
@@ -49,7 +49,7 @@ const pending = "Data appears after the daily update runs.";
       <p class="src">NASA Exoplanet Archive</p>
     </div>
     <div class="card box">
-      <h3>🚀 Upcoming launches</h3>
+      <h3>Upcoming launches</h3>
       {launches.length ? (
         <ul>
           {launches.map((l) => (
@@ -69,9 +69,9 @@ const pending = "Data appears after the daily update runs.";
   .box { padding: 1.2rem 1.3rem; display: flex; flex-direction: column; }
   h3 { font-size: 1.05rem; margin: 0 0 .7rem; }
   ul { list-style: none; margin: 0; padding: 0; flex: 1; }
-  li { padding: .45rem 0; border-bottom: 1px solid var(--border); display: grid; }
+  li { padding: .45rem 0; border-bottom: 1px solid var(--edge); display: grid; }
   li:last-child { border-bottom: 0; }
-  small { color: var(--muted); font-size: .82rem; }
-  em { font-style: normal; font-size: .7rem; color: #ffb36b; }
-  .src { font-size: .75rem; color: var(--muted); margin: .7rem 0 0; }
+  small { color: var(--dust); font-size: .82rem; }
+  em { font-style: normal; font-size: .8rem; color: var(--disc); }
+  .src { font-size: .8rem; color: var(--dust); margin: .7rem 0 0; }
 </style>

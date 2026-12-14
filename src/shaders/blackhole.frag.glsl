@@ -8,6 +8,7 @@ uniform float uTime;    // เวลา (วินาที)
 uniform int uSteps;     // จำนวนก้าวสูงสุดของแสง
 uniform vec2 uMouse;    // ตำแหน่งเมาส์ -1..1
 uniform vec2 uShift;    // เลื่อนตำแหน่งหลุมดำบนจอ (x ขวา, y ขึ้น)
+uniform vec3 uLens;     // เลนส์ที่เมาส์: x,y = พิกเซลบน canvas, z = ความแรง 0..1
 
 out vec4 outColor;
 
@@ -109,6 +110,12 @@ void main() {
   float base = uRes.x < uRes.y ? uRes.x * 0.85 : min(uRes.y, uRes.x * 0.5625);
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / base;
   uv -= uShift;
+
+  // เมาส์เป็นมวลเล็ก ๆ: ดัดแสงรอบตัว (เลนส์ความโน้มถ่วงแบบย่อ)
+  vec2 lp = (uLens.xy - 0.5 * uRes) / base - uShift;
+  vec2 dp = uv - lp;
+  float d2 = dot(dp, dp);
+  uv -= uLens.z * 0.0016 * dp / (d2 + 0.0009);
 
   float az = 0.55 + uTime * 0.015 + uMouse.x * 0.12;
   float el = 0.075 + uMouse.y * 0.04;           // มองเกือบขนานกับจาน แบบ Interstellar

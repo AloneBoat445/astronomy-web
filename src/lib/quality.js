@@ -1,7 +1,7 @@
 // เลือกระดับความละเอียดของหลุมดำตามความแรงของเครื่อง
 // scale = ตัวคูณความละเอียด canvas, steps = จำนวนก้าวของแสงใน shader
-const LOW = { scale: 0.5, steps: 140 };
-const MID = { scale: 0.75, steps: 200 };
+const LOW = { scale: 0.75, steps: 120 };
+const MID = { scale: 0.9, steps: 170 };
 
 export function chooseQuality({ width = 0, dpr = 1, cores = 4, reducedMotion = false } = {}) {
   const animate = !reducedMotion;
@@ -18,17 +18,15 @@ export function isSoftwareGpu(name) {
 }
 
 const SLOW_MS = 40;
-const MIN = { scale: 0.3, steps: 100 };
+const MIN = { scale: 0.5, steps: 90 };
 
-// ถ้าเฟรมช้าเกิน ลดความละเอียดลง ถ้าต่ำสุดแล้วยังช้า หยุดอนิเมชัน
+// ถ้าเฟรมช้าเกิน: ลดจำนวนก้าวแสงก่อน (ภาพยังคม) แล้วค่อยลดความละเอียด
+// ต่ำสุดแล้วยังช้า = หยุดอนิเมชัน ใช้ภาพนิ่งที่คมแทน (ไม่ยอมให้ภาพแตก)
 export function adjustQuality(q, avgFrameMs) {
   if (avgFrameMs <= SLOW_MS) return q;
-  if (q.scale <= MIN.scale && q.steps <= MIN.steps) return { ...q, animate: false };
-  return {
-    ...q,
-    scale: Math.max(MIN.scale, Math.round(q.scale * 0.6 * 100) / 100),
-    steps: Math.max(MIN.steps, Math.round(q.steps * 0.7)),
-  };
+  if (q.steps > MIN.steps) return { ...q, steps: Math.max(MIN.steps, Math.round(q.steps * 0.75)) };
+  if (q.scale > MIN.scale) return { ...q, scale: Math.max(MIN.scale, Math.round(q.scale * 0.8 * 100) / 100) };
+  return { ...q, animate: false };
 }
 
 // วาดต่อเมื่อ: ยังเปิดอนิเมชัน, แท็บเปิดอยู่, และ hero อยู่บนจอ

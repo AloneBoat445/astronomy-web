@@ -6,9 +6,10 @@ const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
 ---
 <header class="nav">
   <div class="wrap nav-row">
-    <a class="logo" href="/">✦ <span class="grad-text">Astronomy Web</span></a>
+    <a class="logo" href="/"><span class="mark" aria-hidden="true"></span>Astronomy Web</a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav-list">Menu</button>
     <nav aria-label="Main">
-      <ul>
+      <ul id="nav-list">
         {navItems.map((item) => (
           <li>
             <a href={item.href} aria-current={isActive(item.href) ? "page" : undefined}>
@@ -21,26 +22,58 @@ const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
   </div>
 </header>
 
+<script>
+  // มือถือ: ปุ่ม Menu เปิด/ปิดรายการ
+  const btn = document.querySelector(".nav .menu");
+  const nav = document.querySelector(".nav");
+  btn?.addEventListener("click", () => {
+    const open = btn.getAttribute("aria-expanded") !== "true";
+    btn.setAttribute("aria-expanded", String(open));
+    nav.classList.toggle("open", open);
+    btn.textContent = open ? "Close" : "Menu";
+  });
+</script>
+
 <style>
   .nav {
     position: sticky; top: 0; z-index: 20;
-    backdrop-filter: blur(12px);
-    background: rgba(5, 6, 15, 0.72);
-    border-bottom: 1px solid var(--border);
+    background: var(--void);
+    border-bottom: 1px solid var(--edge);
   }
-  .nav-row { display: flex; align-items: center; gap: 1.5rem; min-height: 64px; }
-  .logo { font-family: var(--font-head); font-weight: 700; color: var(--text); text-decoration: none; white-space: nowrap; }
-  nav { margin-left: auto; overflow-x: auto; }
-  ul { display: flex; gap: .25rem; list-style: none; margin: 0; padding: 0; }
-  a[href] { text-decoration: none; }
+  .nav-row { display: flex; align-items: center; gap: 1.5rem; min-height: 72px; }
+  .logo {
+    display: flex; align-items: center; gap: .6rem;
+    font: 700 1.0625rem var(--font-head); letter-spacing: .01em;
+    color: var(--ink); text-decoration: none; white-space: nowrap;
+  }
+  /* โลโก้: หลุมดำวงเล็ก (เงามืด + วงจาน) */
+  .mark {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: radial-gradient(circle, var(--void) 45%, var(--disc) 50%, transparent 66%);
+  }
+  nav { margin-left: auto; }
+  ul { display: flex; gap: 2rem; list-style: none; margin: 0; padding: 0; }
   li a {
-    display: block; padding: .45rem .8rem; border-radius: 999px;
-    color: var(--muted); font-size: .92rem; white-space: nowrap;
+    display: block; padding: .4rem 0; border-bottom: 1px solid transparent;
+    color: var(--dust); font-size: .9375rem; text-decoration: none; white-space: nowrap;
+    transition: color var(--t-feedback) var(--ease-out);
   }
-  li a:hover { color: var(--text); }
-  li a[aria-current="page"] { color: var(--text); background: rgba(124, 108, 255, .2); }
-  @media (max-width: 640px) {
-    .nav-row { flex-wrap: wrap; gap: .25rem; padding-block: .5rem; }
-    nav { margin-left: 0; width: 100%; }
+  li a:hover { color: var(--ink); }
+  li a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--blue); }
+  .menu {
+    display: none; margin-left: auto; min-height: 44px; padding: 0 1rem;
+    background: none; border: 1px solid var(--edge); border-radius: var(--r-pill);
+    color: var(--ink); font: 500 .9375rem var(--font-body); cursor: pointer;
+  }
+
+  /* มือถือ: เมนูหุบเป็นปุ่มเดียว */
+  @media (max-width: 760px) {
+    .nav-row { flex-wrap: wrap; min-height: 64px; }
+    .menu { display: inline-flex; align-items: center; }
+    nav { display: none; width: 100%; margin: 0; padding-bottom: 1rem; }
+    .nav.open nav { display: block; }
+    ul { flex-direction: column; gap: 0; }
+    li a { padding: .875rem 0; border-bottom: 1px solid var(--edge); font-size: 1.125rem; }
+    li a[aria-current="page"] { border-bottom-color: var(--blue); }
   }
 </style>
