@@ -36,8 +36,8 @@ const OV_PTS = ovPoints(GALAXY_DESTS).map(toWorld);
 const OV_PAD = 24; // px เผื่อป้ายชื่อรอบกรอบ
 const SGR = "sgr-a-star"; // ถึงที่นี่ (ชั้น galaxy) = เฟดเข้าหลุมดำ
 
-// ?debug = เปิด window.__map และยอมรับ GPU ซอฟต์แวร์ (ใช้ทดสอบ)
-const DEBUG = typeof location !== "undefined" && /[?&]debug\b/.test(location.search);
+// ธงทดสอบ: ตั้งได้จากสคริปต์ก่อนโหลดเท่านั้น (ไม่ใช่ URL) = เปิด window.__map และยอมรับ GPU ซอฟต์แวร์
+const DEBUG = globalThis.__MAP_TEST__ === true;
 
 // มี WebGL2 และไม่ใช่ GPU ซอฟต์แวร์?
 function gpuOk() {
