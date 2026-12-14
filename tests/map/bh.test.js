@@ -8,7 +8,7 @@ import {
 
 describe("constants", () => {
   it("match the brief", () => {
-    expect([RS_AU, BH_MIN, BH_MAX, BH_START, BH_EL]).toEqual([0.082, 0.5, 6, 2.4, 0.42]);
+    expect([RS_AU, BH_MIN, BH_MAX, BH_START, BH_EL]).toEqual([0.082, 1.2, 6, 2.4, 0.42]);
   });
   it("auToRs(2.4) is about 29.3", () => {
     expect(auToRs(2.4)).toBeCloseTo(29.27, 1);
@@ -16,11 +16,11 @@ describe("constants", () => {
 });
 
 describe("zoomBh", () => {
-  it("clamps to [0.5, 6]", () => {
+  it("clamps to [1.2, 6]", () => {
     expect(zoomBh(6, "out")).toBe(6);
-    expect(zoomBh(0.5, "in")).toBe(0.5);
+    expect(zoomBh(1.2, "in")).toBe(1.2);
     expect(zoomBh(5.9, "out", 10)).toBe(6);
-    expect(zoomBh(0.6, "in", 10)).toBe(0.5);
+    expect(zoomBh(1.3, "in", 10)).toBe(1.2);
   });
   it("moves the right way by k", () => {
     expect(zoomBh(2.4, "in")).toBeLessThan(2.4);
@@ -36,8 +36,8 @@ describe("atBhEdge", () => {
     expect(atBhEdge(6 - 1e-9, "out")).toBe(true);
     expect(atBhEdge(5.9, "out")).toBe(false);
     expect(atBhEdge(6, "in")).toBe(false);
-    expect(atBhEdge(0.5, "in")).toBe(false);
-    expect(atBhEdge(0.5, "out")).toBe(false);
+    expect(atBhEdge(1.2, "in")).toBe(false);
+    expect(atBhEdge(1.2, "out")).toBe(false);
   });
 });
 
@@ -231,4 +231,88 @@ describe("bhSize (canvas CSS size)", () => {
     expect(s.w).toBeGreaterThan(0);
     expect(s.h).toBeGreaterThan(0);
   });
+});
+
+// ---------- Task 4: เฟด / อินพุตของหลุมดำในแอป ----------
+import { bhPhase, bhStep, BH_FADE_S, bhOwns, bhZoom, bhKOf, bhShadowPx, BH_HINT } from "../../src/map/bh.js";
+
+describe("bhPhase", () => {
+  it("off, in, on, out", () => {
+    expect(bhPhase(0, 0)).toBe("off");
+    expect(bhPhase(0, 1)).toBe("in");
+    expect(bhPhase(0.5, 1)).toBe("in");
+    expect(bhPhase(1, 1)).toBe("on");
+    expect(bhPhase(1, 0)).toBe("out");
+    expect(bhPhase(0.3, 0)).toBe("out");
+  });
+});
+
+describe("bhStep (fade)", () => {
+  it("moves toward the target at 1/BH_FADE_S per second and stops there", () => {
+    expect(bhStep(0, 1, BH_FADE_S / 2, false)).toBeCloseTo(0.5, 10);
+    expect(bhStep(0.9, 1, 1, false)).toBe(1);
+    expect(bhStep(1, 0, BH_FADE_S / 4, false)).toBeCloseTo(0.75, 10);
+    expect(bhStep(0.1, 0, 1, false)).toBe(0);
+    expect(bhStep(1, 1, 0.1, false)).toBe(1);
+  });
+  it("jumps under reduced motion", () => {
+    expect(bhStep(0, 1, 0.001, true)).toBe(1);
+    expect(bhStep(0.6, 0, 0, true)).toBe(0);
+  });
+  it("dt 0 keeps a", () => {
+    expect(bhStep(0.4, 1, 0, false)).toBe(0.4);
+  });
+});
+
+describe("bhOwns (input routing)", () => {
+  it("the black hole owns wheel/pinch/drag only while it is the target", () => {
+    expect(bhOwns({ a: 0, to: 1 })).toBe(true);
+    expect(bhOwns({ a: 1, to: 1 })).toBe(true);
+    expect(bhOwns({ a: 1, to: 0 })).toBe(false); // กำลังออก: คืนให้ดาราจักร
+    expect(bhOwns({ a: 0, to: 0 })).toBe(false);
+  });
+});
+
+describe("bhZoom (one input)", () => {
+  it("zooms by k when not at the edge", () => {
+    expect(bhZoom(2.4, "in", 1.15)).toEqual({ dist: 2.4 / 1.15, edge: false });
+    expect(bhZoom(5.9, "out", 1.15)).toEqual({ dist: 6, edge: false }); // ก้าวที่ถึงขอบยังไม่นับ
+  });
+  it("reports the edge only for out at 6 AU and does not move", () => {
+    expect(bhZoom(6, "out", 1.15)).toEqual({ dist: 6, edge: true });
+    expect(bhZoom(6, "in", 1.15).edge).toBe(false);
+  });
+  it("never goes below BH_MIN", () => {
+    let d = 2.4;
+    for (let i = 0; i < 20; i++) d = bhZoom(d, "in", 1.15).dist;
+    expect(d).toBe(1.2);
+    expect(bhZoom(1.2, "in", 1.15)).toEqual({ dist: 1.2, edge: false });
+  });
+});
+
+describe("bhKOf (wheel delta to zoom factor)", () => {
+  it("a mouse notch (100 px) is one 1.15 step; small trackpad deltas are small", () => {
+    expect(bhKOf(100, 0)).toBeCloseTo(1.15, 10);
+    expect(bhKOf(-100, 0)).toBeCloseTo(1.15, 10);
+    expect(bhKOf(3, 1)).toBeCloseTo(1.15 ** 0.99, 10); // บรรทัด = 33 px
+    expect(bhKOf(1, 0)).toBeGreaterThan(1);
+    expect(bhKOf(1, 0)).toBeLessThan(1.01);
+  });
+  it("caps a huge delta at 3 steps", () => {
+    expect(bhKOf(5000, 0)).toBeCloseTo(1.15 ** 3, 10);
+  });
+});
+
+describe("bhShadowPx", () => {
+  it("shrinks with distance and matches bhProject's scale", () => {
+    const r = bhShadowPx(2.4, 1280, 720);
+    // 2.6 Rs / 29.27 Rs × focal 2.2 × base 720
+    expect(r).toBeCloseTo((2.6 / auToRs(2.4)) * 2.2 * 720, 6);
+    expect(bhShadowPx(6, 1280, 720)).toBeLessThan(r);
+    expect(bhShadowPx(1.2, 1280, 720)).toBeCloseTo(2 * r, 6);
+  });
+});
+
+describe("hint text", () => {
+  it("says how to leave", () => expect(BH_HINT).toBe("Keep zooming to leave the black hole"));
 });

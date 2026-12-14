@@ -112,7 +112,7 @@ function galaxyCard(dest) {
   return {
     id: dest.id, name: dest.name, type: dest.type, rows: [row],
     facts: dest.facts, sources: dest.sources, readMore: null, replay: false,
-    note: dest.here ? ARM_NOTE : null,
+    note: dest.here ? ARM_NOTE : dest.note ?? null,
   };
 }
 

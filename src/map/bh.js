@@ -1,7 +1,7 @@
 // หลุมดำ Sagittarius A* — คณิตล้วน (ไม่ใช้ Three / DOM)
 // หน่วยระยะกล้อง = AU; Rs = รัศมี Schwarzschild (M ≈ 4.15 ล้านดวงอาทิตย์, GRAVITY 2019)
 export const RS_AU = 0.082;
-export const BH_MIN = 0.5; // ใกล้สุด (AU)
+export const BH_MIN = 1.2; // ใกล้สุด (AU) — วงแหวนเต็มจอพอดี
 export const BH_MAX = 6; // ไกลสุด (AU) — ซูมออกต่อที่นี่ = ออกจากหลุมดำ
 export const BH_START = 2.4; // ระยะเริ่ม (≈ 30 Rs)
 export const BH_EL = 0.42; // มุมเงยกล้อง (เรเดียน)
@@ -19,6 +19,45 @@ export function zoomBh(dist, dir, k = 1.15) {
 
 // ถึงขอบหรือยัง: เฉพาะซูมออกที่ BH_MAX (ซูมเข้าไม่ออกจากหลุมดำ)
 export const atBhEdge = (dist, dir) => dir === "out" && dist >= BH_MAX - EPS;
+
+// ---------- ในแอป: เฟดเข้า/ออก + อินพุต ----------
+export const BH_FADE_S = 0.8; // วินาทีของครอสเฟดดาราจักร ↔ หลุมดำ
+export const BH_HINT = "Keep zooming to leave the black hole";
+
+// สถานะเฟด: a = ความทึบตอนนี้, to = เป้า (0/1)
+export function bhPhase(a, to) {
+  if (to === 1) return a >= 1 ? "on" : "in";
+  return a > 0 ? "out" : "off";
+}
+
+// เฟดหนึ่งเฟรม (เส้นตรง); ลดการเคลื่อนไหว = กระโดดถึงเป้าทันที
+export function bhStep(a, to, dt, reduced) {
+  if (reduced) return to;
+  const s = Math.max(0, dt) / BH_FADE_S;
+  return to > a ? Math.min(to, a + s) : Math.max(to, a - s);
+}
+
+// ล้อ/บีบนิ้ว/ลาก เป็นของหลุมดำเมื่อเป้าคือหลุมดำ (กำลังออก = คืนให้ดาราจักร)
+export const bhOwns = (bh) => bh.to === 1;
+
+// อินพุตหนึ่งครั้ง: ที่ขอบ 6 AU + ซูมออก = edge (ไม่ขยับ, ให้ edge.js นับ); อื่น ๆ = ซูมตาม k
+export function bhZoom(dist, dir, k) {
+  if (atBhEdge(dist, dir)) return { dist, edge: true };
+  return { dist: zoomBh(dist, dir, k), edge: false };
+}
+
+const PX = [1, 33, 800]; // deltaMode: px, บรรทัด, หน้า (ตรงกับ edge.js)
+// Δ ล้อ → ตัวคูณซูม: 100 px = 1.15 หนึ่งก้าว; เต็มที่ 3 ก้าวต่อเหตุการณ์
+export function bhKOf(dy, mode = 0) {
+  const px = Math.abs(dy) * (PX[mode] ?? 1);
+  return Math.pow(1.15, Math.min(px, 300) / 100);
+}
+
+// รัศมีเงาดำบนจอ (px) ≈ 2.6 Rs — สเกลเดียวกับ bhProject (ใช้วางป้ายไม่ให้ทับเงา)
+export function bhShadowPx(au, W, H) {
+  const base = W < H ? W * 0.85 : Math.min(H, W * 0.5625);
+  return (2.6 / auToRs(au)) * BH_FOCAL * base;
+}
 
 // ใส่ `#define SGR 1` ต่อจากบรรทัด #version เมื่อ mode === "sgr"; โหมดอื่นคืน src เดิม
 export function withMode(src, mode) {

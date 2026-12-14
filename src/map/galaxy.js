@@ -34,6 +34,7 @@ export function galaxyDestinations(list = GALAXY) {
       facts: [...g.facts], sources: [...g.sources],
     };
     if (g.here) d.here = true; // ดวงอาทิตย์อยู่ในนี้ (แขนโอไรออน)
+    if (g.note) d.note = g.note; // หมายเหตุการ์ด (เช่น วงโคจรดาว S เป็นภาพประกอบ)
     return d;
   });
 }

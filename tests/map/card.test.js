@@ -98,6 +98,17 @@ describe("cardInfo — galaxy layer", () => {
     expect(c.replay).toBe(false);
     expect(c.readMore).toBeNull();
   });
+  it("Sagittarius A* card: mass (GRAVITY), EHT 2022 image, illustrative orbits note", () => {
+    const c = cardInfo(findDestination("sgr-a-star", LIVE), d);
+    expect(c.facts.some((f) => /4\.15 million/.test(f) && /Suns?/.test(f))).toBe(true);
+    expect(c.facts.some((f) => /Event Horizon Telescope/.test(f) && /2022/.test(f))).toBe(true);
+    expect(c.sources.some((s) => /GRAVITY/.test(s.label) && /mass/i.test(s.label))).toBe(true);
+    expect(c.sources.some((s) => /Event Horizon Telescope/.test(s.label) && /^https:\/\/eventhorizontelescope\.org\//.test(s.url))).toBe(true);
+    expect(c.note).toBe("Star orbits are illustrative.");
+  });
+  it("other galaxy cards keep their notes", () => {
+    expect(cardInfo(findDestination("lmc", LIVE), d).note).toBeNull();
+  });
   it("Magellanic Clouds show their distances", () => {
     expect(row(cardInfo(findDestination("lmc", LIVE), d), "dist").value).toBe("162,000 light-years");
     expect(row(cardInfo(findDestination("smc", LIVE), d), "dist").note).toBe("62.44 kpc");

@@ -63,6 +63,12 @@ import Base from "../layouts/Base.astro";
   .m-label.k-exoplanet { font-size: 12px; color: var(--dust); }
   .m-label.k-visitor { color: var(--dust); border-style: dashed; }
   .m-label.sel { color: var(--blue); border-color: var(--blue); background: rgba(143, 176, 219, .14); }
+  /* canvas หลุมดำ (ที่สี่) ซ้อนบน Milky Way: รับอินพุตเฉพาะตอนเปิด; ป้ายไม่รับคลิก (ลากผ่านได้) */
+  .m-bh { pointer-events: none; }
+  .m-bh.on { pointer-events: auto; }
+  .m-label.m-bhl { pointer-events: none; cursor: default; }
+  .m-label.k-bh { color: var(--disc); border-color: var(--disc); }
+  .m-label.k-sstar { font-size: 12px; color: var(--dust); }
   .m-fade { position: absolute; inset: 0; background: var(--void); opacity: 0; pointer-events: none; }
 
   /* ---- แผงลอย ---- */

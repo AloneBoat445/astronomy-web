@@ -14,9 +14,10 @@ import { formatDistance, formatIn, LY_KM } from "../units.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
 import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld } from "../frame.js";
 import { createEdge, crossTo, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
+import { BH_START, BH_HINT, bhPhase, bhStep, bhOwns, bhZoom, bhKOf, bhShadowPx } from "../bh.js";
 import { cardInfo, distRow } from "../card.js";
 import { parseHash, hashFor, routeId, layerOf } from "../route.js";
-import { buildUi } from "./ui.js";
+import { buildUi, el } from "./ui.js";
 import { createLabels } from "./labels.js";
 import { renderFallback } from "./fallback.js";
 
@@ -32,6 +33,7 @@ const OVS = new Set([OVERVIEW, GALAXY_OV]); // id ภาพรวมของช
 // ภาพรวม Milky Way ต้องเห็น: ขอบดิสก์ + เมฆแมเจลแลน (พิกัดโลกเทียบใจกลาง)
 const OV_PTS = ovPoints(GALAXY_DESTS).map(toWorld);
 const OV_PAD = 24; // px เผื่อป้ายชื่อรอบกรอบ
+const SGR = "sgr-a-star"; // ถึงที่นี่ (ชั้น galaxy) = เฟดเข้าหลุมดำ
 
 // มี WebGL2 และไม่ใช่ GPU ซอฟต์แวร์?
 function gpuOk() {
@@ -57,11 +59,11 @@ export function startMap(root) {
   };
   if (!gpuOk()) fallback();
   else {
-    Promise.all([import("./scene.js"), import("./stars-scene.js"), import("./galaxy-scene.js")])
-      .then(([{ createScene }, { createStarsScene }, { createGalaxyScene }]) => {
+    Promise.all([import("./scene.js"), import("./stars-scene.js"), import("./galaxy-scene.js"), import("./bh-view.js")])
+      .then(([{ createScene }, { createStarsScene }, { createGalaxyScene }, { createBhView }]) => {
         if (dead) return;
         try {
-          impl = run(root, { createScene, createStarsScene, createGalaxyScene }, fallback);
+          impl = run(root, { createScene, createStarsScene, createGalaxyScene, createBhView }, fallback);
         } catch (err) {
           console.warn("3D map disabled:", err?.message);
           fallback();
@@ -78,7 +80,7 @@ export function startMap(root) {
   };
 }
 
-function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost) {
+function run(root, { createScene, createStarsScene, createGalaxyScene, createBhView }, onLost) {
   const mqMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let reduced = mqMotion.matches;
   let clock = createClock(new Date());
@@ -139,6 +141,102 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
   const shift = { x: 0, y: 0 };
   let dead = false;
 
+  // ---- หลุมดำ Sagittarius A* (canvas ที่สี่) ----
+  // a = ความทึบตอนนี้, to = เป้า (1 = เปิด), dist = ระยะเป้า (AU); view สร้างครั้งเดียวเมื่อต้องใช้ ไม่ทิ้งจนปิดหน้า
+  const bh = { a: 0, to: 0, dist: BH_START };
+  let bhv = null, bhDead = false, bhShown = false;
+  function bhGet() {
+    if (bhDead) return null;
+    if (!bhv) {
+      try {
+        bhv = createBhView(ui.canvas4);
+      } catch (err) {
+        console.warn("black hole disabled:", err?.message);
+        bhDead = true; // ไม่มี WebGL: อยู่กับดาราจักร ไม่ลองใหม่
+        return null;
+      }
+    }
+    if (bhv.lost) { bhKill(); return null; }
+    return bhv;
+  }
+  // บริบทหลุด/shader พัง: กลับดาราจักรทันที ไม่ลองใหม่ทั้ง session
+  function bhKill() {
+    bhDead = true;
+    bh.to = 0;
+    bh.a = 0;
+    bhv?.dispose();
+    bhOff();
+    setAlpha(base);
+  }
+  // เข้า: ระยะเริ่ม 2.4 AU; now = เปิดทันที (ลิงก์ตรง)
+  function bhIn(now = false) {
+    const v = bhGet();
+    if (!v) return;
+    bh.to = 1;
+    if (bh.a === 0) { v.setDist(BH_START); bh.dist = BH_START; }
+    if (now) bh.a = 1;
+    v.resize();
+    setAlpha(base);
+  }
+  // ซ่อนป้าย/ตัวบอกระยะของหลุมดำ (หลังเฟดออกจนหมด)
+  function bhOff() {
+    bhv?.show(0);
+    if (bhShown) {
+      bhShown = false;
+      ui.setBh(false);
+      if (!warp) ui.setReadout(null);
+    }
+    if (hintOn && bh.to === 0) hint(null);
+  }
+  // ป้ายชื่อหลุมดำ: Sagittarius A* (สี --disc) + ดาว S
+  const BH_NAMES = { [SGR]: "Sagittarius A*" };
+  const bhLbl = new Map();
+  function bhLabel(id) {
+    let n = bhLbl.get(id);
+    if (!n) {
+      const k = id === SGR ? "k-bh" : "k-sstar";
+      n = el("span", { class: `m-label m-bhl ${k}` }, BH_NAMES[id] ?? id);
+      ui.labels4.append(n);
+      bhLbl.set(id, n);
+    }
+    return n;
+  }
+  // กล่องชนกัน?
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  function bhLabels() {
+    const { w, h } = size();
+    const r = bhShadowPx(bh.dist, w, h);
+    const hud = ui.hudRects();
+    for (const p of bhv.labels()) {
+      const n = bhLabel(p.id);
+      const lw = n.offsetWidth, lh = n.offsetHeight;
+      // ใจกลาง: เหนือขวาของเงาดำ แล้วใต้ขวา (ไม่ทับจานดำ); ดาว S: ข้างขวาของดาว
+      const spots = p.id === SGR
+        ? [{ x: p.x + 0.9 * r, y: p.y - 1.1 * r - lh }, { x: p.x + 0.9 * r, y: p.y + 1.1 * r }]
+        : [{ x: p.x + 8, y: p.y - lh / 2 }];
+      // ที่ว่างแรกที่อยู่ในจอและไม่ทับแผง/ปุ่ม; ไม่มี = ซ่อน
+      const at = p.on && spots.find((q) => q.x >= 4 && q.y >= 4 && q.x + lw <= w - 4 && q.y + lh <= h - 4 &&
+        !hud.some((b) => hit({ x: q.x, y: q.y, w: lw, h: lh }, b)));
+      n.classList.toggle("off", !at);
+      if (at) n.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+    }
+  }
+  // หนึ่งเฟรม: เฟด, ความทึบ Milky Way, วาด, ป้าย, ตัวบอกระยะ
+  function bhFrame(dt) {
+    if (bhv?.lost) { bhKill(); return; }
+    if (!bhv) { bh.to = 0; bh.a = 0; return; }
+    bh.a = bhStep(bh.a, bh.to, dt, reduced);
+    setAlpha(base);
+    if (bhPhase(bh.a, bh.to) === "off") { bhOff(); return; }
+    if (bh.a === 0) return; // เฟดเข้ายังไม่เริ่ม (dt = 0): ไม่วาด ไม่อ่านป้าย
+    if (!bhShown) { bhShown = true; ui.setBh(true); }
+    bhv.show(bh.a);
+    bhv.render(dt, reduced);
+    if (bhv.lost) { bhKill(); return; } // พังตอนวาดครั้งแรก
+    bhLabels();
+    if (!warp && bh.to === 1) ui.setReadout("Distance to Sagittarius A*", `${bh.dist.toFixed(1)} AU`, true);
+  }
+
   // id ในฉาก: solar-system ในชั้นสุริยะ = ดวงอาทิตย์
   const sid = (L, id) => (L === "solar" && id === "solar-system" ? "sun" : id);
   const posIn = (L, id) => scs[L].pos(sid(L, id));
@@ -151,11 +249,14 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     scs[L].setVisible(on);
     if (on) scs[L].setDate(clock.date); // ซ่อนอยู่ไม่ได้อัปเดตเวลา
   }
-  // ความทึบของทุก canvas (0 = ซ่อน ไม่วาด)
+  // ความทึบของทุก canvas (0 = ซ่อน ไม่วาด); Milky Way จางลงตามหลุมดำ (1 − bh.a)
+  let base = { solar: 1, stars: 0, galaxy: 0 }; // ค่าล่าสุดก่อนคูณหลุมดำ
   function setAlpha(al) {
+    base = al;
     for (const L of LS) {
-      setVis(L, al[L] > 0);
-      scs[L].setOpacity(al[L]);
+      const v = L === "galaxy" ? al[L] * (1 - bh.a) : al[L];
+      setVis(L, v > 0);
+      scs[L].setOpacity(v);
     }
   }
   // เห็นแค่ชั้น L
@@ -305,6 +406,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     glide = null;
     edge.reset();
     hint(null);
+    bh.to = 0; // ไปที่อื่น/สเกล = ออกจากหลุมดำ (เฟดออกพร้อม warp)
     const from = layer, to = lay(id);
     const p = act().pose();
     const { az, el } = azEl(p.dir);
@@ -333,6 +435,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     ui.setSelected(sel);
     for (const L of LS) scs[L].setSelected(sel);
     if (d.id === cam && !warp) {
+      if (d.id === SGR && layer === "galaxy" && bh.to === 0) bhIn(); // ออกมาแล้วกดซ้ำ = กลับเข้าไป
       openCard();
       return;
     }
@@ -408,6 +511,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     sc.rest(mn, mx, spinOn());
     ui.setReadout(null);
     ui.setFade(0);
+    if (w.to === "galaxy" && w.toId === SGR) bhIn(); // พักที่ Sagittarius A* แล้วค่อยเฟดเข้าหลุมดำ
     if (wantCard) {
       wantCard = false;
       openCard();
@@ -474,6 +578,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     else ui.hideCard(!r);
     const [mn, mx] = limits(cam);
     scs[L].rest(mn, mx, spinOn());
+    if (L === "galaxy" && cam === SGR) bhIn(true); // ลิงก์ตรง: เปิดหลุมดำเลยที่ 2.4 AU
     ui.setSelected(sel);
     for (const k of LS) scs[k].setSelected(sel);
     ui.setDate(clock.date);
@@ -513,9 +618,10 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     if (Math.abs(gy - shift.y) < 0.5) shift.y = gy;
     for (const L of LS) scs[L].setShift(shift.x, shift.y);
 
+    if (bh.to || bh.a) bhFrame(dt); // ก่อนวาด: ปรับความทึบ Milky Way
     for (const L of LS) scs[L].render(); // ชั้นที่ซ่อนไม่วาด
     const { w, h } = act().size;
-    lbls[layer].update(act().project, sel, w, h, layer === "galaxy" ? ui.hudRects() : undefined); // ป้ายนอกดิสก์ไม่ลอดใต้แผง
+    if (!(layer === "galaxy" && bh.a > 0)) lbls[layer].update(act().project, sel, w, h, layer === "galaxy" ? ui.hudRects() : undefined); // ป้ายนอกดิสก์ไม่ลอดใต้แผง
     schedule();
   }
   // หยุดวาดเมื่อแท็บซ่อนหรือเลื่อนหน้าออกไป
@@ -603,7 +709,44 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
   // เวลาที่เกิดอินพุตจริง (ไม่ใช่ตอนจัดการ): เฟรมหนักตอน warp ไม่ทำให้ดูเหมือนผู้ใช้หยุดซูม
   const stamp = (e) => (e.timeStamp > 0 ? e.timeStamp : performance.now());
   let wAcc = 0, wLast = 0;
+  // ซูมในหลุมดำ: k = ตัวคูณ (เข้าใกล้/ถอย); ที่ 6 AU ซูมออก = นับก้าวตามกฎ edge.js แล้วออก
+  function bhZoomStep(dir, k, now) {
+    const z = bhZoom(bh.dist, dir, k);
+    if (!z.edge) {
+      edge.hold(now);
+      if (hintOn) hint(null);
+      bh.dist = z.dist;
+      bhv.setDist(z.dist);
+      return;
+    }
+    const r = edge.push(dir, now);
+    if (r === "go") { bh.to = 0; hint(null); } // ออก: อยู่ที่กรอบ Sagittarius A* ในดาราจักร
+    else if (r === "hint" || hintOn) hint(BH_HINT);
+  }
+  // ล้อในหลุมดำ: ไม่ถึงขอบ = ซูมตาม Δ; ที่ขอบ = สะสม Δ เป็นก้าว (wheelStep) เหมือนขอบชั้น
+  function bhWheel(e, now) {
+    const dir = e.deltaY > 0 ? "out" : e.deltaY < 0 ? "in" : null;
+    if (!dir) return;
+    if (!bhZoom(bh.dist, dir, 1).edge) {
+      wAcc = 0;
+      bhZoomStep(dir, bhKOf(e.deltaY, e.deltaMode), now);
+      return;
+    }
+    const s = wheelStep(wAcc, e.deltaY, e.deltaMode);
+    wAcc = s.acc;
+    if (s.dir) bhZoomStep(s.dir, 1, now);
+    else edge.seen(now);
+  }
+  // หลุมดำเป็นเจ้าของอินพุต (canvas ที่สี่อยู่บนสุด รับเอง ดาราจักรข้างใต้ไม่ได้)
+  const bhHas = (e) => bhOwns(bh) && !!bhv && e.target === ui.canvas4;
   const onWheel = (e) => {
+    if (bhHas(e)) {
+      const now = stamp(e);
+      if (now - wLast > 600) wAcc = 0;
+      wLast = now;
+      bhWheel(e, now);
+      return;
+    }
     if (e.target !== cvs[layer]) return;
     const now = stamp(e);
     if (now - wLast > 600) wAcc = 0;
@@ -628,7 +771,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     return Math.hypot(a.x - b.x, a.y - b.y);
   };
   const onTDown = (e) => {
-    if (e.pointerType !== "touch" || e.target !== cvs[layer]) return;
+    if (e.pointerType !== "touch" || (e.target !== cvs[layer] && !bhHas(e))) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     pd = fingers.size === 2 ? spread() : 0;
     pAcc = 0;
@@ -643,6 +786,19 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     pd = d;
     const now = stamp(e);
     const dir = ratio > 1 ? "in" : "out";
+    if (bhOwns(bh) && bhv) {
+      // บีบในหลุมดำ: ระยะตามอัตราส่วนนิ้ว; ที่ขอบ = สะสมเป็นก้าว
+      if (!bhZoom(bh.dist, dir, 1).edge) {
+        pAcc = 0;
+        bhZoomStep(dir, ratio > 1 ? ratio : 1 / ratio, now);
+        return;
+      }
+      const s = pinchStep(pAcc, ratio);
+      pAcc = s.acc;
+      if (s.dir) bhZoomStep(s.dir, 1, now);
+      else edge.seen(now);
+      return;
+    }
     if (!edgeTo(dir)) {
       pAcc = 0;
       zoomStep(dir, now);
@@ -658,6 +814,27 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     pd = 0;
     pAcc = 0;
   };
+  // ลากในหลุมดำ = มองรอบ ๆ (นิ้วเดียว/เมาส์); สองนิ้ว = บีบ (ไม่ลาก)
+  let drag = null;
+  const onBDown = (e) => {
+    if (!bhOwns(bh) || !bhv) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    ui.canvas4.setPointerCapture?.(e.pointerId);
+    ui.canvas4.style.cursor = "grabbing";
+  };
+  const onBMove = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    if (fingers.size < 2 && bhOwns(bh) && bhv) bhv.look(dx, dy);
+  };
+  const onBUp = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag = null;
+    ui.canvas4.style.cursor = "";
+  };
+  const noScroll = (e) => e.preventDefault(); // ล้อบน canvas หลุมดำไม่เลื่อนหน้า
   // หยุดหมุนอัตโนมัติขณะผู้ใช้ลาก แล้วกลับมาหมุนหลัง 3 วินาที
   let idle = 0;
   const onStart = () => { clearTimeout(idle); act().controls.autoRotate = false; };
@@ -688,6 +865,11 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     scs[L].controls.addEventListener("start", onStart);
     scs[L].controls.addEventListener("end", onEnd);
   }
+  ui.canvas4.addEventListener("pointerdown", onBDown);
+  ui.canvas4.addEventListener("pointermove", onBMove);
+  ui.canvas4.addEventListener("pointerup", onBUp);
+  ui.canvas4.addEventListener("pointercancel", onBUp);
+  ui.canvas4.addEventListener("wheel", noScroll, { passive: false });
   // capture ที่ stage: ทำงานก่อน OrbitControls บน canvas
   const CAP = { capture: true, passive: true };
   ui.stage.addEventListener("wheel", onWheel, CAP);
@@ -708,6 +890,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     const atSOv = !warp && layer === "stars" && cam === OVERVIEW && Math.abs(starsSc.pose().dist / sovDist - 1) < 0.01;
     const atGOv = !warp && layer === "galaxy" && cam === GALAXY_OV && Math.abs(galSc.pose().dist / govDist - 1) < 0.01;
     for (const L of LS) scs[L].resize(w, h);
+    bhv?.resize();
     for (const L of LS) lbls[L].measure();
     if (!warp) {
       // ขอบเขตซูมใหม่ + ภาพรวมพอดีจอใหม่ (เช่น หมุนจอมือถือ)
@@ -758,10 +941,16 @@ function run(root, { createScene, createStarsScene, createGalaxyScene }, onLost)
     removeEventListener("hashchange", onHash);
     document.removeEventListener("visibilitychange", onVis);
     mqMotion.removeEventListener?.("change", onMotion);
+    ui.canvas4.removeEventListener("pointerdown", onBDown);
+    ui.canvas4.removeEventListener("pointermove", onBMove);
+    ui.canvas4.removeEventListener("pointerup", onBUp);
+    ui.canvas4.removeEventListener("pointercancel", onBUp);
+    ui.canvas4.removeEventListener("wheel", noScroll);
     for (const L of LS) {
       lbls[L].destroy();
       scs[L].dispose();
     }
+    bhv?.dispose(); // ครั้งเดียว ตอนปิดหน้า
     ui.destroy();
   }
   return { destroy };

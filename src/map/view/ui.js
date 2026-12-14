@@ -172,18 +172,24 @@ export function buildUi(root, h) {
   const labels = el("div", { class: "m-labels" });
   const labels2 = el("div", { class: "m-labels", hidden: true });
   const labels3 = el("div", { class: "m-labels", hidden: true });
+  // canvas ที่สี่: หลุมดำ Sagittarius A* ซ้อนบน Milky Way (รับอินพุตเฉพาะตอนเปิด: .m-bh.on)
+  const canvas4 = el("canvas", { class: "m-canvas m-bh", "aria-label": "Ray-traced view of the black hole Sagittarius A*. Scroll or pinch to zoom, drag to look around." });
+  canvas4.style.opacity = "0"; // ซ่อนจนกว่าหลุมดำจะเฟดเข้า (view ตั้งค่าเองหลังสร้าง)
+  canvas4.style.visibility = "hidden";
+  const labels4 = el("div", { class: "m-labels", "aria-hidden": "true", hidden: true });
   const fade = el("div", { class: "m-fade", "aria-hidden": "true" });
-  const stage = el("div", { class: "m-stage" }, canvas, canvas2, canvas3, labels, labels2, labels3, fade);
+  const stage = el("div", { class: "m-stage" }, canvas, canvas2, canvas3, canvas4, labels, labels2, labels3, labels4, fade);
 
   // ตัวบอกระยะตอน warp (แตะ = ข้าม)
   const readMain = el("span", { class: "m-rmain" });
   const readSub = el("span", { class: "m-rsub", "aria-hidden": "true" }); // เปลี่ยนทุกเฟรม ห้ามอ่านออกเสียง
+  const readSkip = el("span", { class: "m-rskip" }, "Skip ⏭");
   // ประกาศครั้งเดียวต่อ warp (เช่น "Travelling to Mars")
   const announce = el("span", { class: "m-sr", role: "status", "aria-live": "polite" });
   const readout = el(
     "button",
     { class: "m-read", type: "button", hidden: true, title: "Skip (Esc)", onclick: () => h.onSkip() },
-    readMain, readSub, el("span", { class: "m-rskip" }, "Skip ⏭"),
+    readMain, readSub, readSkip,
   );
   stage.append(announce);
 
@@ -309,7 +315,7 @@ export function buildUi(root, h) {
   for (const n of [stage, panel, slot, time, bar.node]) ro.observe(n);
 
   let lastDate = "";
-  let cur = "solar", onTrue = false;
+  let cur = "solar", onTrue = false, bhOn = false;
   const TITLES = { solar: "Solar System", stars: "Nearby stars", galaxy: "Milky Way" };
   const NOTES = {
     stars: "Sizes and orbits not to scale. Faint background stars are decorative.",
@@ -347,16 +353,26 @@ export function buildUi(root, h) {
       if (narrow()) return { l: 0, r: 0, t: ins.t, b: 0.46 * S.height }; // มือถือ: แผงซ่อนเมื่อการ์ดเปิด
       return { l: ins.l, r: 14 + 320, t: 0, b: 0 };
     },
-    canvas, canvas2, canvas3, stage, labels, labels2, labels3,
+    canvas, canvas2, canvas3, canvas4, stage, labels, labels2, labels3, labels4,
     narrow,
-    setReadout(main, sub) {
+    // quiet = ค่าที่อ่านอยู่กับที่ (เช่น ระยะถึงหลุมดำ): ไม่มีปุ่มข้าม ไม่ประกาศ "Travelling to"
+    setReadout(main, sub, quiet = false) {
       if (main == null) { readout.hidden = true; announce.textContent = ""; return; }
       readout.hidden = false;
+      readSkip.hidden = quiet;
+      readout.title = quiet ? "" : "Skip (Esc)";
       if (readMain.textContent !== main) {
         readMain.textContent = main;
-        announce.textContent = `Travelling to ${main.split(" · ")[0]}`;
+        announce.textContent = quiet ? "" : `Travelling to ${main.split(" · ")[0]}`;
       }
-      readSub.textContent = sub || "";
+      if (readSub.textContent !== (sub || "")) readSub.textContent = sub || "";
+    },
+    // หลุมดำเปิด: ป้าย Milky Way ซ่อน ป้ายหลุมดำแสดง; canvas หลุมดำรับอินพุต
+    setBh(on) {
+      bhOn = on;
+      canvas4.classList.toggle("on", on);
+      labels3.hidden = cur !== "galaxy" || on;
+      labels4.hidden = !on;
     },
     setFade(f) { fade.style.opacity = String(f); },
     showCard(ci) {
@@ -410,7 +426,7 @@ export function buildUi(root, h) {
       trueBtn.hidden = layer !== "solar";
       labels.hidden = layer !== "solar";
       labels2.hidden = layer !== "stars";
-      labels3.hidden = layer !== "galaxy";
+      labels3.hidden = layer !== "galaxy" || bhOn;
       bar.set(layer);
       setNote();
       toGroup();
