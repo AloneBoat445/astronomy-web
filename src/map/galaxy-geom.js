@@ -125,7 +125,7 @@ function put(pos, col, i, B, u, v, h, c, b) {
   col[3 * i] = c[0] * b; col[3 * i + 1] = c[1] * b; col[3 * i + 2] = c[2] * b;
 }
 
-// ดิสก์เต็ม n จุด: แขนหลัก 2 + รอง 2, ดาวระหว่างแขน, ใจกลาง + คาน → { pos (ly ecliptic), col (rgb), count }
+// ดิสก์เต็ม n จุด: แขนหลัก 2 + รอง 2, ดาวระหว่างแขน, ใจกลาง + คาน → { pos (ly ecliptic), col (rgb), count, parts }
 export function richDisc(n, seed = "rich") {
   const { rnd, gauss, expR, onArm, rot } = kit(seed), B = galBasis();
   const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
@@ -152,7 +152,8 @@ export function richDisc(n, seed = "rich") {
       put(pos, col, i, B, x, y, gauss() * H_BULGE * 0.45, c, 0.22 + rnd() * 0.38);
     }
   }
-  return { pos, col, count: n };
+  // parts = จำนวนจุดของแต่ละส่วนตามลำดับในบัฟเฟอร์ (ฉากใช้ขนาดจุดต่างกัน)
+  return { pos, col, count: n, parts: [nArm, nInter, n - nArm - nInter] };
 }
 
 // เลนฝุ่น (มืด ใช้ normal blending) ด้านในของแขนหลัก
@@ -177,4 +178,17 @@ export function haze(n, seed = "haze") {
     put(pos, col, i, B, u, v, gauss() * H_DISC * 2.5, HAZE[(rnd() * 3) | 0], edgeFade(Math.hypot(u, v)));
   }
   return { pos, col, count: n };
+}
+
+// สี sRGB (0..1) → linear ให้ตรงกับ THREE.Color ของ mockup; คืนอาร์เรย์ใหม่
+// peak = รักษาช่องที่สว่างสุดของแต่ละจุดไว้ (สี × ความสว่าง ของดาว) แปลงแค่โทนสี
+const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+export function toLinear(col, peak = false) {
+  const out = new Float32Array(col.length);
+  for (let i = 0; i < col.length; i += 3) {
+    const m = peak ? Math.max(col[i], col[i + 1], col[i + 2]) : 1;
+    if (!m) continue;
+    for (let k = 0; k < 3; k++) out[i + k] = lin(col[i + k] / m) * m;
+  }
+  return out;
 }

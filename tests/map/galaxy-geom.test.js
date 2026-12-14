@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView, GAL_MAX_POLAR, ovPoints, edgeFade, innerDim, richDisc, dustLanes, haze } from "../../src/map/galaxy-geom.js";
+import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView, GAL_MAX_POLAR, ovPoints, edgeFade, innerDim, richDisc, dustLanes, haze, toLinear } from "../../src/map/galaxy-geom.js";
 import { toWorld } from "../../src/map/frame.js";
 import { armAngle } from "../../src/lib/sky.js";
 import { CENTRE, galToXyz } from "../../src/map/galaxy.js";
@@ -172,6 +172,11 @@ describe("edgeFade / innerDim", () => {
 });
 
 describe("richDisc", () => {
+  it("parts = [arms, between arms, bulge] in buffer order, summing to n", () => {
+    const d = richDisc(1000, "p");
+    expect(d.parts).toEqual([577, 256, 167]);
+    expect(d.parts.reduce((a, b) => a + b, 0)).toBe(d.count);
+  });
   const N = 20000;
   const D = richDisc(N, "t");
   const B = galBasis();
@@ -232,5 +237,29 @@ describe("dustLanes / haze", () => {
       const k = dot(v, Z);
       if (Math.sqrt(Math.max(0, dot(v, v) - k * k)) / DISC_LY > 1.45) expect(h.col[3 * i] + h.col[3 * i + 1] + h.col[3 * i + 2]).toBe(0);
     }
+  });
+});
+
+describe("toLinear (sRGB → linear ให้ตรงกับ THREE.Color ของ mockup)", () => {
+  it("plain: converts each channel with the sRGB curve", () => {
+    const out = toLinear(new Float32Array([0, 1, 0.5, 0.02, 0, 0]));
+    expect(out[0]).toBe(0);
+    expect(out[1]).toBeCloseTo(1, 6);
+    expect(out[2]).toBeCloseTo(0.214, 3);
+    expect(out[3]).toBeCloseTo(0.02 / 12.92, 6);
+  });
+  it("peak: keeps each triple's brightest channel, converts the tint", () => {
+    // สี (1, 0.5, 0) × 0.4
+    const out = toLinear(new Float32Array([0.4, 0.2, 0, 0, 0, 0]), true);
+    expect(out[0]).toBeCloseTo(0.4, 6);
+    expect(out[1]).toBeCloseTo(0.4 * 0.214, 3);
+    expect(out[2]).toBe(0);
+    expect(Array.from(out.slice(3))).toEqual([0, 0, 0]); // ดำยังดำ
+  });
+  it("returns a new array and leaves the input alone", () => {
+    const a = new Float32Array([0.5, 0.5, 0.5]);
+    const b = toLinear(a);
+    expect(b).not.toBe(a);
+    expect(a[0]).toBe(0.5);
   });
 });
