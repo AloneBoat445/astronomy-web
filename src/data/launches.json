@@ -5,23 +5,23 @@
     "provider": "SpaceX"
   },
   {
-    "name": "Long March 12 | SatNet LEO Group TBD?",
+    "name": "Long March 12 | SatNet LEO Group 31",
     "net": "2026-12-14T07:25:00Z",
     "provider": "China Aerospace Science and Technology Corporation"
   },
   {
-    "name": "Electron | BlackSky Gen-3 6",
-    "net": "2026-12-14T12:00:00Z",
+    "name": "Electron | Insight In Shining Armor (BlackSky Gen-3 6)",
+    "net": "2026-12-14T12:34:00Z",
     "provider": "Rocket Lab"
   },
   {
     "name": "HASTE | Blizzard",
-    "net": "2026-12-14T17:30:00Z",
+    "net": "2026-12-15T17:30:00Z",
     "provider": "Rocket Lab"
   },
   {
     "name": "Kinetica 1 | Unknown Payload",
-    "net": "2026-12-15T03:15:00Z",
+    "net": "2026-12-16T03:15:00Z",
     "provider": "CAS Space"
   },
   {
