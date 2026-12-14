@@ -48,3 +48,75 @@ export function sStarPos(o, t, out) {
   out.z = x * Math.sin(o.node) + z1 * Math.cos(o.node);
   return out;
 }
+
+// ---------- กล้องของ shader โหมด SGR (ต้องตรงกับ main() ใน blackhole.frag.glsl) ----------
+export const BH_AZ0 = 0.55; // มุมเริ่ม
+export const BH_SPIN = 0.01; // หมุนช้า ๆ (เรเดียน/วินาที)
+export const BH_FOCAL = 2.2;
+const EL_MIN = 0.06, EL_MAX = 1.3;
+
+// มุมราบ = BH_AZ0 + BH_SPIN·t + off (off = ส่วนที่ลากเอง → uCam.x)
+export const bhAz = (t, off) => BH_AZ0 + t * BH_SPIN + off;
+// มุมเงย = BH_EL + dy บีบใน [0.06, 1.3] (→ uCam.y)
+export const bhEl = (dy) => Math.min(EL_MAX, Math.max(EL_MIN, BH_EL + dy));
+
+const norm = (v) => {
+  const l = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / l, y: v.y / l, z: v.z / l };
+};
+const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+
+// ตำแหน่งกล้อง ro + แกน r/u/f แบบ lookAt(ro, 0) ใน shader (หน่วย Rs)
+export function bhBasis(az, el, dist) {
+  const ro = { x: dist * Math.cos(el) * Math.cos(az), y: dist * Math.sin(el), z: dist * Math.cos(el) * Math.sin(az) };
+  const f = norm({ x: -ro.x, y: -ro.y, z: -ro.z });
+  const r = norm(cross(f, { x: 0, y: 1, z: 0 }));
+  const u = cross(r, f);
+  return { ro, f, r, u };
+}
+
+// ทิศ dir (จากกล้อง) → พิกัดจอ CSS {x, y} (y ลง); หลังกล้อง/ขนานจอ = null
+// W, H = ขนาด CSS; shift = uShift (หน่วยเดียวกับ uv ใน shader)
+export function bhProject(dir, cam, W, H, shift) {
+  const z = dot(dir, cam.f);
+  if (!(z > 1e-9)) return null;
+  const base = W < H ? W * 0.85 : Math.min(H, W * 0.5625);
+  const ux = (dot(dir, cam.r) / z) * BH_FOCAL + shift.x;
+  const uy = (dot(dir, cam.u) / z) * BH_FOCAL + shift.y;
+  return { x: W / 2 + ux * base, y: H / 2 - uy * base };
+}
+
+// รัศมีที่ shader หยุดตามแสง (หน่วย Rs) — ต้องตรงกับ `max(45.0, 1.6 * uCam.z)` ใน blackhole.frag.glsl
+export const bhEsc = (dist) => Math.max(45, 1.6 * dist);
+
+// มุมเบนของแสงแบบสนามอ่อน (Rs = 1) สำหรับแสงที่ออกจากกล้องที่ระยะ D ทำมุม th กับแกน
+// เบนเต็ม = 2/b; ตัดส่วนก่อนกล้องและหลังรัศมีหยุด (bhEsc) ให้ตรงกับที่ shader อินทิเกรต
+function bend(th, D) {
+  const b = D * Math.sin(th), c = D * Math.cos(th);
+  const R = bhEsc(D);
+  const se = b < R ? Math.sqrt(R * R - b * b) : 0;
+  const re = Math.hypot(b, se);
+  return (se * (2 * se * se + 3 * b * b) / re ** 3 + c * (2 * c * c + 3 * b * b) / D ** 3) / (2 * b);
+}
+
+// ดาวไกล (ทิศ dir จากกล้อง) ปรากฏที่ไหนหลังแสงโค้ง → ทิศใหม่ (หน่วย) หรือ null
+// ภาพหลัก: แก้ th - bend(th) = beta ด้วยการแบ่งครึ่ง (ใช้กับป้ายชื่อดาว S ให้ตรงกับภาพใน shader)
+export function bhLens(dir, cam, D) {
+  const v = norm(dir);
+  const cb = dot(v, cam.f);
+  const p = { x: v.x - cb * cam.f.x, y: v.y - cb * cam.f.y, z: v.z - cb * cam.f.z };
+  const sp = Math.hypot(p.x, p.y, p.z);
+  if (sp < 1e-6) return null; // ตรงหลังหลุมดำ: เป็นวงแหวน
+  if (cb <= 0) return null; // อยู่หลังกล้อง
+  const beta = Math.atan2(sp, cb);
+  const g = (th) => th - bend(th, D) - beta;
+  let lo = beta, hi = Math.PI / 2;
+  if (!(g(hi) > 0)) return null;
+  for (let i = 0; i < 40; i++) {
+    const m = (lo + hi) / 2;
+    if (g(m) > 0) hi = m; else lo = m;
+  }
+  const th = (lo + hi) / 2, c = Math.cos(th), s = Math.sin(th) / sp;
+  return { x: cam.f.x * c + p.x * s, y: cam.f.y * c + p.y * s, z: cam.f.z * c + p.z * s };
+}

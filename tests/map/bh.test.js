@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { RS_AU, BH_MIN, BH_MAX, BH_START, BH_EL, auToRs, zoomBh, atBhEdge, withMode, S_STARS, sStarPos } from "../../src/map/bh.js";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  RS_AU, BH_MIN, BH_MAX, BH_START, BH_EL, auToRs, zoomBh, atBhEdge, withMode, S_STARS, sStarPos,
+  bhAz, bhEl, bhBasis, bhProject, bhLens, bhEsc,
+} from "../../src/map/bh.js";
 
 describe("constants", () => {
   it("match the brief", () => {
@@ -69,5 +74,136 @@ describe("S stars", () => {
       sStarPos(o, 10, out);
       expect(out.x !== p.x || out.z !== p.z).toBe(true);
     }
+  });
+});
+
+// ---------- Task 3: shader SGR + การฉายป้ายชื่อ ----------
+const FILE = readFileSync(new URL("../../src/shaders/blackhole.frag.glsl", import.meta.url), "utf8");
+// sha256 ของไฟล์ shader ก่อนเพิ่มโหมด SGR (หน้าแรกต้องได้โค้ดเดิมทุกไบต์)
+const HOME_SHA = "b39c4c6d8ecc91604b392f7e924f6c675b349cd83a8f39581c2fcc9315d1557a";
+
+// ตัด #ifdef SGR (ไม่ define SGR): เก็บกิ่ง #else, ทิ้งบรรทัด #ifdef/#else/#endif ของ SGR
+function homePath(src) {
+  const out = [];
+  let st = 0; // 0 = นอกบล็อก, 1 = กิ่ง SGR, 2 = กิ่ง #else
+  for (const ln of src.split("\n")) {
+    const t = ln.trim();
+    if (st === 0 && t === "#ifdef SGR") { st = 1; continue; }
+    if (st === 1 && t.startsWith("#if")) throw new Error("nested #if in SGR block");
+    if (st && t === "#else") { st = 2; continue; }
+    if (st && t === "#endif") { st = 0; continue; }
+    if (st !== 1) out.push(ln);
+  }
+  if (st) throw new Error("unclosed #ifdef SGR");
+  return out.join("\n");
+}
+const sha = (s) => createHash("sha256").update(s).digest("hex");
+
+describe("shader SGR mode", () => {
+  it("has #ifdef SGR blocks and keeps the #version line", () => {
+    expect(FILE).toContain("#ifdef SGR");
+    expect(FILE.split("\n")[0]).toBe("#version 300 es");
+    expect(FILE.match(/#version/g)).toHaveLength(1);
+  });
+  it("home path is byte-for-byte the old shader", () => {
+    expect(sha(homePath(FILE))).toBe(HOME_SHA);
+  });
+  it("withMode home returns the file unchanged", () => {
+    expect(withMode(FILE, "home")).toBe(FILE);
+  });
+  it("SGR path declares uCam and uS[4] and drops the gamma pow", () => {
+    const sgr = FILE.split("#ifdef SGR").slice(1).map((b) => b.split("#else")[0].split("#endif")[0]).join("\n");
+    expect(sgr).toMatch(/uniform vec3 uCam;/);
+    expect(sgr).toMatch(/uniform vec3 uS\[4\];/);
+    expect(sgr).not.toMatch(/0\.4545/);
+  });
+});
+
+describe("bhAz / bhEl", () => {
+  it("azimuth = 0.55 + 0.01·t + offset", () => {
+    expect(bhAz(0, 0)).toBeCloseTo(0.55, 12);
+    expect(bhAz(10, 0.2)).toBeCloseTo(0.85, 12);
+  });
+  it("elevation = BH_EL + dy, clamped to [0.06, 1.3]", () => {
+    expect(bhEl(0)).toBe(BH_EL);
+    expect(bhEl(-5)).toBe(0.06);
+    expect(bhEl(5)).toBe(1.3);
+  });
+});
+
+describe("bhProject", () => {
+  const W = 1280, H = 800;
+  const cam = bhBasis(0.55, BH_EL, 30);
+  it("basis: camera at dist on (el, az), f looks at the origin", () => {
+    expect(Math.hypot(cam.ro.x, cam.ro.y, cam.ro.z)).toBeCloseTo(30, 9);
+    expect(cam.ro.y).toBeCloseTo(30 * Math.sin(BH_EL), 9);
+    expect(cam.f.x * cam.ro.x + cam.f.y * cam.ro.y + cam.f.z * cam.ro.z).toBeCloseTo(-30, 9);
+    expect(cam.r.y).toBeCloseTo(0, 12); // r ตั้งฉากกับแกน y เหมือน lookAt ใน shader
+  });
+  it("centre direction lands at screen centre plus the shift", () => {
+    const c = { x: -cam.ro.x, y: -cam.ro.y, z: -cam.ro.z };
+    const o = bhProject(c, cam, W, H, { x: 0, y: 0 });
+    expect(o.x).toBeCloseTo(W / 2, 9);
+    expect(o.y).toBeCloseTo(H / 2, 9);
+    const base = Math.min(H, W * 0.5625); // 720
+    const p = bhProject(c, cam, W, H, { x: -0.12, y: 0.1 });
+    expect(p.x).toBeCloseTo(W / 2 - 0.12 * base, 9);
+    expect(p.y).toBeCloseTo(H / 2 - 0.1 * base, 9); // y ขึ้นในshader = ลงน้อยลงบนจอ
+  });
+  it("portrait uses 0.85·W as the base size", () => {
+    const c = { x: -cam.ro.x, y: -cam.ro.y, z: -cam.ro.z };
+    const p = bhProject(c, cam, 390, 800, { x: 0.1, y: 0 });
+    expect(p.x).toBeCloseTo(195 + 0.1 * 390 * 0.85, 9);
+  });
+  it("right and up move with focal 2.2", () => {
+    const f = cam.f, r = cam.r, u = cam.u;
+    const d = { x: f.x + 0.1 * r.x, y: f.y + 0.1 * r.y, z: f.z + 0.1 * r.z };
+    const p = bhProject(d, cam, W, H, { x: 0, y: 0 });
+    expect(p.x).toBeCloseTo(W / 2 + 0.1 * 2.2 * 720, 6);
+    expect(p.y).toBeCloseTo(H / 2, 6);
+    const q = bhProject({ x: f.x + 0.1 * u.x, y: f.y + 0.1 * u.y, z: f.z + 0.1 * u.z }, cam, W, H, { x: 0, y: 0 });
+    expect(q.y).toBeCloseTo(H / 2 - 0.22 * 720, 6);
+  });
+  it("returns null behind the camera or side-on", () => {
+    expect(bhProject(cam.ro, cam, W, H, { x: 0, y: 0 })).toBeNull();
+    expect(bhProject(cam.r, cam, W, H, { x: 0, y: 0 })).toBeNull();
+  });
+});
+
+describe("bhLens (where a lensed star appears)", () => {
+  const D = 73;
+  const cam = bhBasis(0.55, BH_EL, D);
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const len = (a) => Math.hypot(a.x, a.y, a.z);
+  // ทิศที่ทำมุม beta กับแกนกล้อง ไปทาง r
+  const at = (beta) => ({
+    x: cam.f.x * Math.cos(beta) + cam.r.x * Math.sin(beta),
+    y: cam.f.y * Math.cos(beta) + cam.r.y * Math.sin(beta),
+    z: cam.f.z * Math.cos(beta) + cam.r.z * Math.sin(beta),
+  });
+  it("escape radius matches the shader: max(45, 1.6·dist)", () => {
+    expect(bhEsc(30)).toBe(48);
+    expect(bhEsc(10)).toBe(45);
+    expect(bhEsc(73)).toBeCloseTo(116.8, 9);
+  });
+  it("pushes the image away from the hole, in the same plane", () => {
+    const d = at(0.25);
+    const l = bhLens(d, cam, D);
+    expect(len(l)).toBeCloseTo(1, 9);
+    const th = Math.acos(dot(l, cam.f));
+    expect(th).toBeGreaterThan(0.25);
+    expect(Math.abs(dot(l, cam.u))).toBeLessThan(1e-9); // ไม่หลุดออกจากระนาบ f–r
+    expect(dot(l, cam.r)).toBeGreaterThan(0);
+  });
+  it("shift is about the weak-field deflection 2/b, smaller far from the hole", () => {
+    const sh = (beta) => Math.acos(dot(bhLens(at(beta), cam, D), cam.f)) - beta;
+    const s1 = sh(0.25), s2 = sh(0.6);
+    expect(s1).toBeGreaterThan(s2);
+    const b = D * Math.sin(0.25 + s1);
+    expect(s1).toBeGreaterThan(0.5 / b); // ไม่ใช่ 0
+    expect(s1).toBeLessThan(2.2 / b);
+  });
+  it("returns null straight behind the hole (a ring, not one point)", () => {
+    expect(bhLens(cam.f, cam, D)).toBeNull(); // ตรงหลังหลุมดำ = วงแหวน ไม่มีจุดเดียว
   });
 });

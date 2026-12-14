@@ -9,6 +9,12 @@ uniform int uSteps;     // จำนวนก้าวสูงสุดขอ�
 uniform vec2 uMouse;    // ตำแหน่งเมาส์ -1..1
 uniform vec2 uShift;    // เลื่อนตำแหน่งหลุมดำบนจอ (x ขวา, y ขึ้น)
 uniform vec3 uLens;     // เลนส์ที่เมาส์: x,y = พิกเซลบน canvas, z = ความแรง 0..1
+#ifdef SGR
+uniform vec3 uCam;      // กล้อง: x = มุมราบที่ลากเพิ่ม, y = มุมเงย, z = ระยะ (Rs)
+uniform vec3 uS[4];     // ทิศดาว S จากกล้อง (โคจรรอบหลุมดำ)
+float gPix = 0.001;     // มุมต่อ 1 พิกเซล (ตั้งใน main)
+vec3 gDx, gDy;          // ทิศบนฟ้าเปลี่ยนเท่าไรต่อ 1 px (หลังแสงโค้ง) — ทำให้ดาวกลมบนจอ
+#endif
 
 out vec4 outColor;
 
@@ -45,6 +51,72 @@ float fbm(vec3 p) {
   return s;
 }
 
+#ifdef SGR
+// ---------- ฉากหลัง: ใจกลางทางช้างเผือก ----------
+// ช่องดาวบนหน้าลูกบาศก์ (2D) + ตรวจช่องข้างเคียง → ดาวไม่ถูกตัดเป็นเส้น
+// ดาววัดระยะเป็น "พิกเซลบนจอ" (ผ่าน gDx/gDy) → กลมเสมอ แม้แสงโค้งยืดฟ้ารอบหลุมดำ
+// ออฟเซ็ตบนฟ้า dv → ออฟเซ็ตบนจอ (px) แบบเชิงเส้น
+vec2 skyToPx(vec3 dv) {
+  float a = dot(gDx, gDx), b = dot(gDx, gDy), c = dot(gDy, gDy);
+  float det = max(a * c - b * b, 1e-30);
+  vec2 r = vec2(dot(gDx, dv), dot(gDy, dv));
+  return vec2(c * r.x - b * r.y, a * r.y - b * r.x) / det;
+}
+
+vec3 faceDir(float f, vec2 p) {
+  if (f < 1.5) return vec3(f < 0.5 ? 1.0 : -1.0, p.x, p.y);
+  if (f < 3.5) return vec3(p.x, f < 2.5 ? 1.0 : -1.0, p.y);
+  return vec3(p.x, p.y, f < 4.5 ? 1.0 : -1.0);
+}
+
+vec3 stars(vec3 d) {
+  vec3 a = abs(d);
+  float face;
+  vec2 fp;
+  if (a.x >= a.y && a.x >= a.z) { face = d.x > 0.0 ? 0.0 : 1.0; fp = d.yz / a.x; }
+  else if (a.y >= a.z) { face = d.y > 0.0 ? 2.0 : 3.0; fp = d.xz / a.y; }
+  else { face = d.z > 0.0 ? 4.0 : 5.0; fp = d.xy / a.z; }
+
+  // ฟ้าถูกบีบ/ขยายโดยเลนส์: ความสว่างดาวตามกำลังขยาย (ใกล้วงแหวนฟ้าถูกบีบ → ดาวจางลง)
+  float ar = length(cross(gDx, gDy));
+  float mu = clamp(gPix * gPix / max(ar, 1e-30), 0.0, 1.0);
+  vec3 col = vec3(0.0);
+  for (int l = 0; l < 4; l++) {
+    float sc = 38.0 + float(l) * 48.0;
+    vec2 c0 = floor(fp * sc);
+    float w0 = 0.0426 / sc / gPix;             // รัศมีดาวจริง (px)
+    float w = max(0.75, w0);                   // วาดไม่เล็กกว่า ~1 px
+    float k = (w0 * w0) / (w * w);             // ดาวเล็กกว่า 1 px: หรี่ลง (แสงรวมเท่าเดิม)
+    for (int j = -1; j <= 1; j++) {
+      for (int i = -1; i <= 1; i++) {
+        vec3 id = vec3(c0 + vec2(i, j), face * 97.0 + float(l) * 13.1);
+        float h = hash(id);
+        if (h <= 0.90) continue;
+        vec2 sp = (id.xy + 0.2 + 0.6 * vec2(hash(id + 1.3), hash(id + 2.9))) / sc;
+        vec2 px = skyToPx(d - normalize(faceDir(face, sp)));
+        float b = exp(-dot(px, px) / (w * w)) * pow((h - 0.90) / 0.10, 2.0);
+        vec3 tint = mix(vec3(1.0, 0.62, 0.32), vec3(1.0, 0.86, 0.68), hash(id + 3.7));
+        tint = mix(tint, vec3(0.75, 0.82, 1.0), step(0.93, hash(id + 8.1)));
+        col += b * mu * k * tint * (1.25 - float(l) * 0.22);
+      }
+    }
+  }
+  // หมอกฝุ่นสีน้ำตาลส้ม + เลนฝุ่นมืด
+  float f = fbm(d * 2.2 + 3.0);
+  float lane = smoothstep(0.35, 0.75, fbm(d * 3.4 + 11.0));
+  col += vec3(0.05, 0.016, 0.005) * pow(f, 1.6) * (1.0 - 0.75 * lane);
+  col *= 1.0 - 0.55 * lane;
+  // ดาว S: สว่างฟ้าขาว (แกนกลมบนจอ + แสงนวลรอบ)
+  float ws = 0.0047 / gPix;
+  for (int i = 0; i < 4; i++) {
+    vec3 dv = d - normalize(uS[i]);
+    vec2 px = skyToPx(dv);
+    col += vec3(0.8, 0.88, 1.0) * (exp(-dot(px, px) / (ws * ws)) * 6.0 * min(mu, 1.0) + exp(-0.5 * dot(dv, dv) * 2.5e3) * 0.25);
+  }
+  return col;
+}
+
+#else
 // ---------- ฉากหลัง: ดาว ----------
 vec3 stars(vec3 d) {
   vec3 col = vec3(0.0);
@@ -65,6 +137,7 @@ vec3 stars(vec3 d) {
   return col;
 }
 
+#endif
 // ---------- จานพอกพูนมวล ----------
 vec4 disk(vec3 p, float r, vec3 rayDir) {
   float ang = atan(p.z, p.x);
@@ -80,7 +153,11 @@ vec4 disk(vec3 p, float r, vec3 rayDir) {
   float x = R_IN / r;
   float prof = pow(x, 1.6) * (1.0 - 0.5 * sqrt(x));
   float edge = smoothstep(R_IN, R_IN + 0.5, r) * (1.0 - smoothstep(R_OUT - 4.5, R_OUT, r));
+#ifdef SGR
+  float I = prof * edge * streak * 2.1;
+#else
   float I = prof * edge * streak * 4.5;
+#endif
 
   // Doppler beaming: ฝั่งที่วิ่งเข้าหากล้องสว่างกว่า
   vec3 vdir = normalize(vec3(-p.z, 0.0, p.x));
@@ -90,8 +167,13 @@ vec4 disk(vec3 p, float r, vec3 rayDir) {
 
   // สี: ส้มแดง (เย็น) -> ส้มทอง -> ขาวร้อน
   float heat = clamp(I * 0.32, 0.0, 1.4);
+#ifdef SGR
+  vec3 col = mix(vec3(0.7, 0.07, 0.01), vec3(1.0, 0.3, 0.05), smoothstep(0.0, 0.5, heat)); // แดงเข้ม
+  col = mix(col, vec3(1.0, 0.78, 0.5), smoothstep(0.5, 1.2, heat));
+#else
   vec3 col = mix(vec3(0.85, 0.28, 0.06), vec3(1.0, 0.62, 0.25), smoothstep(0.0, 0.5, heat));
   col = mix(col, vec3(1.0, 0.93, 0.82), smoothstep(0.45, 1.1, heat));
+#endif
 
   float alpha = clamp(I * 1.1, 0.0, 1.0) * 0.95;
   return vec4(col * I, alpha);
@@ -117,9 +199,17 @@ void main() {
   float d2 = dot(dp, dp);
   uv -= uLens.z * 0.0016 * dp / (d2 + 0.0009);
 
+#ifdef SGR
+  // กล้องจาก uCam: มองเฉียงลง, ซูมได้ 6–73 Rs (ตรงกับ bhBasis ใน bh.js)
+  float az = 0.55 + uTime * 0.01 + uCam.x;
+  float el = uCam.y;
+  float dist = uCam.z;
+  gPix = 1.0 / (base * 2.2);
+#else
   float az = 0.55 + uTime * 0.015 + uMouse.x * 0.12;
   float el = 0.075 + uMouse.y * 0.04;           // มองเกือบขนานกับจาน แบบ Interstellar
   float dist = 30.0;
+#endif
   vec3 ro = dist * vec3(cos(el) * cos(az), sin(el), cos(el) * sin(az));
   vec3 rd = lookAt(ro, vec3(0.0)) * normalize(vec3(uv, 2.2));
 
@@ -136,7 +226,11 @@ void main() {
     float r = length(pos);
     if (r < 1.0) { captured = true; break; }
     rmin = min(rmin, r);
+#ifdef SGR
+    float dt = clamp(0.08 * (r - 0.9), 0.015, max(1.2, 0.1 * r)); // กล้องไกล ~73 Rs: ก้าวยาวตามระยะ
+#else
     float dt = clamp(0.08 * (r - 0.9), 0.015, 1.2);
+#endif
     vec3 prev = pos;
     vel += -1.5 * h2 * pos / pow(r, 5.0) * dt;  // สมการโค้งของแสง
     pos += vel * dt;
@@ -152,18 +246,41 @@ void main() {
         if (alpha > 0.98) break;
       }
     }
+#ifdef SGR
+    if (r > max(45.0, 1.6 * uCam.z) && dot(pos, vel) > 0.0) break;   // หลุดออกไปแล้ว (กล้องไกลได้ถึง ~73 Rs)
+#else
     if (r > 45.0 && dot(pos, vel) > 0.0) break;   // หลุดออกไปแล้ว
+#endif
   }
 
+#ifdef SGR
+  vec3 fd = normalize(vel);
+  gDx = dFdx(fd);   // นอก if: อนุพันธ์ต้องคำนวณทุกพิกเซลพร้อมกัน
+  gDy = dFdy(fd);
+  if (!captured) col += (1.0 - alpha) * stars(fd);
+#else
   if (!captured) col += (1.0 - alpha) * stars(normalize(vel));
+#endif
 
   // วงแหวนโฟตอนเรืองแสงบาง ๆ
   float ring = exp(-pow((rmin - 1.5) * 9.0, 2.0));
+#ifdef SGR
+  col += vec3(1.0, 0.6, 0.3) * ring * 0.5 * (1.0 - alpha);
+#else
   col += vec3(1.0, 0.88, 0.7) * ring * 0.5 * (1.0 - alpha);
+#endif
 
   // tone map + vignette
+#ifdef SGR
+  col = 1.0 - exp(-col * 1.45);
+#else
   col = 1.0 - exp(-col * 1.6);
+#endif
   col *= 1.0 - 0.35 * dot(uv * 0.9, uv * 0.9);
+#ifdef SGR
+  // เอาต์พุต linear (OutputPass แปลง sRGB ให้)
+#else
   col = pow(col, vec3(0.4545));
+#endif
   outColor = vec4(col, 1.0);
 }
