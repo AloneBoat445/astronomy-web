@@ -40,3 +40,30 @@ export function nextAction(q, next) {
   if (!next.animate) return "fallback";
   return "resize";
 }
+
+// ---------- คุณภาพชั้นแผนที่ (ดาราจักร + หลุมดำ Sgr A*) ----------
+// bloomRes = สเกลความละเอียด bloom, stars = จำนวนดาว, bhSteps = ก้าวแสง, bhScale = สเกล canvas หลุมดำ
+// เครื่องเล็ก/อ่อน (จอ < 640 หรือ แกน ≤ 4 หรือไม่รู้ค่า) เริ่มต่ำ; กลางเริ่มกลาง; แรงเริ่มสูงสุด
+const MAP_TOP = { bloomRes: 1, bloom: true, stars: 150000, bhSteps: 260, bhScale: 0.75 };
+const MAP_MID = { bloomRes: 0.75, bloom: true, stars: 100000, bhSteps: 180, bhScale: 0.6 };
+const MAP_LOW = { bloomRes: 0.5, bloom: true, stars: 60000, bhSteps: 120, bhScale: 0.5 };
+// ค่าต่ำสุดของแต่ละขั้น (stars ไม่ต่ำกว่า 60,000)
+const MAP_FLOOR = { bloomRes: 0.5, bhSteps: 120, bhScale: 0.5, stars: 60000 };
+const MAP_SLOW_MS = 33; // ≈ 30 fps
+
+export function mapTier({ width = 0, cores = 4 } = {}) {
+  if (width < 640 || cores <= 4) return { ...MAP_LOW };
+  if (width >= 1024 && cores >= 8) return { ...MAP_TOP };
+  return { ...MAP_MID };
+}
+
+// เฟรมช้า → ลดทีละขั้นตามลำดับ: bloomRes → bhSteps → bhScale → stars → ปิด bloom
+// ขั้นที่อยู่ต่ำสุดแล้วข้ามไปขั้นถัดไป; ไม่มีอะไรให้ลด = คืนอ็อบเจกต์เดิม
+export function stepDownMap(t, avgMs) {
+  if (avgMs <= MAP_SLOW_MS) return t;
+  for (const k of ["bloomRes", "bhSteps", "bhScale", "stars"]) {
+    if (t[k] > MAP_FLOOR[k]) return { ...t, [k]: MAP_FLOOR[k] };
+  }
+  if (t.bloom) return { ...t, bloom: false };
+  return t;
+}
