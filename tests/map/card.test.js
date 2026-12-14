@@ -85,3 +85,27 @@ describe("cardInfo — live archive file (shape only)", () => {
     }
   });
 });
+
+describe("cardInfo — galaxy layer", () => {
+  it("shows distance from the Sun in light-years with the kpc note and sources", () => {
+    const c = cardInfo(findDestination("sgr-a-star", LIVE), d);
+    expect(c.name).toBe("Sagittarius A*");
+    expect(row(c, "dist").label).toBe("Distance from the Sun");
+    expect(row(c, "dist").value).toBe("26,700 light-years");
+    expect(row(c, "dist").note).toBe("8.178 kpc");
+    expect(c.sources.some((s) => s.url.includes("1904.05721"))).toBe(true);
+    expect(c.facts.length).toBeGreaterThan(1);
+    expect(c.replay).toBe(false);
+    expect(c.readMore).toBeNull();
+  });
+  it("Magellanic Clouds show their distances", () => {
+    expect(row(cardInfo(findDestination("lmc", LIVE), d), "dist").value).toBe("162,000 light-years");
+    expect(row(cardInfo(findDestination("smc", LIVE), d), "dist").note).toBe("62.44 kpc");
+  });
+  it("the Orion Arm card says the Sun is inside it and the arms are illustrative", () => {
+    const c = cardInfo(findDestination("orion-arm", LIVE), d);
+    expect(row(c, "dist").value).toMatch(/Sun lies (in|inside) it/);
+    expect(c.note).toMatch(/illustrat/i);
+    expect(c.sources.length).toBeGreaterThan(0);
+  });
+});

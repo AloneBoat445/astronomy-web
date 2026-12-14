@@ -1,12 +1,15 @@
 // ค้นหาจุดหมาย — ไม่สนตัวพิมพ์/สำเนียง/ʻokina/อะพอสทรอฟี
 import { DESTINATIONS } from "./data/destinations.js";
 import { STARS, mergeSystems, starDestinations } from "./stars.js";
+import { galaxyDestinations } from "./galaxy.js";
 import exo from "../data/exoplanets.json";
 
 // ชั้นดาวใกล้: ดาวรวมมา + ดาวเคราะห์จาก archive
 export const SYSTEMS = mergeSystems(STARS, exo);
 export const STAR_DESTS = starDestinations(SYSTEMS);
-export const ALL = [...DESTINATIONS, ...STAR_DESTS]; // ทุกชั้น
+// ชั้น Milky Way
+export const GALAXY_DESTS = galaxyDestinations();
+export const ALL = [...DESTINATIONS, ...STAR_DESTS, ...GALAXY_DESTS]; // ทุกชั้น
 
 export { DESTINATIONS };
 
