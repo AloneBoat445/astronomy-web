@@ -176,12 +176,16 @@ import Base from "../layouts/Base.astro";
   .m-rskip { font-size: .8rem; color: var(--disc); }
   .m-read[hidden], .m-info[hidden] { display: none; }
 
-  /* ---- เคลื่อนไหว: ปุ่มเด้ง + การ์ดเลื่อนเข้า/ออก ---- */
-  .m-btn, .m-x, .m-tog, .m-rate, .m-now, .m-info {
-    transition: transform 160ms var(--ease-out), filter 160ms ease, background-color 160ms ease;
+  /* สีเปลี่ยนตอนชี้: นุ่ม 160ms ทุกปุ่มบน HUD */
+  .m-label, .m-item, .m-x, .m-tog, .m-rate, .m-now, .m-btn {
+    transition: color var(--t-feedback) var(--ease-out), background-color var(--t-feedback) var(--ease-out), border-color var(--t-feedback) var(--ease-out);
   }
-  .m-btn:hover, .m-x:hover, .m-tog:hover, .m-rate:hover, .m-now:hover, .m-info:hover { transform: scale(1.05); filter: brightness(1.1); }
-  .m-btn:active, .m-x:active, .m-tog:active, .m-rate:active, .m-now:active, .m-info:active { transform: scale(.94); transition-duration: 80ms; }
+  /* ---- เคลื่อนไหว: ปุ่มเด้ง + การ์ดเลื่อนเข้า/ออก ---- */
+  /* กด: ยุบ .96 (120ms) ตาม MASTER ไม่มีขยายตอนชี้ */
+  .m-btn, .m-x, .m-tog, .m-rate, .m-now, .m-info {
+    transition: transform var(--t-press) var(--ease-out), color var(--t-feedback) var(--ease-out), background-color var(--t-feedback) var(--ease-out), border-color var(--t-feedback) var(--ease-out);
+  }
+  .m-btn:active, .m-x:active, .m-tog:active, .m-rate:active, .m-now:active, .m-info:active { transform: scale(.96); }
   .m-card.m-in { animation: m-in 180ms ease-out; }
   .m-card.m-out { animation: m-out 180ms ease-in forwards; pointer-events: none; }
   @keyframes m-in { from { transform: translateX(24px); opacity: 0; } }

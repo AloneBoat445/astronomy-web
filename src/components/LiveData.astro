@@ -27,7 +27,7 @@ const pending = "Data appears after the daily update runs.";
           {neo.map((a) => (
             <li>
               <span>{a.name}{a.hazardous && <em title="Potentially hazardous asteroid (classification, not a threat)"> PHA</em>}</span>
-              <small>{a.date} · {(a.missKm / LD_KM).toFixed(1)}× Moon distance · up to {a.diameterMax ? fmtInt(a.diameterMax) : "?"} m</small>
+              <small>{a.date}: passes at {(a.missKm / LD_KM).toFixed(1)}× the Moon's distance, up to {a.diameterMax ? fmtInt(a.diameterMax) : "?"} m wide</small>
             </li>
           ))}
         </ul>
