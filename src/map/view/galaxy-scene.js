@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { toWorld } from "../frame.js";
 import { CENTRE, GALAXY_OV } from "../galaxy.js";
-import { galaxyDisc, cloudPoints, galBasis, DISC_LY } from "../galaxy-geom.js";
+import { galaxyDisc, cloudPoints, galBasis, DISC_LY, GAL_MAX_POLAR } from "../galaxy-geom.js";
 import { glowTex } from "./mesh.js";
 import { createRig } from "./rig.js";
 
@@ -30,7 +30,8 @@ export function createGalaxyScene(canvas, { dests }) {
 
   const scene = new THREE.Scene();
   // near/far จาก clipFor(dist, "galaxy"); หมุน/ลากรอบขั้วดาราจักร → ดิสก์ไม่หันสันเข้ากล้องตอนหมุนช้า ๆ
-  const rig = createRig(canvas, renderer, "galaxy", undefined, toWorld(galBasis()[2]));
+  // มุมจากขั้วไม่เกิน GAL_MAX_POLAR → กล้องไม่เข้าใกล้ขั้ว ecliptic (ภาพไม่หมุนพลิก)
+  const rig = createRig(canvas, renderer, "galaxy", undefined, { axis: toWorld(galBasis()[2]), maxPolar: GAL_MAX_POLAR });
   const { camera, controls, place, rest, pose, resize, setShift } = rig;
 
   const disposables = [];

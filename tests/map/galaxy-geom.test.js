@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView } from "../../src/map/galaxy-geom.js";
+import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView, GAL_MAX_POLAR } from "../../src/map/galaxy-geom.js";
 import { toWorld } from "../../src/map/frame.js";
 import { armAngle } from "../../src/lib/sky.js";
 import { CENTRE, galToXyz } from "../../src/map/galaxy.js";
@@ -111,5 +111,22 @@ describe("galView", () => {
       if (tilt) expect(dot(d, X)).toBeLessThan(0); // ฝั่งดวงอาทิตย์ (ตรงข้ามใจกลาง)
     }
     expect(galView()).toEqual(galView(30));
+  });
+});
+
+describe("GAL_MAX_POLAR", () => {
+  const deg = (r) => (r * 180) / Math.PI;
+  const Z = toWorld(galBasis()[2]);
+  it("keeps the galaxy camera at least 14° from the ecliptic poles (no lookAt roll)", () => {
+    const fromUp = deg(Math.acos(Z.y)); // ขั้วดาราจักร ห่างแกนขึ้นของโลก ~60.2°
+    expect(fromUp).toBeCloseTo(60.19, 1);
+    expect(fromUp - deg(GAL_MAX_POLAR)).toBeGreaterThanOrEqual(14);
+    expect(GAL_MAX_POLAR).toBeCloseTo(0.8, 12);
+  });
+  it("lets every galaxy arrival (30° off the pole) rest inside the range with room to spare", () => {
+    const d = galView(30);
+    const polar = Math.acos(d.x * Z.x + d.y * Z.y + d.z * Z.z);
+    expect(polar).toBeLessThan(GAL_MAX_POLAR - 0.2);
+    expect(polar).toBeGreaterThan(0.15);
   });
 });
