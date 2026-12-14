@@ -1,44 +1,280 @@
 # Astronomy Web
 
-A static website about the strangest and biggest things in the universe: a real-time ray-traced black
-hole, explainers (black holes, Laniakea, 'Oumuamua, wormholes), space news with animations, daily data
-from NASA/JPL, and a typing mini-game with a local Top 10.
+A personal portfolio website about the strangest and biggest things in the universe, built to show
+UI, UX and motion design. It opens on a black hole that is ray-traced live in your browser, lets you
+zoom out from your own size to the Laniakea supercluster one power of ten at a time, and lets you
+fly through a 3D map of the Solar System and nearby stars.
 
-## Run it
+**Live site:** https://astronomy-web.boatkonlor445.workers.dev/
 
-```bash
-npm ci          # install (run this on your own computer, Windows/macOS/Linux)
-npm run dev     # http://localhost:4321
-npm test        # unit tests (Vitest)
-npm run build   # static site in dist/
-npm run fetch-data   # refresh src/data/*.json from the APIs (optional NASA_API_KEY env var)
+> © 2026 AloneBoat445. All rights reserved. See [LICENSE](LICENSE). This is not open source.
+
+---
+
+## Contents
+
+- [What is on the site](#what-is-on-the-site)
+- [Design](#design)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Scripts](#scripts)
+- [Project structure](#project-structure)
+- [How the main parts work](#how-the-main-parts-work)
+- [Live data](#live-data)
+- [Adding content](#adding-content)
+- [Testing](#testing)
+- [Deploying](#deploying)
+- [Accessibility and performance](#accessibility-and-performance)
+- [Credits](#credits)
+- [License](#license)
+
+---
+
+## What is on the site
+
+| Page | What it does |
+|---|---|
+| **Home** (`/`) | A live, round black hole with a lensed accretion disc. Your pointer acts as a small mass and bends the light around it. Below it, the **scale journey**: the section pins while you scroll and travels sideways through six drawn objects, You, Earth, the Solar System, Proxima Centauri, the Milky Way and Laniakea. Then topics, the NASA picture of the day, news and a game. |
+| **Space map** (`/map/`) | A low-poly 3D map. The Solar System with real orbits and a time control, interstellar visitors ('Oumuamua, 3I/ATLAS), and a warp to the nearby stars layer (about 100 light-years) with real exoplanets. Click anything for an info card with its sources. |
+| **Scale** (`/scale/`) | Zoom in from the observable universe to the Milky Way, one level at a time, each with a drawn picture and the facts. |
+| **Explore** (`/explore/`) | Long-form explainers: black holes, Laniakea, 'Oumuamua, wormholes, plus live data panels. |
+| **News** (`/news/`) | Space news with animations. |
+| **Games** (`/games/`) | Meteor Typing: type the word on each falling meteor before it hits. Local top 10. |
+| **About, Credits** | Who made it, how, and where the data comes from. |
+
+Small things that make the site feel alive on every page: a faint starfield that moves with scroll
+and pointer (parallax), links and buttons that lean toward the pointer, and one ripple ring per click.
+
+---
+
+## Design
+
+The whole visual system is written down in **[MASTER.md](MASTER.md)**, the single source of truth.
+In short, the direction is called **Starlight and disc**:
+
+> The site is lit only by what is in it: a near-black ground, starlight-coloured type, and one warm
+> colour taken from the black hole's own disc. Nothing glows that the universe would not light.
+
+| Token | Value | Job |
+|---|---|---|
+| `--void` | `#07080b` | background |
+| `--plate` | `#101217` | panels |
+| `--edge` | `#262a33` | borders and rules |
+| `--ink` | `#ece6da` | text (starlight) |
+| `--dust` | `#9a9488` | secondary text |
+| `--disc` | `#e3a15c` | every action: buttons, links, hover |
+| `--blue` | `#8fb0db` | where you are: current page, selection, focus |
+
+- **Type:** Archivo for headings, IBM Plex Sans for text, tabular figures for numbers.
+- **Motion:** feedback 120 to 180 ms, big moves 600 to 900 ms (expo out). Scroll-linked motion is
+  linear with a 0.8 s scrub, so it follows your scroll with a little weight.
+- **Never used:** glass blur, gradient text, neon glow, fade-up on every section, bounce, endless loops
+  (the black hole itself is the one exception).
+
+The design was made with the genjutsu `paint` pipeline: brainstorm, two theses validated in a preview
+room, a design system, then the build and an audit.
+
+---
+
+## Tech stack
+
+| Part | Tool |
+|---|---|
+| Site | [Astro 5](https://astro.build), static output, plain JavaScript (no framework) |
+| 3D map | [three.js](https://threejs.org) |
+| Black hole | WebGL2 fragment shader (GLSL), written by hand |
+| Drawn objects and starfield | Canvas 2D, generated in code (no image files) |
+| Scroll motion | [GSAP](https://gsap.com) with ScrollTrigger |
+| Tests | [Vitest](https://vitest.dev) |
+| Data refresh | GitHub Actions, daily |
+| Hosting | Cloudflare Workers (Workers Builds from GitHub) |
+
+---
+
+## Getting started
+
+You need **Node.js 22 or newer** and **git**.
+
+```powershell
+git clone https://github.com/AloneBoat445/astronomy-web.git
+cd astronomy-web
+npm install
+npm run dev
 ```
 
-## How it works
+Then open http://localhost:4321/.
 
-| Part | Where |
+> Stay on Astro 5. The project and its tests are written for Astro 5; upgrading to a newer major
+> version (`npx @astrojs/upgrade`) has breaking changes and should be its own piece of work.
+
+---
+
+## Scripts
+
+| Command | What it does |
 |---|---|
-| Pages and layout | `src/pages`, `src/layouts`, `src/components` |
-| Black hole shader | `src/shaders/blackhole.frag.glsl`, `src/components/blackhole.js`, quality tiers in `src/lib/quality.js` |
-| Articles (Markdown) | `src/content/topics`, `src/content/news`, rules in `src/lib/schemas.js` |
-| API data | `scripts/fetch-data.mjs` → `src/data/*.json`, parsers in `src/lib/parse.js` |
-| Games | `src/games/<name>/` (pure logic + canvas view), scores in `src/lib/scores.js` |
-| Illustrations | `tools/renders` (renders the MP4 loops and stills in `public/media`) |
+| `npm run dev` | Development server with live reload at http://localhost:4321 |
+| `npm test` | Runs every unit test once |
+| `npm run build` | Builds the static site into `dist/` |
+| `npm run preview` | Serves the built `dist/` to check it before deploying |
+| `npm run fetch-data` | Refreshes `src/data/*.json` from the APIs. Optional `NASA_API_KEY` environment variable (without it NASA's shared demo key is used, which has low limits). |
 
-Add an article: create a `.md` file in `src/content/news` with `title`, `date`, `summary`, `cover`,
-`credit` and `media` (video + poster). The build fails if media is missing.
+---
 
-Add a game: add `src/games/<name>/logic.js` (with tests), a page in `src/pages/games/`, and one entry in
-`src/pages/games/index.astro`. Save scores with `submitScore("<name>", nick, score)`.
+## Project structure
 
-## Deploy (Cloudflare Pages)
+```
+astronomy-web/
+├─ MASTER.md                 design system (colours, type, motion, components)
+├─ LICENSE                   all rights reserved
+├─ src/
+│  ├─ pages/                 one file per page (index, map, scale, explore/, news/, games/, about, credits)
+│  ├─ layouts/               Base (nav, footer, starfield, feel) and Article
+│  ├─ components/            Hero, Nav, TopicCard, ScaleLevel, LiveData, ApodCard, ...
+│  ├─ styles/theme.css       design tokens and shared classes
+│  ├─ shaders/               blackhole.frag.glsl
+│  ├─ lib/                   pure helpers: sky (starfield, drawn objects), feel (magnet, ripple),
+│  │                         quality (black-hole quality tiers), parse, schemas, stylecheck, ...
+│  ├─ map/                   the 3D space map (data, maths, layers, scenes, UI)
+│  ├─ games/meteor/          game logic (pure, tested) and canvas view
+│  ├─ content/               Markdown articles: topics/ and news/
+│  └─ data/                  JSON written by the daily data job
+├─ public/                   static files (favicon, black-hole still, media)
+├─ scripts/fetch-data.mjs    the daily data job
+├─ tests/                    Vitest tests, mirroring src/
+├─ tools/renders/            renders the video loops and stills in public/media
+└─ docs/superpowers/         design specs and implementation plans
+```
 
-1. Cloudflare dashboard → Workers & Pages → Create → Pages → connect this GitHub repo.
-2. Build command `npm run build`, output directory `dist`.
-3. GitHub repo → Settings → Secrets → Actions: add `NASA_API_KEY` (free at api.nasa.gov).
-4. The "Daily space data" workflow then refreshes the data every morning and Cloudflare rebuilds.
+---
+
+## How the main parts work
+
+### Black hole (`src/shaders/blackhole.frag.glsl`, `src/components/blackhole.js`)
+
+Each pixel sends a ray of light from the camera and bends it step by step around a Schwarzschild
+black hole. Rays that cross the disc plane pick up its colour; rays that fall in stay black, which is
+why the shadow is round and the disc arcs over and under it. The pointer adds a small lens of its own.
+
+`src/lib/quality.js` picks a quality tier from the screen and CPU. When frames are slow it first
+reduces the number of light steps (the picture stays sharp), then the resolution, never below 50%.
+If it is still slow, it stops and shows the sharp still image instead. Phones with a software GPU get
+the still image straight away.
+
+### Scale journey (`src/pages/index.astro`, `src/lib/sky.js`)
+
+On wide screens the section pins and a GSAP ScrollTrigger moves the row sideways as you scroll down,
+sized so the whole section fits the screen height. Each object is drawn once into an offscreen canvas
+at 2.4× resolution and then zooms from 2.4× to 1× as it arrives, like a camera pulling back. On
+phones, or with reduced motion, the steps are a normal vertical list.
+
+### Space map (`src/map/`)
+
+- **Data and maths** (`map/data`, `kepler.js`, `hyperbolic.js`, `stars.js`): real orbital elements and
+  star positions, converted to 3D.
+- **Layers** (`layers.js`): Solar System in AU, nearby stars in light-years, with a warp between them.
+- **View** (`map/view`): three.js scenes, labels, the info card and the HUD.
+- If WebGL is not available, `fallback.js` shows the same destinations as a list.
+
+---
+
+## Live data
+
+`scripts/fetch-data.mjs` runs every day at 08:17 Bangkok time (GitHub Actions, "Daily space data"):
+
+| Source | Used for |
+|---|---|
+| NASA APOD | Picture of the day on the home page |
+| NASA NeoWs | Asteroids passing Earth this week |
+| NASA/JPL SBDB | Small-body facts |
+| NASA Exoplanet Archive | Nearest known exoplanets and the stars layer of the map |
+| Launch Library 2 | Upcoming launches |
+
+If a request fails, the old JSON is kept, so the site never breaks. The job builds the site before it
+commits new data, so a bad file never reaches `main`. It commits only when the data changed.
+
+To run it on GitHub, add the secret `NASA_API_KEY` (free at https://api.nasa.gov) under
+**Settings → Secrets and variables → Actions**. Never put the key in the code or in a chat.
+
+---
+
+## Adding content
+
+**A news article:** create a `.md` file in `src/content/news/` with `title`, `date`, `summary`, `cover`,
+`credit` and `media` (video and poster). The build fails if a required field or file is missing
+(rules in `src/lib/schemas.js`).
+
+**A topic:** the same in `src/content/topics/`, with `order` and `category`. The first four by `order`
+appear on the home page.
+
+**A game:** put pure logic with tests in `src/games/<name>/logic.js`, add a page in
+`src/pages/games/`, and add one entry in `src/pages/games/index.astro`. Save scores with
+`submitScore("<name>", nick, score)`.
+
+**A colour, size or motion value:** add it to `src/styles/theme.css` and to `MASTER.md`. Do not
+write hex colours in page styles: the style check test will fail.
+
+---
+
+## Testing
+
+```powershell
+npm test
+```
+
+Vitest runs about 335 tests: orbital maths, data parsers, map layers, quality tiers, the game, the
+starfield and drawn-object generators, and a **style check** (`tests/style.test.js`) that fails if a
+page uses a banned pattern: an old colour, a hex value outside the theme, ALL-CAPS labels, gradient
+text, or "→" in visible text.
+
+Visual and motion checks are done by hand in a browser, at desktop width and at 390 px.
+
+---
+
+## Deploying
+
+The site deploys on **Cloudflare Workers** from the `main` branch (Workers Builds):
+
+- Build command: `npm run build`
+- Deploy command: `npx wrangler deploy`
+
+Every push to `main` (including the daily data commit) rebuilds and deploys the site. Work happens
+on a feature branch and reaches `main` through a pull request.
+
+---
+
+## Accessibility and performance
+
+- Every motion respects `prefers-reduced-motion`: the black hole shows a still, the journey becomes a
+  list, ripples and the magnet are off.
+- Visible keyboard focus (blue ring) on everything you can press.
+- Text contrast of at least 4.5:1 on the dark ground.
+- Touch targets of at least 44 px on the map.
+- Only `transform` and `opacity` animate. The black hole and map stop drawing when off screen or in
+  a hidden tab.
+- No horizontal scrolling at 390 px on any page.
+
+---
 
 ## Credits
 
-Data: NASA APIs, NASA/JPL SSD, NASA Exoplanet Archive, Launch Library 2 (The Space Devs).
-All illustrations are original renders. See `/credits` on the site.
+- **Data:** NASA Open APIs (APOD, NeoWs), NASA/JPL Solar System Dynamics, the NASA Exoplanet Archive
+  (Caltech/IPAC; this research has made use of the NASA Exoplanet Archive), Launch Library 2 by
+  The Space Devs.
+- **Images and animations:** original illustrations made for this site, simplified and not to scale.
+  The black hole is inspired by the look made famous by *Interstellar* (2014) but rendered from
+  scratch; no film frames are used.
+- **Fonts:** Archivo and IBM Plex Sans via Google Fonts (SIL Open Font License).
+- **Libraries:** Astro, three.js, GSAP, Vitest, under their own licences.
+
+The full list is on the site at `/credits`.
+
+---
+
+## License
+
+© 2026 AloneBoat445. **All rights reserved.**
+
+The code, design, illustrations and text of this project belong to the author. You may look at it,
+but you may not copy, reuse, modify or publish any part of it without written permission. Third-party
+data, libraries and fonts keep their own licences. See [LICENSE](LICENSE) for the full terms.

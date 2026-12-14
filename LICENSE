@@ -1,0 +1,32 @@
+Copyright (c) 2026 AloneBoat445. All rights reserved.
+
+This repository and the website built from it ("Astronomy Web") are the work of the
+copyright holder above. This includes, without limitation:
+
+  - the source code (pages, components, scripts, shaders, tests and tools);
+  - the visual design and design system (MASTER.md, styles, layouts, motion);
+  - the original illustrations, renders and animations, including the black-hole
+    render, the drawn objects of the scale journey and the Scale of the Universe
+    pictures;
+  - the written content (articles, explainers, captions and copy).
+
+No licence is granted. You may view this repository and visit the website, but you
+may not copy, modify, distribute, publish, sublicense, sell or create derivative works
+from any part of it, in whole or in part, without prior written permission from the
+copyright holder.
+
+Third-party material
+--------------------
+Some material used by the website is not owned by the copyright holder and stays under
+its own terms. This notice does not claim it. In particular:
+
+  - Data from NASA Open APIs (APOD, NeoWs), NASA/JPL Solar System Dynamics, the NASA
+    Exoplanet Archive (Caltech/IPAC) and Launch Library 2 (The Space Devs). APOD images
+    marked with a copyright belong to their owners.
+  - Open-source libraries listed in package.json, under their own licences, including
+    Astro (MIT), three.js (MIT), Vitest (MIT) and GSAP (GreenSock Standard "no charge"
+    licence).
+  - Fonts served by Google Fonts: Archivo and IBM Plex Sans (SIL Open Font License 1.1).
+
+For permission requests, contact the copyright holder through GitHub:
+https://github.com/AloneBoat445
