@@ -57,3 +57,55 @@ describe("nebula palette is gone", () => {
   it.each(["#0e0830", "#3a2a7a", "#ff6fb5", "#7b5cff"])("%s flagged as old", (c) =>
     expect(rules(`<style>a{color:${c}}</style>`)).toContain("oldColor"));
 });
+
+// เงา/เบลอ: ห้ามทุกแบบ ยกเว้น text-shadow รัศมี --void (0 0 Npx var(--void), ไม่เกิน 2 ชั้น) บน .m-label เท่านั้น
+const HALO = /^0 0 \d+px var\(--void\)(\s*,\s*0 0 \d+px var\(--void\))?$/;
+function shadowIssues(src) {
+  const css = src.replace(/\/\*[\s\S]*?\*\//g, "");
+  const bad = [];
+  if (/box-shadow|backdrop-filter|drop-shadow/.test(css)) bad.push("box/backdrop/drop");
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    for (const d of m[2].matchAll(/text-shadow\s*:\s*([^;}]*)/g)) {
+      const onLabel = m[1].trim().split(",").every((x) => /^\.m-label\b/.test(x.trim()));
+      if (!onLabel || !HALO.test(d[1].trim())) bad.push(`text-shadow: ${d[1].trim()}`);
+    }
+  }
+  if (/text-shadow/.test(css) && !/text-shadow\s*:/.test(css)) bad.push("text-shadow?");
+  return bad;
+}
+
+// HUD เงียบ (เฟสภาพ): ป้ายไม่มีกล่อง, ไม่มีเงา/เบลอ, nav หน้าแผนที่จาง 55%
+describe("quiet HUD styles", () => {
+  const map = readFileSync("src/pages/map.astro", "utf8");
+  const rule = (sel) => map.match(new RegExp(`\\n\\s*${sel.replace(/[.*]/g, "\\$&")}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+  it("labels are ring + text with no box", () => {
+    const lb = rule(".m-label");
+    expect(lb).not.toBe("");
+    expect(lb).not.toMatch(/background:\s*rgba|border:\s*1px|border-radius|padding:\s*3px 8px/);
+    expect(rule(".m-label::before")).toMatch(/width:\s*7px/);
+  });
+  it("no glow, shadow or blur on the map page", () => expect(shadowIssues(map)).toEqual([]));
+  it("labels carry the void halo for legibility over the core", () =>
+    expect(rule(".m-label")).toMatch(/text-shadow:\s*0 0 4px var\(--void\),\s*0 0 8px var\(--void\)/));
+  describe("shadowIssues guard", () => {
+    it("allows the void halo on .m-label", () =>
+      expect(shadowIssues(".m-label { text-shadow: 0 0 4px var(--void), 0 0 8px var(--void); }")).toEqual([]));
+    it("rejects a light-coloured text-shadow", () =>
+      expect(shadowIssues(".m-label { text-shadow: 0 0 6px var(--disc); }")).not.toEqual([]));
+    it("rejects the void halo on other selectors", () =>
+      expect(shadowIssues(".hud { text-shadow: 0 0 4px var(--void); }")).not.toEqual([]));
+    it("rejects offset or three-layer shadows", () => {
+      expect(shadowIssues(".m-label { text-shadow: 1px 1px 4px var(--void); }")).not.toEqual([]);
+      expect(shadowIssues(".m-label { text-shadow: 0 0 1px var(--void), 0 0 2px var(--void), 0 0 3px var(--void); }")).not.toEqual([]);
+    });
+    it("always rejects box-shadow, backdrop-filter, drop-shadow", () => {
+      for (const d of ["box-shadow: 0 0 4px var(--void)", "backdrop-filter: blur(4px)", "filter: drop-shadow(0 0 4px var(--void))"])
+        expect(shadowIssues(`.m-label { ${d}; }`)).not.toEqual([]);
+    });
+  });
+  it("the map-page nav sits at 55% and comes back on hover or focus", () => {
+    const nav = readFileSync("src/components/Nav.astro", "utf8");
+    expect(nav).toMatch(/html\.fs\)\s*\.nav\s*\{[^}]*opacity:\s*\.55/);
+    expect(nav).toMatch(/\.nav:hover[^{]*\.nav:focus-within|\.nav:focus-within[^{]*\.nav:hover/);
+  });
+});

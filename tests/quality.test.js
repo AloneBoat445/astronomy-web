@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chooseQuality, isSoftwareGpu, adjustQuality, shouldAnimate, nextAction } from "../src/lib/quality.js";
+import { chooseQuality, isSoftwareGpu, adjustQuality, shouldAnimate, nextAction, mapTier, stepDownMap, frameAvg, canMeasure } from "../src/lib/quality.js";
 
 describe("chooseQuality", () => {
   it("desktop gets full quality", () => {
@@ -84,5 +84,101 @@ describe("nextAction", () => {
   });
   it("shows the fallback image when giving up (never a blank or blurry hero)", () => {
     expect(nextAction(q, { ...q, animate: false })).toBe("fallback");
+  });
+});
+
+describe("mapTier", () => {
+  it("strong desktop gets the top tier", () => {
+    expect(mapTier({ width: 1440, dpr: 1, cores: 8, reducedMotion: false }))
+      .toEqual({ bloomRes: 1, bloom: true, stars: 150000, bhSteps: 260, bhScale: 0.75 });
+  });
+  it("weaker devices start lower, never above the top tier", () => {
+    const top = mapTier({ width: 1440, cores: 8 });
+    for (const env of [{ width: 900, cores: 6 }, { width: 390, cores: 8 }, { width: 1440, cores: 2 }, {}]) {
+      const t = mapTier(env);
+      expect(t.stars).toBeGreaterThanOrEqual(60000);
+      expect(t.stars).toBeLessThan(top.stars);
+      expect(t.bhSteps).toBeLessThan(top.bhSteps);
+      expect(t.bloom).toBe(true);
+    }
+    expect(mapTier({}).stars).toBeLessThanOrEqual(mapTier({ width: 900, cores: 6 }).stars);
+  });
+});
+
+describe("stepDownMap", () => {
+  const top = mapTier({ width: 1440, cores: 8 });
+  it("fast frames keep the same object", () => {
+    expect(stepDownMap(top, 20)).toBe(top);
+    expect(stepDownMap(top, 33)).toBe(top);
+  });
+  it("walks bloomRes, bhSteps, bhScale, stars, then bloom off", () => {
+    const a = stepDownMap(top, 50);
+    expect(a.bloomRes).toBeLessThan(top.bloomRes);
+    expect({ ...a, bloomRes: top.bloomRes }).toEqual(top);
+    const b = stepDownMap(a, 50);
+    expect(b.bhSteps).toBeLessThan(a.bhSteps);
+    expect({ ...b, bhSteps: a.bhSteps }).toEqual(a);
+    const c = stepDownMap(b, 50);
+    expect(c.bhScale).toBeLessThan(b.bhScale);
+    expect({ ...c, bhScale: b.bhScale }).toEqual(b);
+    const d = stepDownMap(c, 50);
+    expect(d.stars).toBe(60000);
+    expect({ ...d, stars: c.stars }).toEqual(c);
+    const e = stepDownMap(d, 50);
+    expect(e.bloom).toBe(false);
+    expect({ ...e, bloom: true }).toEqual(d);
+  });
+  it("floors hold and the end is stable", () => {
+    let t = top;
+    for (let i = 0; i < 5; i++) t = stepDownMap(t, 50);
+    expect(stepDownMap(t, 50)).toBe(t);
+    expect(t.stars).toBeGreaterThanOrEqual(60000);
+  });
+  it("from a weak start it skips stages already at the floor", () => {
+    let t = mapTier({});
+    for (let i = 0; i < 6; i++) t = stepDownMap(t, 50);
+    expect(t.bloom).toBe(false);
+  });
+});
+
+describe("frameAvg", () => {
+  it("averages and keeps the last 60", () => {
+    let r = { buf: [], avg: 0 };
+    r = frameAvg(r.buf, 10);
+    expect(r.avg).toBe(10);
+    r = frameAvg(r.buf, 30);
+    expect(r.avg).toBe(20);
+    for (let i = 0; i < 100; i++) r = frameAvg(r.buf, 50);
+    expect(r.buf.length).toBe(60);
+    expect(r.avg).toBe(50);
+  });
+  it("does not mutate the old buffer", () => {
+    const a = [1, 2];
+    frameAvg(a, 3);
+    expect(a).toEqual([1, 2]);
+  });
+  it("ignores bad samples", () => {
+    expect(frameAvg([5], NaN).buf).toEqual([5]);
+    expect(frameAvg([5], -1).avg).toBe(5);
+  });
+});
+
+describe("canMeasure", () => {
+  const ok = { hidden: false, paused: false, active: true, sinceMs: 1500 };
+  it("measures only when everything is fine", () => {
+    expect(canMeasure(ok)).toBe(true);
+    expect(canMeasure({ ...ok, hidden: true })).toBe(false);
+    expect(canMeasure({ ...ok, paused: true })).toBe(false);
+    expect(canMeasure({ ...ok, active: false })).toBe(false);
+    expect(canMeasure({ ...ok, sinceMs: 999 })).toBe(false);
+  });
+});
+
+describe("stepDownMap 5 times from top", () => {
+  it("ends with bloom off and 60k stars", () => {
+    let t = mapTier({ width: 1920, cores: 16 });
+    for (let i = 0; i < 5; i++) t = stepDownMap(t, 50);
+    expect(t.bloom).toBe(false);
+    expect(t.stars).toBe(60000);
   });
 });

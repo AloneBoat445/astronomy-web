@@ -51,31 +51,62 @@ import Base from "../layouts/Base.astro";
   /* สาม canvas ซ้อนกันตามลำดับชั้น (สุริยะ → ดาวใกล้ → Milky Way อยู่บนสุด) ทรงเดียวกันทุกอัน */
   .m-canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; touch-action: none; cursor: grab; }
   .m-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  /* ป้าย: วงแหวน 7px + ตัวอักษรบาง ไม่มีกล่อง */
   .m-label {
     position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer;
+    display: flex; align-items: center; gap: 6px; padding: 3px 4px;
     font: 500 13px/1 var(--font-body); color: var(--ink); white-space: nowrap;
-    padding: 3px 8px; border-radius: 999px;
-    background: rgba(7, 8, 11, .6); border: 1px solid var(--edge);
+    background: none; border: 0;
+    text-shadow: 0 0 4px var(--void), 0 0 8px var(--void); /* ฮาโลสีเข้ม อ่านออกบนแกนกลางที่สว่าง */
   }
-  .m-label:hover { color: var(--ink); border-color: var(--disc); }
+  .m-label::before {
+    content: ""; flex: none; width: 7px; height: 7px; box-sizing: border-box;
+    border: 1.5px solid currentColor; border-radius: 50%;
+  }
+  .m-label:hover::before { border-color: var(--disc); }
   .m-label.off { visibility: hidden; }
-  .m-label.k-star, .m-label.k-anchor { color: var(--ink); }
   .m-label.k-exoplanet { font-size: 12px; color: var(--dust); }
-  .m-label.k-visitor { color: var(--dust); border-style: dashed; }
-  .m-label.sel { color: var(--blue); border-color: var(--blue); background: rgba(143, 176, 219, .14); }
+  .m-label.k-visitor { color: var(--dust); }
+  .m-label.you { color: var(--disc); } /* You are here */
+  .m-label.k-arm { color: var(--blue); } /* ชื่อกลุ่ม (แขนกังหัน): ไม่มีวงแหวน */
+  .m-label.k-arm::before { display: none; }
+  .m-label:hover { color: var(--ink); }
+  .m-label.sel { color: var(--blue); } /* ที่เลือกอยู่ */
+  /* canvas หลุมดำ (ที่สี่) ซ้อนบน Milky Way: รับอินพุตเฉพาะตอนเปิด; ป้ายไม่รับคลิก (ลากผ่านได้) */
+  .m-bh { pointer-events: none; }
+  .m-bh.on { pointer-events: auto; }
+  .m-label.m-bhl { pointer-events: none; cursor: default; }
+  .m-label.k-bh { color: var(--disc); }
+  .m-label.k-bh::before { display: none; }
+  .m-label.k-sstar { font-size: 12px; color: var(--dust); }
   .m-fade { position: absolute; inset: 0; background: var(--void); opacity: 0; pointer-events: none; }
 
   /* ---- แผงลอย ---- */
-  .m-hud { position: absolute; inset: 0; pointer-events: none; --bar-h: 42px; }
+  /* --gap = ระยะจากขอบ, --pill-h = ความสูงปุ่มแคปซูล; --where-h/--top-h/--card-h วัดโดย ui.js */
+  .m-hud { position: absolute; inset: 0; pointer-events: none; --gap: 14px; --pill-h: 36px; }
   .m-hud > * { pointer-events: auto; }
-  .m-panel, .m-card, .m-time, .m-read, .m-info, .m-bar, .m-hint {
+  .m-panel, .m-card, .m-time, .m-where, .m-hint {
     background: rgba(16, 18, 23, .94);
     border: 1px solid var(--edge); border-radius: var(--r-control); color: var(--ink);
   }
   .m-hud button { font-family: var(--font-body); }
 
+  /* ปุ่มค้นหาแบบพับ (ซ้ายบน) */
+  .m-find {
+    position: absolute; top: var(--gap); left: var(--gap); height: var(--pill-h);
+    display: flex; align-items: center; gap: 8px; padding: 0 12px;
+    background: rgba(16, 18, 23, .72); border: 1px solid var(--edge); border-radius: 999px;
+    color: var(--dust); font-size: .875rem; cursor: pointer; white-space: nowrap;
+  }
+  .m-find:hover { color: var(--ink); border-color: var(--disc); }
+  .m-find[hidden], .m-panel[hidden], .m-time[hidden] { display: none; }
+  /* แว่นขยายวาดด้วยเส้นขอบ */
+  .m-mag { position: relative; width: 11px; height: 11px; border: 1.5px solid currentColor; border-radius: 50%; flex: none; margin-right: 2px; }
+  .m-mag::after { content: ""; position: absolute; right: -4px; bottom: -3px; width: 5px; height: 1.5px; background: currentColor; transform: rotate(45deg); }
+  .m-kbd { font: 500 .6875rem var(--font-body); border: 1px solid var(--edge); border-radius: var(--r-control); padding: 0 5px; color: var(--dust); }
   .m-panel {
-    position: absolute; top: 14px; left: 14px; width: 250px; max-height: calc(100% - 100px);
+    position: absolute; top: var(--gap); left: var(--gap); width: 280px;
+    max-height: calc(100% - 3 * var(--gap) - var(--where-h, 120px));
     display: flex; flex-direction: column; padding: 12px;
   }
   .m-ph { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; margin-bottom: .55rem; }
@@ -98,7 +129,6 @@ import Base from "../layouts/Base.astro";
   }
   .m-search::placeholder { color: var(--dust); }
   .m-list { overflow: auto; margin-top: .35rem; overscroll-behavior: contain; }
-  .m-panel[data-open="false"] .m-list { display: none; }
   .m-group h3 {
     font: 700 .85rem/1 var(--font-body);
     color: var(--dust); margin: .8rem 0 .3rem .5rem;
@@ -114,7 +144,7 @@ import Base from "../layouts/Base.astro";
   .m-none { color: var(--dust); font-size: .88rem; margin: .6rem .5rem; }
 
   /* ---- การ์ด ---- */
-  .m-slot { position: absolute; top: 14px; right: 14px; width: 320px; max-height: calc(100% - 100px); display: flex; }
+  .m-slot { position: absolute; top: var(--gap); right: var(--gap); width: 320px; max-height: calc(100% - 100px); display: flex; }
   .m-slot:empty { display: none; }
   .m-card { width: 100%; overflow: auto; padding: 14px 16px; overscroll-behavior: contain; }
   .m-ch { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
@@ -149,11 +179,16 @@ import Base from "../layouts/Base.astro";
   .m-btn.ghost:hover { border-color: var(--disc); color: var(--disc); }
   .m-src p { margin: 0 0 .25rem; font-size: .875rem; font-weight: 700; color: var(--dust); }
   .m-src li { font-size: .875rem; line-height: 1.45; }
-  .m-info { position: absolute; top: 14px; right: 14px; padding: .45rem .9rem; font-size: .85rem; font-weight: 600; cursor: pointer; }
+  .m-info {
+    position: absolute; top: var(--gap); right: var(--gap); height: var(--pill-h); padding: 0 14px;
+    background: rgba(16, 18, 23, .72); border: 1px solid var(--edge); border-radius: 999px;
+    color: var(--dust); font-size: .8125rem; cursor: pointer;
+  }
+  .m-info:hover { color: var(--ink); border-color: var(--disc); }
 
   /* ---- แถบเวลา + ตัวบอกระยะ ---- */
   .m-time {
-    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    position: absolute; bottom: var(--gap); left: 50%; transform: translateX(-50%);
     display: flex; align-items: center; gap: .6rem; padding: 5px 6px 5px 14px; white-space: nowrap;
   }
   .m-date { font: 600 1rem var(--font-head); min-width: 6.8em; font-variant-numeric: tabular-nums; }
@@ -165,86 +200,98 @@ import Base from "../layouts/Base.astro";
   .m-rate:hover, .m-now:hover { color: var(--ink); }
   .m-rate[aria-pressed="true"] { background: rgba(143, 176, 219, .14); color: var(--blue); font-weight: 500; }
   .m-now { border: 1px solid var(--edge); color: var(--ink); }
-  .m-read {
-    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-    display: flex; flex-direction: column; align-items: center; gap: .1rem;
-    padding: .45rem 1.1rem; cursor: pointer; font: inherit; color: var(--ink); min-width: 210px;
-  }
   .m-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .m-rmain { font: 600 1rem var(--font-head); }
-  .m-rsub { font-size: .875rem; color: var(--dust); font-variant-numeric: tabular-nums; }
-  .m-rskip { font-size: .8rem; color: var(--disc); }
-  .m-read[hidden], .m-info[hidden] { display: none; }
+  .m-info[hidden] { display: none; }
 
-  /* ---- แถบสเกล (บนกลาง) + คำใบ้ซูมทะลุ: ชั้นปัจจุบันสี --blue ---- */
-  .m-bar {
-    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-    height: var(--bar-h); display: flex; align-items: center; gap: 4px; padding: 3px; white-space: nowrap;
+  /* ---- การ์ด where (ซ้ายล่าง): ระยะ + View spans + แถวสเกลที่กางเป็น 3 ชั้น ---- */
+  .m-where { position: absolute; left: var(--gap); bottom: var(--gap); width: 300px; padding: 0; background: rgba(16, 18, 23, .78); }
+  .m-wtop { padding: 12px 14px 10px; }
+  .m-where.bare .m-wtop { display: none; }
+  .m-wk, .m-wv, .m-ws { margin: 0; }
+  .m-wk { font-size: .75rem; color: var(--dust); }
+  .m-wv { margin: 2px 0; font: 600 1.5rem/1.15 var(--font-head); font-variant-numeric: tabular-nums; }
+  .m-where.warp .m-wv { font-size: 1rem; }
+  .m-ws { font-size: .75rem; color: var(--dust); font-variant-numeric: tabular-nums; }
+  .m-wk[hidden], .m-wv[hidden], .m-ws[hidden], .m-wskip[hidden], .m-wl[hidden] { display: none; }
+  .m-wskip { margin-top: 6px; padding: 0; border: 0; background: none; color: var(--disc); font-size: .8rem; cursor: pointer; }
+  .m-wskip:hover { color: var(--ink); }
+  .m-wsc {
+    display: flex; justify-content: space-between; align-items: center; gap: .5rem; width: 100%;
+    padding: 9px 14px; border: 0; border-top: 1px solid var(--edge); background: none;
+    color: var(--blue); font-size: .8125rem; text-align: left; cursor: pointer;
   }
+  .m-where.bare .m-wsc { border-top: 0; }
+  .m-wsn, .m-wsx { white-space: nowrap; }
+  .m-wsx { color: var(--dust); }
+  .m-wsc:hover .m-wsx { color: var(--ink); }
+  .m-wl { list-style: none; margin: 0; padding: 4px; border-top: 1px solid var(--edge); }
   .m-lv {
-    height: 100%; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-    padding: 0 .8rem; border: 1px solid var(--edge); border-radius: 999px; background: none;
-    color: var(--dust); line-height: 1.1; cursor: pointer;
+    width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .5rem;
+    padding: 7px 10px; border: 0; border-radius: var(--r-control); background: none;
+    color: var(--dust); font-size: .8125rem; cursor: pointer;
   }
-  .m-lvn { font-size: .85rem; font-weight: 500; }
-  .m-lvp { font-size: .72rem; font-variant-numeric: tabular-nums; }
   .m-lv:hover { color: var(--ink); }
-  .m-lv[aria-current="true"] { background: rgba(143, 176, 219, .14); border-color: var(--blue); color: var(--blue); }
-  .m-lvs { color: var(--dust); font-size: .9rem; }
+  .m-lv[aria-current="true"] { color: var(--blue); }
+  .m-lvp { font-size: .75rem; color: var(--dust); font-variant-numeric: tabular-nums; }
+  /* คำใบ้ซูมทะลุ: เหนือการ์ด where */
   .m-hint {
-    position: absolute; top: calc(14px + var(--bar-h) + 8px); left: 50%; transform: translateX(-50%);
-    margin: 0; padding: .45rem 1rem; font-size: .875rem; color: var(--ink); white-space: nowrap;
+    position: absolute; left: var(--gap); bottom: calc(var(--gap) + var(--where-h, 0px) + 8px); max-width: 300px;
+    margin: 0; padding: .45rem 1rem; font-size: .875rem; color: var(--ink);
     opacity: 0; visibility: hidden;
     transition: opacity var(--t-feedback) var(--ease-out), visibility 0s linear var(--t-feedback);
   }
   .m-hud > .m-hint { pointer-events: none; }
   .m-hint.on { opacity: 1; visibility: visible; transition: opacity var(--t-feedback) var(--ease-out); }
-  /* ตัวบอกระยะอยู่ใต้แถบสเกล */
-  .m-read { top: calc(14px + var(--bar-h) + 8px); }
 
   /* สีเปลี่ยนตอนชี้: นุ่ม 160ms ทุกปุ่มบน HUD */
-  .m-label, .m-item, .m-x, .m-tog, .m-rate, .m-now, .m-btn, .m-lv {
+  .m-label, .m-item, .m-x, .m-tog, .m-rate, .m-now, .m-btn, .m-lv, .m-wsc, .m-wskip {
     transition: color var(--t-feedback) var(--ease-out), background-color var(--t-feedback) var(--ease-out), border-color var(--t-feedback) var(--ease-out);
   }
   /* ---- เคลื่อนไหว: ปุ่มเด้ง + การ์ดเลื่อนเข้า/ออก ---- */
   /* กด: ยุบ .96 (120ms) ตาม MASTER ไม่มีขยายตอนชี้ */
-  .m-btn, .m-x, .m-tog, .m-rate, .m-now, .m-info, .m-lv {
+  .m-btn, .m-x, .m-tog, .m-rate, .m-now, .m-info, .m-find {
     transition: transform var(--t-press) var(--ease-out), color var(--t-feedback) var(--ease-out), background-color var(--t-feedback) var(--ease-out), border-color var(--t-feedback) var(--ease-out);
   }
-  .m-btn:active, .m-x:active, .m-tog:active, .m-rate:active, .m-now:active, .m-info:active, .m-lv:active { transform: scale(.96); }
+  .m-btn:active, .m-x:active, .m-tog:active, .m-rate:active, .m-now:active, .m-info:active, .m-find:active { transform: scale(.96); }
   .m-card.m-in { animation: m-in 180ms ease-out; }
   .m-card.m-out { animation: m-out 180ms ease-in forwards; pointer-events: none; }
   @keyframes m-in { from { transform: translateX(24px); opacity: 0; } }
   @keyframes m-out { to { transform: translateX(24px); opacity: 0; } }
   /* จอสัมผัส: ปุ่มสูงอย่างน้อย 44px */
   @media (pointer: coarse) {
-    .m-hud { --bar-h: 52px; } /* ปุ่มแถบสเกลสูง 44px */
+    .m-hud { --pill-h: 44px; }
     .m-x { width: 44px; height: 44px; }
-    .m-item, .m-tog, .m-rate, .m-now, .m-btn, .m-lv { min-height: 44px; }
+    .m-item, .m-tog, .m-rate, .m-now, .m-btn, .m-lv, .m-wsc, .m-wskip { min-height: 44px; }
   }
-  /* จอกลาง: แถบสเกล + คำใบ้ชิดขวาของแผง; การ์ด/Info ลงมาใต้แถบสเกล */
+  /* จอกลาง: แถบเวลาชิดขวาล่าง (พ้นการ์ด where) */
   @media (min-width: 760px) and (max-width: 1099px) {
-    .m-bar, .m-hint { left: 278px; transform: none; }
-    .m-slot, .m-info { top: calc(14px + var(--bar-h) + 8px); }
-    .m-slot { max-height: calc(100% - 108px - var(--bar-h)); }
+    .m-time { left: auto; right: var(--gap); transform: none; gap: .4rem; padding-left: 10px; }
+    .m-date { min-width: 6.4em; font-size: .9375rem; }
+    .m-rate, .m-now { padding: .35rem .4rem; font-size: .8rem; }
   }
   @media (prefers-reduced-motion: reduce) {
     .m-card.m-in, .m-card.m-out { animation: none; }
   }
 
-  /* ---- มือถือ: แผงเป็น bottom sheet ---- */
+  /* ---- มือถือ: ปุ่มค้นหา + Info บนสุด, การ์ด where เต็มกว้างล่างสุด, การ์ด/แผงอยู่ระหว่างกลาง ---- */
   @media (max-width: 759px) {
+    .m-hud { --gap: 8px; }
+    .m-find { max-width: calc(100% - 3 * var(--gap) - 64px); }
     .m-panel {
-      top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 58%;
-      border-radius: 16px 16px 0 0; border-bottom: 0; padding: 10px 12px 12px;
+      left: var(--gap); right: var(--gap); width: auto; padding: 10px 12px 12px;
+      max-height: calc(100% - 3 * var(--gap) - var(--where-h, 120px));
     }
     .m-ph { margin-bottom: .45rem; }
     .m-ph > div { display: flex; align-items: baseline; gap: .6rem; }
-    .m-hud.card-open .m-panel { display: none; }
-    .m-slot { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 46%; }
-    .m-card { border-radius: 16px 16px 0 0; border-bottom: 0; }
+    /* แผงเปิด = ซ่อนการ์ด/แถบเวลา/Info ชั่วคราว (เลือกจุดหมาย = แผงพับเอง) */
+    .m-hud.panel-open .m-slot, .m-hud.panel-open .m-time, .m-hud.panel-open .m-info { display: none; }
+    .m-where { left: var(--gap); right: var(--gap); width: auto; }
+    .m-slot {
+      top: auto; bottom: calc(var(--where-h, 120px) + 2 * var(--gap)); left: var(--gap); right: var(--gap); width: auto;
+      max-height: min(46%, calc(100% - var(--where-h, 120px) - var(--top-h, 60px) - 64px));
+    }
     .m-time {
-      top: 8px; bottom: auto; left: 8px; right: 8px; transform: none;
+      top: calc(var(--gap) + var(--pill-h) + 6px); bottom: auto; left: var(--gap); right: var(--gap); transform: none;
       flex-wrap: wrap; justify-content: center; gap: .25rem .4rem; padding: 6px; white-space: normal;
     }
     .m-date { min-width: 0; }
@@ -253,20 +300,8 @@ import Base from "../layouts/Base.astro";
     .m-rate, .m-now { padding: .32rem .55rem; font-size: .8rem; }
     @keyframes m-in { from { transform: translateY(24px); opacity: 0; } }
     @keyframes m-out { to { transform: translateY(24px); opacity: 0; } }
-    /* แถบสเกลบนสุด → แถบเวลา → ตัวบอกระยะ/คำใบ้ (ชิดซ้าย) + Info (ขวา) */
-    .m-bar { top: 8px; left: 8px; right: 8px; transform: none; justify-content: center; gap: 2px; }
-    .m-lv { padding: 0 .55rem; }
-    .m-lvn { font-size: .8rem; }
-    .m-lvp { font-size: .68rem; }
-    .m-time { top: calc(8px + var(--bar-h) + 6px); }
-    .m-read, .m-hint { top: calc(92px + var(--bar-h) + 6px); left: 8px; transform: none; min-width: 0; max-width: calc(100% - 104px); }
-    .m-read { align-items: flex-start; }
-    .m-hint { white-space: normal; }
-    .m-info { top: calc(92px + var(--bar-h) + 6px); right: 8px; }
-  }
-  /* มือถือจอสัมผัส: แถบเวลาสูงขึ้น (ปุ่ม 44px) จึงเลื่อน Info/ตัวบอกระยะลงให้พ้น */
-  @media (max-width: 759px) and (pointer: coarse) {
-    .m-read, .m-info, .m-hint { top: calc(128px + var(--bar-h) + 6px); }
+    /* คำใบ้: เหนือการ์ด where และเหนือการ์ดข้อมูลถ้าเปิดอยู่ */
+    .m-hint { right: var(--gap); max-width: none; bottom: calc(var(--where-h, 0px) + var(--card-h, 0px) + 2 * var(--gap)); }
   }
 
   /* ---- โหมดรายการ (ไม่มี 3D) ---- */

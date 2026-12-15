@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView, GAL_MAX_POLAR, ovPoints } from "../../src/map/galaxy-geom.js";
+import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView, GAL_MAX_POLAR, ovPoints, edgeFade, innerDim, richDisc, dustLanes, haze, toLinear } from "../../src/map/galaxy-geom.js";
 import { toWorld } from "../../src/map/frame.js";
 import { armAngle } from "../../src/lib/sky.js";
 import { CENTRE, galToXyz } from "../../src/map/galaxy.js";
@@ -152,5 +152,114 @@ describe("ovPoints", () => {
     expect(f.x).toBeCloseTo(dests[1].pos.x - CENTRE.x, 6);
     expect(f.y).toBeCloseTo(dests[1].pos.y - CENTRE.y, 6);
     expect(f.z).toBeCloseTo(dests[1].pos.z - CENTRE.z, 6);
+  });
+});
+
+describe("edgeFade / innerDim", () => {
+  it("edgeFade is 1 inside 0.55, 0 from 1.45, never rises", () => {
+    expect(edgeFade(0.5)).toBe(1);
+    expect(edgeFade(0.55)).toBe(1);
+    expect(edgeFade(1.45)).toBe(0);
+    expect(edgeFade(2)).toBe(0);
+    let prev = 1;
+    for (let r = 0; r <= 2; r += 0.01) { const f = edgeFade(r); expect(f).toBeLessThanOrEqual(prev + 1e-12); prev = f; }
+  });
+  it("innerDim is 0.3 at the centre and 1 from 0.35 radii", () => {
+    expect(innerDim(0)).toBeCloseTo(0.3, 6);
+    expect(innerDim(0.4)).toBeCloseTo(1, 6);
+    expect(innerDim(0.08)).toBeCloseTo(0.3, 6);
+  });
+});
+
+describe("richDisc", () => {
+  it("parts = [arms, between arms, bulge] in buffer order, summing to n", () => {
+    const d = richDisc(1000, "p");
+    expect(d.parts).toEqual([577, 256, 167]);
+    expect(d.parts.reduce((a, b) => a + b, 0)).toBe(d.count);
+  });
+  const N = 20000;
+  const D = richDisc(N, "t");
+  const B = galBasis();
+  const [, , Z] = B;
+  const rel = (i) => ({ x: D.pos[3 * i] - CENTRE.x, y: D.pos[3 * i + 1] - CENTRE.y, z: D.pos[3 * i + 2] - CENTRE.z });
+  const rad = (i) => { const v = rel(i); const h = dot(v, Z); return Math.sqrt(Math.max(0, dot(v, v) - h * h)) / DISC_LY; };
+  const lum = (i) => D.col[3 * i] + D.col[3 * i + 1] + D.col[3 * i + 2];
+  const mean = (lo, hi) => {
+    let s = 0, n = 0;
+    for (let i = 0; i < D.count; i++) { const r = rad(i); if (r >= lo && r < hi) { s += lum(i); n++; } }
+    return n ? s / n : 0;
+  };
+
+  it("has the right shape and is deterministic", () => {
+    expect(D.count).toBe(N);
+    expect(D.pos).toBeInstanceOf(Float32Array);
+    expect(D.col).toBeInstanceOf(Float32Array);
+    expect(D.pos).toHaveLength(N * 3);
+    expect(D.col).toHaveLength(N * 3);
+    expect(richDisc(500, "t").pos).toEqual(richDisc(500, "t").pos);
+    expect(richDisc(500, "a").pos).not.toEqual(richDisc(500, "b").pos);
+  });
+  it("beyond 1.45 disc radii every colour is 0", () => {
+    let far = 0;
+    for (let i = 0; i < D.count; i++) if (rad(i) > 1.45) { far++; expect(lum(i)).toBe(0); }
+    expect(far).toBeGreaterThan(0);
+  });
+  it("fades softly: 1.2-1.45 is under 25% of 0.5-0.7", () => {
+    expect(mean(1.2, 1.45)).toBeLessThan(mean(0.5, 0.7) * 0.25);
+  });
+  it("an arm runs through the Sun: denser there than 90 deg round", () => {
+    const near = (c) => { let n = 0; for (let i = 0; i < D.count; i++) if (gap({ x: D.pos[3 * i], y: D.pos[3 * i + 1], z: D.pos[3 * i + 2] }, c) < 0.05 * DISC_LY) n++; return n; };
+    expect(near({ x: 0, y: 0, z: 0 })).toBeGreaterThan(near(fromDisc(0, SUN_R, 0, B)));
+  });
+  it("is thin in the disc and thicker in the bulge", () => {
+    const sd = (xs) => Math.sqrt(xs.reduce((s, x) => s + x * x, 0) / xs.length);
+    const hs = (lo, hi) => { const o = []; for (let i = 0; i < D.count; i++) { const r = rad(i); if (r >= lo && r < hi) o.push(dot(rel(i), Z)); } return o; };
+    expect(sd(hs(0, 0.06))).toBeGreaterThan(sd(hs(0.4, 0.9)) * 1.5);
+  });
+});
+
+describe("dustLanes / haze", () => {
+  for (const [name, fn] of [["dustLanes", dustLanes], ["haze", haze]]) {
+    it(`${name}: same shape, deterministic, finite`, () => {
+      const a = fn(800, "s");
+      expect(a.count).toBe(800);
+      expect(a.pos).toHaveLength(2400);
+      expect(a.col).toHaveLength(2400);
+      expect(Array.from(a.pos).every(Number.isFinite)).toBe(true);
+      expect(fn(100, "s").pos).toEqual(fn(100, "s").pos);
+    });
+  }
+  it("haze fades to 0 colour beyond 1.45 radii", () => {
+    const h = haze(3000, "s");
+    const [, , Z] = galBasis();
+    for (let i = 0; i < h.count; i++) {
+      const v = { x: h.pos[3 * i] - CENTRE.x, y: h.pos[3 * i + 1] - CENTRE.y, z: h.pos[3 * i + 2] - CENTRE.z };
+      const k = dot(v, Z);
+      if (Math.sqrt(Math.max(0, dot(v, v) - k * k)) / DISC_LY > 1.45) expect(h.col[3 * i] + h.col[3 * i + 1] + h.col[3 * i + 2]).toBe(0);
+    }
+  });
+});
+
+describe("toLinear (sRGB → linear ให้ตรงกับ THREE.Color ของ mockup)", () => {
+  it("plain: converts each channel with the sRGB curve", () => {
+    const out = toLinear(new Float32Array([0, 1, 0.5, 0.02, 0, 0]));
+    expect(out[0]).toBe(0);
+    expect(out[1]).toBeCloseTo(1, 6);
+    expect(out[2]).toBeCloseTo(0.214, 3);
+    expect(out[3]).toBeCloseTo(0.02 / 12.92, 6);
+  });
+  it("peak: keeps each triple's brightest channel, converts the tint", () => {
+    // สี (1, 0.5, 0) × 0.4
+    const out = toLinear(new Float32Array([0.4, 0.2, 0, 0, 0, 0]), true);
+    expect(out[0]).toBeCloseTo(0.4, 6);
+    expect(out[1]).toBeCloseTo(0.4 * 0.214, 3);
+    expect(out[2]).toBe(0);
+    expect(Array.from(out.slice(3))).toEqual([0, 0, 0]); // ดำยังดำ
+  });
+  it("returns a new array and leaves the input alone", () => {
+    const a = new Float32Array([0.5, 0.5, 0.5]);
+    const b = toLinear(a);
+    expect(b).not.toBe(a);
+    expect(a[0]).toBe(0.5);
   });
 });

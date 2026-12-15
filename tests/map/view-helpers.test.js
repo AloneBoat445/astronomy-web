@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { toWorld, dirFrom, azEl, fitDistance, overviewDist, dist3, sideAz, fitPoints } from "../../src/map/frame.js";
 import {
   fitRadius, drawRadius, arrivalDist, moonDrawDist, moonLongitude, moonOffset,
@@ -9,7 +9,8 @@ import { parseHash, hashFor, routeId, layerOf } from "../../src/map/route.js";
 import { cardInfo, JPL_POS, JPL_SBDB } from "../../src/map/card.js";
 import { findDestination, DESTINATIONS, ALL, STAR_DESTS, GALAXY_DESTS } from "../../src/map/search.js";
 import { galaxyDestinations } from "../../src/map/galaxy.js";
-import { listGroups, layerGroup } from "../../src/map/view/ui.js";
+import { listGroups, layerGroup, SCALE_NAME, whereCard, scaleBar, slashKey } from "../../src/map/view/ui.js";
+import { viewSpan, bhSpan, spanText, SPAN_UNIT } from "../../src/map/where.js";
 import { PLANETS } from "../../src/map/data/planets.js";
 import { AU_KM } from "../../src/map/units.js";
 
@@ -394,5 +395,132 @@ describe("fitPoints", () => {
   it("a wide spread is bound by the width", () => {
     const f = fitPoints([{ x: -10, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }], dir, 90, 800, 400, none);
     expect(f.dist).toBeCloseTo(5, 4); // tx = 2 → 10 / 2
+  });
+});
+
+// DOM จำลองเล็ก ๆ (ไม่มี jsdom): พอสำหรับ el() และ whereCard
+function fakeDom() {
+  class N {
+    constructor(tag) { this.tagName = tag.toUpperCase(); this.attrs = {}; this.kids = []; this.on = {}; this.className = ""; this.hidden = false; this._t = ""; }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+    hasAttribute(k) { return k in this.attrs; }
+    removeAttribute(k) { delete this.attrs[k]; }
+    addEventListener(t, f) { (this.on[t] ??= []).push(f); }
+    click() { for (const f of this.on.click ?? []) f({ currentTarget: this }); }
+    append(...c) { for (const k of c) this.kids.push(typeof k === "string" ? { text: k } : k); }
+    replaceChildren(...c) { this.kids = []; this.append(...c); }
+    get textContent() { return this.kids.length ? this.kids.map((k) => (k instanceof N ? k.textContent : k.text)).join("") : this._t; }
+    set textContent(v) { this.kids = []; this._t = String(v); }
+    get classList() {
+      const set = () => new Set(this.className.split(" ").filter(Boolean));
+      return {
+        contains: (c) => set().has(c),
+        add: (c) => { const s = set(); s.add(c); this.className = [...s].join(" "); },
+        remove: (c) => { const s = set(); s.delete(c); this.className = [...s].join(" "); },
+        toggle: (c, on) => { const s = set(); const v = on ?? !s.has(c); if (v) s.add(c); else s.delete(c); this.className = [...s].join(" "); return v; },
+      };
+    }
+    all(fn, out = []) { for (const k of this.kids) if (k instanceof N) { if (fn(k)) out.push(k); k.all(fn, out); } return out; }
+  }
+  globalThis.document = { createElement: (t) => new N(t) };
+  return () => { delete globalThis.document; };
+}
+
+describe("SCALE_NAME", () => {
+  it("names the three layers", () => {
+    expect(SCALE_NAME).toEqual({ solar: "Solar System scale", stars: "Stellar neighbourhood scale", galaxy: "Galactic scale" });
+  });
+});
+
+describe("whereCard", () => {
+  let off, picked, skips, w;
+  const layerBtns = () => w.node.all((n) => n.attrs["data-layer"]);
+  const cls = (c) => w.node.all((n) => n.classList.contains(c))[0];
+  beforeEach(() => {
+    off = fakeDom();
+    picked = []; skips = 0;
+    w = whereCard((id) => picked.push(id), () => skips++);
+  });
+  afterEach(() => off());
+  it("lists the three layers and marks the current one with aria-current", () => {
+    expect(layerBtns().map((b) => b.attrs["data-layer"])).toEqual(["solar", "stars", "galaxy"]);
+    w.set("stars");
+    expect(layerBtns().map((b) => b.getAttribute("aria-current"))).toEqual([null, "true", null]);
+    expect(cls("m-wsc").textContent).toContain("Stellar neighbourhood scale");
+    expect(cls("m-wsc").textContent).toContain("Change scale");
+  });
+  it("open(true) shows the list, open(false) hides it", () => {
+    const list = cls("m-wl");
+    expect(list.hidden).toBe(true);
+    w.open(true);
+    expect(list.hidden).toBe(false);
+    expect(cls("m-wsc").getAttribute("aria-expanded")).toBe("true");
+    w.open(false);
+    expect(list.hidden).toBe(true);
+    cls("m-wsc").click(); // แถวสเกลสลับเปิด/ปิด
+    expect(list.hidden).toBe(false);
+  });
+  it("a layer button calls onLayer and folds the list", () => {
+    w.open(true);
+    layerBtns()[2].click();
+    expect(picked).toEqual(["galaxy"]);
+    expect(cls("m-wl").hidden).toBe(true);
+  });
+  it("readout: label + value, Skip only while warping, null hides", () => {
+    w.setReadout({ k: "Distance to Sagittarius A*", v: "2.4 AU" });
+    expect(cls("m-wk").textContent).toBe("Distance to Sagittarius A*");
+    expect(cls("m-wv").textContent).toBe("2.4 AU");
+    expect(cls("m-wskip").hidden).toBe(true);
+    w.setReadout({ k: "Mars · 1.5 AU", v: "0.3 AU travelled", skip: true });
+    expect(cls("m-wskip").hidden).toBe(false);
+    cls("m-wskip").click();
+    expect(skips).toBe(1);
+    w.setReadout(null);
+    expect(cls("m-wk").hidden && cls("m-wv").hidden && cls("m-wskip").hidden).toBe(true);
+  });
+  it("span line shows text and hides on null", () => {
+    w.setSpan("View spans 64 AU");
+    expect(cls("m-ws").textContent).toBe("View spans 64 AU");
+    expect(cls("m-ws").hidden).toBe(false);
+    w.setSpan(null);
+    expect(cls("m-ws").hidden).toBe(true);
+  });
+  it("scaleBar stays as an alias", () => expect(scaleBar).toBe(whereCard));
+});
+
+describe("view span", () => {
+  it("is the visible width at the camera distance", () => {
+    expect(viewSpan(10, 90, 200, 100)).toBeCloseTo(40, 9); // 2·10·tan45°·2
+    expect(viewSpan(0, 50, 100, 100)).toBeNaN();
+  });
+  it("black hole width uses the shader focal scale", () => {
+    // จอกว้าง 1600×900: base = 900 → กว้าง = d·1600/(2.2·900)
+    expect(bhSpan(2.4, 1600, 900)).toBeCloseTo((2.4 * 1600) / (2.2 * 900), 9);
+    expect(bhSpan(NaN, 1600, 900)).toBeNaN();
+  });
+  it("text keeps two significant digits; missing values give null", () => {
+    expect(spanText(150123, "ly")).toBe("View spans 150,000 ly");
+    expect(spanText(12.34, "AU")).toBe("View spans 12 AU");
+    expect(spanText(0.634, "AU")).toBe("View spans 0.63 AU");
+    expect(spanText(NaN, "AU")).toBeNull();
+    expect(spanText(0, "ly")).toBeNull();
+    expect(SPAN_UNIT).toEqual({ solar: "AU", stars: "ly", galaxy: "ly", bh: "AU" });
+  });
+});
+
+describe("slashKey", () => {
+  const ev = (o = {}) => ({ key: "/", ctrlKey: false, metaKey: false, altKey: false, target: { tagName: "CANVAS" }, ...o });
+  it("opens search from the page", () => expect(slashKey(ev())).toBe(true));
+  it("ignores other keys and modifiers", () => {
+    expect(slashKey(ev({ key: "a" }))).toBe(false);
+    expect(slashKey(ev({ ctrlKey: true }))).toBe(false);
+    expect(slashKey(ev({ metaKey: true }))).toBe(false);
+    expect(slashKey(ev({ altKey: true }))).toBe(false);
+  });
+  it("ignores typing in inputs, textareas and editable text", () => {
+    expect(slashKey(ev({ target: { tagName: "INPUT" } }))).toBe(false);
+    expect(slashKey(ev({ target: { tagName: "TEXTAREA" } }))).toBe(false);
+    expect(slashKey(ev({ target: { tagName: "DIV", isContentEditable: true } }))).toBe(false);
   });
 });

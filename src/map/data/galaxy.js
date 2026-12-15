@@ -3,8 +3,12 @@
 // kpc = ค่าในเปเปอร์ตรงตัว (1 kpc ≈ 3,261.56 ปีแสง)
 
 const GRAVITY = {
-  label: "GRAVITY Collaboration 2019, A&A 625, L10 (distance to Sgr A*: 8.178 kpc)",
+  label: "GRAVITY Collaboration 2019, A&A 625, L10 (Sgr A*: distance 8.178 kpc, mass 4.152 million Suns)",
   url: "https://arxiv.org/abs/1904.05721",
+};
+const EHT = {
+  label: "Event Horizon Telescope 2022: first image of Sagittarius A*",
+  url: "https://eventhorizontelescope.org/blog/astronomers-reveal-first-image-black-hole-heart-our-galaxy",
 };
 const SHULL = {
   label: "Shull, Darling & Danforth 2021, Gaia EDR3 distances to the Carina Nebula (2.35 kpc)",
@@ -37,10 +41,12 @@ export const GALAXY = [
     kind: "black-hole", type: "Supermassive black hole",
     l: 0, b: 0, distanceLy: 26700, kpc: 8.178,
     facts: [
-      "Sagittarius A* is the supermassive black hole at the centre of the Milky Way.",
+      "Sagittarius A* is the supermassive black hole at the centre of the Milky Way, about 4.15 million times the mass of the Sun.",
       "The GRAVITY instrument measured its distance to within 0.3% by following a star that orbits it.",
+      "In 2022 the Event Horizon Telescope released the first image of its glowing ring around a dark shadow.",
     ],
-    sources: [GRAVITY],
+    note: "Star orbits are illustrative.",
+    sources: [GRAVITY, EHT],
   },
   {
     // จุดวาด: ห่างดวงอาทิตย์ 1,000 ปีแสง ไปทาง l = 90° (ทิศหมุนของดาราจักร ≈ แนวแขนที่ดวงอาทิตย์)
