@@ -7,6 +7,13 @@
     "date": "2026-12-19"
   },
   {
+    "name": "(2013 UX2)",
+    "diameterMax": 8.5909260123,
+    "missKm": 10054977.570953593,
+    "hazardous": false,
+    "date": "2026-12-21"
+  },
+  {
     "name": "(2005 YU128)",
     "diameterMax": 52.7278397554,
     "missKm": 11034225.1968188,
@@ -47,12 +54,5 @@
     "missKm": 25866617.88204079,
     "hazardous": true,
     "date": "2026-12-15"
-  },
-  {
-    "name": "88213 (2001 AF2)",
-    "diameterMax": 755.1617405255,
-    "missKm": 28315833.58136974,
-    "hazardous": false,
-    "date": "2026-12-14"
   }
 ]
