@@ -7,6 +7,13 @@
     "date": "2026-12-19"
   },
   {
+    "name": "(2020 AZ1)",
+    "diameterMax": 28.4472296503,
+    "missKm": 8575667.693940047,
+    "hazardous": false,
+    "date": "2026-12-22"
+  },
+  {
     "name": "(2013 UX2)",
     "diameterMax": 8.5909260123,
     "missKm": 10054977.570953593,
@@ -19,13 +26,6 @@
     "missKm": 11034225.1968188,
     "hazardous": false,
     "date": "2026-12-17"
-  },
-  {
-    "name": "(2019 UJ15)",
-    "diameterMax": 748.2383760735,
-    "missKm": 11464973.26455431,
-    "hazardous": false,
-    "date": "2026-12-15"
   },
   {
     "name": "(2015 YG)",
@@ -49,10 +49,10 @@
     "date": "2026-12-18"
   },
   {
-    "name": "481457 (2006 XD2)",
-    "diameterMax": 356.4839478784,
-    "missKm": 25866617.88204079,
-    "hazardous": true,
-    "date": "2026-12-15"
+    "name": "(2017 BW)",
+    "diameterMax": 119.1351672299,
+    "missKm": 30210933.30989643,
+    "hazardous": false,
+    "date": "2026-12-20"
   }
 ]
