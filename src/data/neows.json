@@ -28,6 +28,13 @@
     "date": "2026-12-17"
   },
   {
+    "name": "(2003 YR1)",
+    "diameterMax": 215.7943048444,
+    "missKm": 14178409.320268735,
+    "hazardous": false,
+    "date": "2026-12-23"
+  },
+  {
     "name": "(2015 YG)",
     "diameterMax": 131.2320698525,
     "missKm": 19028881.466898642,
@@ -47,12 +54,5 @@
     "missKm": 20725242.713977743,
     "hazardous": false,
     "date": "2026-12-18"
-  },
-  {
-    "name": "(2017 BW)",
-    "diameterMax": 119.1351672299,
-    "missKm": 30210933.30989643,
-    "hazardous": false,
-    "date": "2026-12-20"
   }
 ]
