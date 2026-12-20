@@ -67,10 +67,11 @@ In short, the direction is called **Starlight and disc**:
 | `--blue` | `#8fb0db` | where you are: current page, selection, focus |
 
 - **Type:** Archivo for headings, IBM Plex Sans for text, tabular figures for numbers.
-- **Motion:** feedback 120 to 180 ms, big moves 600 to 900 ms (expo out). Scroll-linked motion is
-  linear with a 0.8 s scrub, so it follows your scroll with a little weight.
-- **Never used:** glass blur, gradient text, neon glow, fade-up on every section, bounce, endless loops
-  (the black hole itself is the one exception).
+- **Motion:** feedback 120 to 180 ms, big moves 600 to 900 ms (expo out). The home strip follows your
+  scroll with a smoothed follow (about 0.11 s), so it moves with a little weight.
+- **Never used:** glass blur, gradient text, neon glow, fade-up on every section, bounce, endless loops.
+  Two exceptions: the black hole itself, and the 3D zoom-out strip on the home page, which may use
+  soft bloom and gentle ambient loops (twinkle, orbits, flow pulses; approved 2026-12-20, see `MASTER.md`).
 
 The design was explored as browser mockups, narrowed to one direction, written down as a design
 system, then built and audited against it.
@@ -84,8 +85,9 @@ system, then built and audited against it.
 | Site | [Astro 5](https://astro.build), static output, plain JavaScript (no framework) |
 | 3D map | [three.js](https://threejs.org) |
 | Black hole | WebGL2 fragment shader (GLSL), written by hand |
-| Drawn objects and starfield | Canvas 2D, generated in code (no image files) |
-| Scroll motion | [GSAP](https://gsap.com) with ScrollTrigger |
+| Home zoom-out strip | three.js scenes with bloom, one offscreen renderer; Canvas 2D drawings as the fallback |
+| Starfield | Canvas 2D, generated in code |
+| Scroll motion | Plain JavaScript: a `requestAnimationFrame` loop with a smoothed follow (`src/lib/journey.js`) |
 | Tests | [Vitest](https://vitest.dev) |
 | Data refresh | GitHub Actions, daily |
 | Hosting | Cloudflare Workers (Workers Builds from GitHub) |
@@ -143,7 +145,8 @@ astronomy-web/
 ├─ public/                   static files (favicon, black-hole still, media)
 ├─ scripts/fetch-data.mjs    the daily data job
 ├─ tests/                    Vitest tests, mirroring src/
-├─ tools/renders/            renders the video loops and stills in public/media
+├─ tools/renders/            renders the video loops and stills in public/media, and bakes the
+│                            Earth's cloud layer (bake-clouds.mjs → public/textures/clouds.png)
 └─ docs/superpowers/         design specs and implementation plans
 ```
 
@@ -234,7 +237,7 @@ Visual and motion checks are done by hand in a browser, at desktop width and at 
 The space map also has a **whole-map sweep** (`tools/sweep/map-sweep.mjs`). It opens every destination
 in every layer, plus the three layer overviews, in a headless Chrome. For each one it zooms to both
 limits, drags a full 360° turn around the object, climbs out with the zoom gesture and picks the
-object again. It prints `ok` or the reason for each stop. Sagittarius A* also gets the black hole's
+object again (its card must open), or for an overview goes back in through the scale bar. It prints `ok` or the reason for each stop. Sagittarius A* also gets the black hole's
 zoom, turn, leave and re-enter. Playwright is installed globally, not as a project dependency. With
 `npx astro preview --port 4321` running, run `node tools/sweep/map-sweep.mjs`. Setup and options
 are in [tools/sweep/README.md](tools/sweep/README.md).
@@ -274,12 +277,15 @@ on a feature branch and reaches `main` through a pull request.
   The Space Devs.
 - **Images and animations:** original illustrations made for this site, simplified and not to scale.
   Earth image: NASA Visible Earth, Blue Marble (public domain), via the three-globe package's example images.
+  Ocean mask for the Earth's sun glint (`public/textures/water.png`): via the three-globe package's example
+  images, derived from NASA imagery. Cloud layer (`public/textures/clouds.png`): generated for this site
+  (`tools/renders/bake-clouds.mjs`).
   The black hole is inspired by the look made famous by *Interstellar* (2014) but rendered from
   scratch; no film frames are used.
   The site's sense of scale and wonder is also inspired by *Project Hail Mary* (Andy Weir's novel,
   2021, and its film adaptation); no text, images or film frames from either are used.
 - **Fonts:** Archivo and IBM Plex Sans via Google Fonts (SIL Open Font License).
-- **Libraries:** Astro, three.js, GSAP, Vitest, under their own licences.
+- **Libraries:** Astro, three.js, Vitest, under their own licences. GSAP is installed, currently unused.
 
 The full list is on the site at `/credits`.
 

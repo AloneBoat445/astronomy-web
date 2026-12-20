@@ -17,11 +17,11 @@ Redesign mode: replaces the whole visual layer, previous tokens included.
   overlapping; headline ~40px; nav collapses to one menu button; ruler shows 3 marks; 24px side
   gutters; generous vertical rhythm. Nothing overflows or crowds at 390px.
 
-Allowed patterns: the live black-hole render looping in the hero; a faint starfield behind every page (fixed, moves only with scroll and pointer parallax; user request 2026-12-14); hand-drawn objects in the scale journey (Earth, Solar System, Proxima Centauri, Milky Way, Laniakea);
+Allowed patterns: the live black-hole render looping in the hero; a faint starfield behind every page (fixed, moves only with scroll and pointer parallax; user request 2026-12-14); the scale journey's objects (You, Earth, Solar System, Proxima Centauri, Milky Way, Laniakea), drawn in 3D with bloom and gentle ambient loops on the home strip (revision 2026-12-20 below; the hand-drawn 2D versions are the fallback);
 tabular figures for distances; one ripple ring per click; magnetic pull up to 6px; pinned
 horizontal scroll on the home scale journey.
 Forbidden: glass blur, gradient text, neon/glow shadows, fade-up on every section, bounce,
-looping motion other than the black hole.
+looping motion other than the black hole and the home zoom-out strip (revision 2026-12-20).
 
 Set aside: dark space site with neon purple glow; plain white science page; mission-control HUD;
 glowing nebula backdrop. Kept: long-exposure light and the logarithmic scale ruler.
@@ -36,7 +36,16 @@ feedback is fast (120–180ms).
 The one motion: the home scale journey. Trigger: vertical scroll; the section pins and the steps
 (Earth 10^7 m → Solar System 10^13 m → Milky Way 10^21 m → Laniakea 10^24 m) travel sideways.
 At rest it shows the first step. Reduced motion: the steps sit as a normal vertical list, no pin.
-Revised after LOAD (accepted 2026-12-14): the pinned scroll tween uses `ease: "none"` with `scrub: 0.8` (the weight comes from the scrub lag) - gsap and motion-principles: scroll-synced motion is linear and maps 1:1 to input. 800ms expo out stays for moves that are not scroll-linked.
+Revised after LOAD (accepted 2026-12-14, superseded 2026-12-20): the pinned scroll tween used `ease: "none"` with `scrub: 0.8` (the weight comes from the scrub lag) - gsap and motion-principles: scroll-synced motion is linear and maps 1:1 to input. 800ms expo out stays for moves that are not scroll-linked.
+
+Revision 2026-12-20 (owner-approved, the 3D home strip from the fix pass):
+- The home zoom-out strip may use bloom (soft glow with no visible edge) and gentle ambient loops:
+  twinkling star points, orbiting planets and Proxima b, a slow galaxy turn, flow pulses along
+  Laniakea's lines. Everywhere else the rules above still hold. Reduced motion: one still frame.
+- The strip pin no longer uses GSAP. Its sideways progress follows the scroll with a smoothed follow
+  (time constant about 0.11 s, `follow()` in `src/lib/journey.js`), the same weight as the old scrub.
+- Object labels on the strip (12.5 px) and on the map (13 px) may be smaller than 14 px, because they
+  carry a `--void` halo (`text-shadow`) that keeps them readable over bright objects.
 
 ## Tokens
 
@@ -54,7 +63,8 @@ Revised after LOAD (accepted 2026-12-14): the pinned scroll tween uses `ease: "n
 
 Type: display/headings **Archivo** 700 (600 for small headings), body **IBM Plex Sans** 400/500,
 tabular figures for numbers. Google Fonts with `display=swap`; fallback `system-ui, sans-serif`.
-Scale (px): 72 / 36 / 22 / 18 / 14 (phone display ~40). Nothing below 14px except sup/sub.
+Scale (px): 72 / 36 / 22 / 18 / 14 (phone display ~40). Nothing below 14px except sup/sub, and the
+object labels on the home strip and the map (12.5 / 13 px with a void halo, revision 2026-12-20).
 
 Space (px): 4, 8, 16, 24, 40, 64, 128 — spacious.
 Radius: `--r-control: 2px` (inputs, controls), `--r-pill: 999px` (primary buttons, tags).
