@@ -487,7 +487,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       openCard();
       return;
     }
-    ui.hideCard(false);
+    ui.hideCard(false, true); // การ์ดจะเปิดตอนถึง: คงการย้ายโฟกัสของมือถือไว้
     wantCard = true;
     goTo(d.id, arriveDist(d.id), true);
   }
@@ -786,7 +786,9 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   function edgeTo(dir) {
     const c = act().controls;
     if (warp || !c.enabled) return null;
-    return climbTo(layer, cam, dir, act().pose().dist, c.minDistance, c.maxDistance);
+    const to = climbTo(layer, cam, dir, act().pose().dist, c.minDistance, c.maxDistance);
+    // หลุมดำใช้ไม่ได้ (ไม่มี WebGL / บริบทหลุด): ไม่เสนอให้ปีนเข้า (ไม่มีคำใบ้ ไม่นับก้าว)
+    return to?.kind === "bh" && !bhGet() ? null : to;
   }
   function zoomStep(dir, now) {
     const to = edgeTo(dir);

@@ -14,6 +14,23 @@ export function stripTier({ width = 0, cores = 4, dpr = globalThis.devicePixelRa
   return { bloom: cores > 2, lite: width < 761 || cores <= 4, dpr: Math.min(dpr, 1.5) };
 }
 
+// เฟรมเฉลี่ยช้ากว่า 33 ms (≈ 30 fps): ปิดแสงฟุ้งก่อน แล้วลดจุดเป็นชุด lite; ไม่มีอะไรให้ลด = คืนอ็อบเจกต์เดิม
+const STRIP_SLOW_MS = 33;
+export function stepDownStrip(t, avgMs) {
+  if (avgMs <= STRIP_SLOW_MS) return t;
+  if (t.bloom) return { ...t, bloom: false };
+  if (!t.lite) return { ...t, lite: true };
+  return t;
+}
+
+// คีย์บอร์ดโฟกัสขั้นในแถบ (จอกว้าง): ตำแหน่งเลื่อนหน้า (y) ที่ทำให้ขั้นนั้นอยู่กลางจอ
+// left/width = ตำแหน่งขั้นบนจอตอนแถบยังไม่เลื่อน, vw = ความกว้างจอ, dist = ระยะที่แถบเลื่อนได้, pinTop = y ของ .pin
+export function focusScroll({ left, width, vw, dist, pinTop }) {
+  if (!(dist > 0)) return pinTop;
+  const p = Math.min(1, Math.max(0, (left + width / 2 - vw / 2) / dist));
+  return pinTop + p * dist;
+}
+
 export const isWide = (reduced) => innerWidth > 760 && !reduced;
 
 // ชื่อ GPU → ซอฟต์แวร์ไหม (ธงทดสอบ __HOME_TEST__ ตั้งจากสคริปต์เท่านั้น = ยอมรับซอฟต์แวร์)
@@ -75,15 +92,33 @@ export function startTrack(section, { reduced = false } = {}) {
     }
   }
 
+  // Tab ไปขั้นที่อยู่นอกจอ: เบราว์เซอร์เลื่อน .journey ไปด้านข้างเอง (แถบเหลื่อม) → คืนเป็น 0
+  // แล้วเลื่อนหน้าแนวตั้งไปจุดที่แถบโชว์ขั้นนั้นแทน
+  const unshift = () => { if (section.scrollLeft) section.scrollLeft = 0; };
+  const onFocus = (e) => {
+    unshift();
+    if (!isWide(reduced) || !dist) return;
+    const step = e.target.closest?.(".step");
+    if (!step) return;
+    const vw = document.documentElement.clientWidth;
+    // ตำแหน่งก่อนเลื่อนแถบ = ตำแหน่งบนจอ + ระยะที่แถบเลื่อนไปแล้ว (p × dist)
+    const left = step.getBoundingClientRect().left + p * dist;
+    const y = focusScroll({ left, width: step.offsetWidth, vw, dist, pinTop: pin.getBoundingClientRect().top + scrollY });
+    if (Math.abs(y - scrollY) > 1) scrollTo({ top: y, behavior: "instant" });
+  };
+
   layout();
   addEventListener("resize", layout);
   addEventListener("load", layout);
+  track.addEventListener("focusin", onFocus);
+  section.addEventListener("scroll", unshift, { passive: true });
   document.fonts?.ready.then(() => alive && layout());
   if (!reduced) raf = requestAnimationFrame(frame);
   return {
     stop() {
       alive = false; cancelAnimationFrame(raf);
       removeEventListener("resize", layout); removeEventListener("load", layout);
+      track.removeEventListener("focusin", onFocus); section.removeEventListener("scroll", unshift);
     },
   };
 }

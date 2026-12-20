@@ -483,7 +483,9 @@ export function buildUi(root, h) {
         card.node.querySelector(".m-name")?.focus({ preventScroll: true });
       }
     },
-    hideCard(showInfo = true) {
+    // keepFocus = กำลังไปจุดหมายที่จะเปิดการ์ด (select); อื่น ๆ = ล้างธงโฟกัสของมือถือ ไม่ให้ค้างไปแย่งโฟกัสทีหลัง
+    hideCard(showInfo = true, keepFocus = false) {
+      if (!keepFocus) focusCard = false;
       const old = card?.node;
       card = null;
       hud.classList.remove("card-open");

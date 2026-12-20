@@ -8,7 +8,8 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { sceneParts, seeded } from "../lib/journey-scenes.js";
 import { entryZoom, follow } from "../lib/journey.js";
 import { guessHome } from "../lib/home-geo.js";
-import { canUse3d, stripTier, isWide, gpuInfo } from "./journey-track.js";
+import { canUse3d, stripTier, stepDownStrip, isWide, gpuInfo } from "./journey-track.js";
+import { frameAvg, canMeasure } from "../lib/quality.js";
 
 export { canUse3d, stripTier };
 
@@ -39,7 +40,7 @@ export async function startJourney(section, { reduced = false, onLost } = {}) {
   const lose = () => gl?.getExtension("WEBGL_lose_context")?.loseContext();
   if (!canUse3d({ webgl2, software })) { lose(); return null; }
 
-  const tier = stripTier({ width: innerWidth, cores: navigator.hardwareConcurrency || 4 });
+  let tier = stripTier({ width: innerWidth, cores: navigator.hardwareConcurrency || 4 });
   let renderer, composer = null, scene, cam, objs, dot, halo;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, context: gl, antialias: true, preserveDrawingBuffer: true });
@@ -130,15 +131,9 @@ export async function startJourney(section, { reduced = false, onLost } = {}) {
 
   let mx = 0, my = 0, tx = 0, ty = 0, prev = performance.now(), raf = 0, alive = true;
   const onMove = (e) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; };
-  function frame(now) {
-    if (!alive) return;
-    raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
-    if (document.hidden) return;
-    const W = innerWidth, H = innerHeight, sr = section.getBoundingClientRect();
-    if (sr.bottom < 0 || sr.top > H) return;                           // ส่วนนี้พ้นจอ = ไม่ทำอะไร
-    mx = follow(mx, tx, dt, 3.6); my = follow(my, ty, dt, 3.6);
-    const t = now / 1000;
+  // วาดทุกขั้นที่เห็น (หรือเกือบเห็น) ที่เวลา now
+  function paint(now) {
+    const W = innerWidth, H = innerHeight, t = now / 1000;
     for (const s of steps) {
       const r = s.orb.getBoundingClientRect();
       const m = r.width * 0.4;
@@ -146,6 +141,45 @@ export async function startJourney(section, { reduced = false, onLost } = {}) {
       if (!vis) { for (const x of s.lbs) x.el.style.opacity = 0; continue; }
       draw(s, t, wide() ? entryZoom(r.left, W) : entryZoom(r.top, H), mx, my);
     }
+  }
+
+  // เฟรมช้า (เฉลี่ย ~60 เฟรม > 33 ms): ปิดแสงฟุ้งก่อน แล้วลดจุดเป็นชุด lite (เหมือนแผนที่)
+  let fBuf = [], fOn = false, fSince = 0, fChk = 0, fSteps = 0;
+  function measure(now, ms, on) {
+    if (on !== fOn) { fOn = on; fSince = now; fBuf = []; }
+    // เฟรมยาวผิดปกติ (> 250 ms: แท็บกลับมา/สะดุดครั้งเดียว) = ไม่นับ
+    if (!canMeasure({ hidden: document.hidden, paused: !ms || ms > 250, active: on, sinceMs: now - fSince })) { fBuf = []; return; }
+    const r = frameAvg(fBuf, ms);
+    fBuf = r.buf;
+    if (fBuf.length < 60 || now - fChk < 2000) return;
+    fChk = now;
+    const next = stepDownStrip(tier, r.avg);
+    if (next === tier) return;
+    if (tier.bloom && !next.bloom) dropBloom();
+    if (!tier.lite && next.lite) for (const s of steps) s.o.thin?.();
+    tier = next;
+    fSteps++;
+    fBuf = [];
+    fSince = now; // นิ่ง 1 วินาทีก่อนวัดใหม่
+  }
+  function dropBloom() {
+    for (const p of composer?.passes ?? []) p.dispose?.();
+    composer?.dispose();
+    composer = null;
+    renderer.setClearColor(new THREE.Color("#07080b"), 1);
+  }
+
+  function frame(now) {
+    if (!alive) return;
+    raf = requestAnimationFrame(frame);
+    const ms = now - prev, dt = Math.min(0.1, ms / 1000); prev = now;
+    if (document.hidden) return;
+    const sr = section.getBoundingClientRect();
+    const on = !(sr.bottom < 0 || sr.top > innerHeight);
+    measure(now, ms, on);
+    if (!on) return;                                                    // ส่วนนี้พ้นจอ = ไม่ทำอะไร
+    mx = follow(mx, tx, dt, 3.6); my = follow(my, ty, dt, 3.6);
+    paint(now);
   }
 
   const onResize = () => { layout(); if (reduced) still(); };
@@ -205,7 +239,17 @@ export async function startJourney(section, { reduced = false, onLost } = {}) {
   addEventListener("resize", onResize);
   canvas.addEventListener("webglcontextlost", onCtxLost);
   if (reduced) still();
-  else { addEventListener("pointermove", onMove); raf = requestAnimationFrame(frame); }
+  else {
+    addEventListener("pointermove", onMove);
+    paint(performance.now()); // วาดทันทีหลังสลับผืน: ไม่มีเฟรมว่างระหว่าง 2D → 3D
+    raf = requestAnimationFrame(frame);
+  }
+
+  // ธงทดสอบ (__HOME_TEST__ ตั้งจากสคริปต์เท่านั้น): อ่านอย่างเดียว
+  if (globalThis.__HOME_TEST__ === true) window.__strip = {
+    get tier() { return { ...tier }; }, get steps() { return fSteps; }, get warmed() { return warmed; },
+    get programs() { return renderer.info.programs?.length ?? 0; }, get bloom() { return !!composer; },
+  };
 
   return { stop() { stop(); renderer.dispose(); } };
 }

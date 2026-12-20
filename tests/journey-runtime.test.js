@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canUse3d, stripTier } from "../src/components/journey-track.js";
+import { canUse3d, stripTier, stepDownStrip, focusScroll } from "../src/components/journey-track.js";
 
 describe("canUse3d", () => {
   it("needs WebGL2 and a real GPU", () => {
@@ -26,6 +26,38 @@ describe("stripTier", () => {
     expect(stripTier({ width: 1366, cores: 8, dpr: 3 }).dpr).toBe(1.5);
     expect(stripTier({ width: 1366, cores: 8, dpr: 1 }).dpr).toBe(1);
   });
+});
+
+describe("stepDownStrip", () => {
+  const top = { bloom: true, lite: false, dpr: 1.5 };
+  it("keeps the tier while frames are fast (≤ 33 ms)", () => {
+    expect(stepDownStrip(top, 16)).toBe(top);
+    expect(stepDownStrip(top, 33)).toBe(top);
+  });
+  it("drops bloom first, then goes lite, then stays", () => {
+    const a = stepDownStrip(top, 40);
+    expect(a).toEqual({ bloom: false, lite: false, dpr: 1.5 });
+    const b = stepDownStrip(a, 40);
+    expect(b).toEqual({ bloom: false, lite: true, dpr: 1.5 });
+    expect(stepDownStrip(b, 90)).toBe(b);
+  });
+  it("lite already but bloom on: bloom goes first", () =>
+    expect(stepDownStrip({ bloom: true, lite: true, dpr: 1 }, 50)).toEqual({ bloom: false, lite: true, dpr: 1 }));
+  it("does not change the input", () => {
+    const t = { ...top };
+    stepDownStrip(t, 99);
+    expect(t).toEqual(top);
+  });
+});
+
+describe("focusScroll", () => {
+  // แถบยาว 3000 px, จอ 1000 px → เลื่อนได้ 2000 px; .pin เริ่มที่ y = 800
+  const base = { width: 300, vw: 1000, dist: 2000, pinTop: 800 };
+  it("centres the focused step: page y = pin top + progress × dist", () =>
+    expect(focusScroll({ ...base, left: 1350 })).toBe(800 + 1000));
+  it("first steps clamp to the start of the pin", () => expect(focusScroll({ ...base, left: 40 })).toBe(800));
+  it("last steps clamp to the end", () => expect(focusScroll({ ...base, left: 2900 })).toBe(800 + 2000));
+  it("no sideways room: stays at the pin top", () => expect(focusScroll({ ...base, left: 500, dist: 0 })).toBe(800));
 });
 
 describe("module split", () => {
