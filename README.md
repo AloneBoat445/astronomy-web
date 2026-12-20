@@ -266,6 +266,8 @@ on a feature branch and reaches `main` through a pull request.
 - **Images and animations:** original illustrations made for this site, simplified and not to scale.
   The black hole is inspired by the look made famous by *Interstellar* (2014) but rendered from
   scratch; no film frames are used.
+  The site's sense of scale and wonder is also inspired by *Project Hail Mary* (Andy Weir's novel,
+  2021, and its film adaptation); no text, images or film frames from either are used.
 - **Fonts:** Archivo and IBM Plex Sans via Google Fonts (SIL Open Font License).
 - **Libraries:** Astro, three.js, GSAP, Vitest, under their own licences.
 
