@@ -179,81 +179,139 @@ function noise3() {
 const n3 = noise3();
 const fbm = (x, y, z, o = 5) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * n3(x * f, y * f, z * f); a *= 0.5; f *= 2; } return s; };
 
-const objs = {};   // kind → { g, base, tick(t), labels: [{ text, cls, at(): Vector3|null }] }
 
-// ---------- 1. คน: สัดส่วนจริง เสื้อ กางเกง รองเท้า ยืนผ่อนคลาย ----------
-{
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const M = (c, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
-  const skin = M(0xc49a7e, 0.7), shirt = M(0xd9d3c7, 0.9), pants = M(0x2c3442, 0.85), shoe = M(0x18191c, 0.6), hair = M(0x241b16, 0.95);
-  // ท่อนกลมเรียวระหว่างสองจุด
-  function limb(a, b, r1, r2, mat, parent = body) {
-    const d = b.clone().sub(a), len = d.length();
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, len, 20, 1), mat);
-    m.position.copy(a).add(b).multiplyScalar(0.5);
-    m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
-    parent.add(m);
-    const j = new THREE.Mesh(new THREE.SphereGeometry(r2, 20, 12), mat); j.position.copy(b); parent.add(j);
-    return m;
-  }
-  // ลำตัว: กลึงจากเส้นรอบเอว-อก-ไหล่ แล้วบีบด้านหน้า-หลัง
-  const lathe = (pts, mat, sz = 0.62) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 32), mat); m.scale.z = sz; body.add(m); return m; };
-  lathe([[0, 0.86], [0.13, 0.87], [0.165, 0.93], [0.16, 1.0], [0.145, 1.04]], pants);
-  const chest = lathe([[0.146, 1.03], [0.142, 1.1], [0.15, 1.2], [0.172, 1.32], [0.19, 1.41], [0.18, 1.46], [0.12, 1.5], [0.05, 1.52], [0, 1.52]], shirt);
-  limb(V(0, 1.49, 0), V(0, 1.56, 0.005), 0.052, 0.048, skin);
-  const head = new THREE.Group(); head.position.set(0, 1.66, 0.01); body.add(head);
-  { const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 24), skin); h.scale.set(0.86, 1.12, 0.98); head.add(h);
-    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.07, 24, 16), skin); jaw.position.set(0, -0.055, 0.02); jaw.scale.set(1, 0.8, 1); head.add(jaw);
-    const hr = new THREE.Mesh(new THREE.SphereGeometry(0.106, 32, 16, 0, Math.PI * 2, 0, 1.75), hair); hr.scale.set(0.88, 1.08, 1.0); hr.position.set(0, 0.012, -0.012); hr.rotation.x = -0.35; head.add(hr);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.035, 8), skin); nose.position.set(0, -0.005, 0.098); nose.rotation.x = 1.4; head.add(nose);
-    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), skin); e.position.set(s * 0.085, 0, 0); e.scale.set(0.5, 1, 0.8); head.add(e); } }
-  // แขน: แขนเสื้อสั้นถึงกลางต้นแขน
-  for (const s of [-1, 1]) {
-    const sh = V(s * 0.185, 1.44, 0), mid = V(s * 0.215, 1.29, -0.012), el = V(s * 0.232, 1.16, -0.02), wr = V(s * 0.245, 0.91, 0.03);
-    limb(sh, mid, 0.055, 0.05, shirt); limb(mid, el, 0.042, 0.037, skin); limb(el, wr, 0.036, 0.027, skin);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), skin); hand.scale.set(0.55, 1.25, 0.9); hand.position.set(s * 0.25, 0.85, 0.035); body.add(hand);
-    // ขา: ยืนพักน้ำหนักขาข้างหนึ่ง
-    const hip = V(s * 0.085, 0.92, 0), kn = V(s * 0.095, 0.5, s > 0 ? 0.035 : 0.01), an = V(s * 0.1, 0.085, s > 0 ? 0.0 : -0.01);
-    limb(hip, kn, 0.078, 0.056, pants); limb(kn, an, 0.054, 0.04, pants);
-    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.13, 4, 12), shoe); foot.rotation.x = Math.PI / 2; foot.scale.y = 1; foot.scale.x = 0.95;
-    foot.position.set(s * 0.105, 0.04, an.z + 0.06); body.add(foot);
-  }
-  body.position.y = -0.875; // กึ่งกลางตัวอยู่ที่จุดศูนย์กลางช่อง
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.24, 48), new THREE.MeshBasicMaterial({ color: 0x8fb0db, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = -0.87; g.add(ring);
-  g.rotation.x = 0.12;
-  objs.you = { g, base: 1.0, spin: 0.6, tick(t) { body.rotation.y = Math.sin(t * 0.35) * 0.55; head.rotation.y = Math.sin(t * 0.5 + 1) * 0.25;
-    chest.scale.x = 1 + Math.sin(t * 1.6) * 0.012; ring.scale.setScalar(1 + 0.12 * Math.sin(t * 2)); }, labels: [] };
+// เดาตำแหน่งผู้ชมจากเขตเวลาของเครื่อง: ไม่ขอสิทธิ์ ไม่ส่งข้อมูลไปไหน
+// เขตเวลาที่รู้จัก → พิกัดเมือง; ไม่รู้จัก → ลองจิจูดจากเวลาท้องถิ่นต่าง UTC + ละติจูดคร่าว ๆ ตามทวีป
+const ZONES = {
+  "Asia/Bangkok": [13.75, 100.5], "Asia/Ho_Chi_Minh": [10.8, 106.7], "Asia/Jakarta": [-6.2, 106.8], "Asia/Singapore": [1.35, 103.8],
+  "Asia/Kuala_Lumpur": [3.1, 101.7], "Asia/Manila": [14.6, 121], "Asia/Shanghai": [31.2, 121.5], "Asia/Hong_Kong": [22.3, 114.2],
+  "Asia/Taipei": [25, 121.5], "Asia/Tokyo": [35.7, 139.7], "Asia/Seoul": [37.6, 127], "Asia/Kolkata": [22.6, 88.4], "Asia/Calcutta": [22.6, 88.4],
+  "Asia/Dubai": [25.2, 55.3], "Asia/Karachi": [24.9, 67], "Asia/Dhaka": [23.8, 90.4], "Asia/Yangon": [16.8, 96.2], "Asia/Vientiane": [18, 102.6],
+  "Asia/Phnom_Penh": [11.6, 104.9], "Asia/Riyadh": [24.7, 46.7], "Asia/Tehran": [35.7, 51.4], "Asia/Jerusalem": [31.8, 35.2],
+  "Europe/London": [51.5, -0.1], "Europe/Paris": [48.9, 2.35], "Europe/Berlin": [52.5, 13.4], "Europe/Madrid": [40.4, -3.7],
+  "Europe/Rome": [41.9, 12.5], "Europe/Amsterdam": [52.4, 4.9], "Europe/Stockholm": [59.3, 18.1], "Europe/Moscow": [55.8, 37.6],
+  "Europe/Istanbul": [41, 29], "Africa/Cairo": [30, 31.2], "Africa/Lagos": [6.5, 3.4], "Africa/Nairobi": [-1.3, 36.8], "Africa/Johannesburg": [-26.2, 28],
+  "America/New_York": [40.7, -74], "America/Chicago": [41.9, -87.6], "America/Denver": [39.7, -105], "America/Los_Angeles": [34, -118.2],
+  "America/Toronto": [43.7, -79.4], "America/Vancouver": [49.3, -123.1], "America/Mexico_City": [19.4, -99.1], "America/Sao_Paulo": [-23.5, -46.6],
+  "America/Argentina/Buenos_Aires": [-34.6, -58.4], "America/Bogota": [4.7, -74.1], "America/Lima": [-12, -77], "America/Santiago": [-33.4, -70.7],
+  "Australia/Sydney": [-33.9, 151.2], "Australia/Melbourne": [-37.8, 145], "Australia/Perth": [-31.95, 115.9], "Pacific/Auckland": [-36.85, 174.8],
+  "Pacific/Honolulu": [21.3, -157.9],
+};
+const REGION_LAT = { Europe: 50, Asia: 25, Africa: 5, America: 25, Australia: -28, Pacific: -15, Atlantic: 30, Indian: -10, Antarctica: -75 };
+function guessHome() {
+  let tz = "";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+  if (ZONES[tz]) return ZONES[tz];
+  const lon = Math.max(-180, Math.min(180, -new Date().getTimezoneOffset() / 60 * 15));
+  return [REGION_LAT[tz.split("/")[0]] ?? 20, lon];
 }
 
-// ---------- 2. โลก: ทวีปจริง (ข้อมูลแผ่นดิน Natural Earth) ----------
+const objs = {};   // kind → { g, base, tick(t), labels: [{ text, cls, at(): Vector3|null }] }
+
+// ---------- 1. คน: เงาร่างคนที่ประกอบจากละอองดาว (เข้ากับธีมอวกาศ ไม่ใช่โมเดลเกม) ----------
+{
+  const g = new THREE.Group();
+  // วาดเงาร่างลงผืน 2 มิติ แล้วสุ่มจุดจากพื้นที่ในเงา + ขอบ
+  const S = 2, cw = 200 * S, ch = 400 * S, c2 = document.createElement("canvas"); c2.width = cw; c2.height = ch;
+  const x = c2.getContext("2d"); x.scale(S, S); x.fillStyle = x.strokeStyle = "#fff"; x.lineCap = x.lineJoin = "round";
+  x.beginPath(); x.ellipse(100, 36, 21, 26, 0, 0, 7); x.fill();                       // หัว
+  x.fillRect(92, 56, 16, 24);                                                          // คอ
+  x.beginPath(); x.moveTo(64, 84); x.quadraticCurveTo(100, 72, 136, 84);               // ไหล่
+  x.quadraticCurveTo(142, 120, 130, 150); x.quadraticCurveTo(126, 175, 131, 212);      // ข้างลำตัว
+  x.lineTo(69, 212); x.quadraticCurveTo(74, 175, 70, 150); x.quadraticCurveTo(58, 120, 64, 84); x.fill();
+  const limb = (pts, w) => { x.lineWidth = w; x.beginPath(); x.moveTo(...pts[0]); for (const p of pts.slice(1)) x.lineTo(...p); x.stroke(); };
+  limb([[66, 92], [57, 150]], 19); limb([[57, 150], [52, 206]], 15); limb([[134, 92], [143, 150]], 19); limb([[143, 150], [149, 206]], 15);
+  x.beginPath(); x.ellipse(51, 216, 7, 12, 0.1, 0, 7); x.fill(); x.beginPath(); x.ellipse(150, 216, 7, 12, -0.1, 0, 7); x.fill();
+  limb([[86, 205], [84, 296]], 30); limb([[84, 296], [84, 378]], 21); limb([[114, 205], [116, 296]], 30); limb([[116, 296], [117, 378]], 21);
+  x.beginPath(); x.ellipse(80, 386, 15, 7, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(121, 386, 15, 7, 0, 0, 7); x.fill();
+  const A = x.getImageData(0, 0, cw, ch).data, inside = (i, j) => i >= 0 && j >= 0 && i < cw && j < ch && A[4 * (j * cw + i) + 3] > 128;
+  const P = [], K = [], SD = [], DR = [];
+  const toW = (i, j) => [(i / S - 100) / 200, (196 - j / S) / 200];   // สูงราว 2 หน่วย ตรงกลางช่อง
+  const warm = C("#fff1dc"), cool = C("#b9ccff"), amber = C("#e3a15c");
+  let n = 0;
+  while (n < 2400) {
+    const i = (rnd() * cw) | 0, j = (rnd() * ch) | 0; if (!inside(i, j)) continue;
+    const edge = !inside(i + 3 * S, j) || !inside(i - 3 * S, j) || !inside(i, j + 3 * S) || !inside(i, j - 3 * S);
+    if (!edge && rnd() < 0.8) continue;                                // ขอบหนาแน่นกว่า → เห็นรูปร่างชัด
+    const [wx, wy] = toW(i, j); P.push(wx, wy, gauss() * 0.04);
+    const c = warm.clone().lerp(rnd() < 0.7 ? cool : amber, rnd() * 0.6), b = edge ? 0.3 + rnd() * 0.2 : 0.08 + rnd() * 0.14;
+    K.push(c.r * b, c.g * b, c.b * b); SD.push(rnd()); DR.push(rnd() < 0.08 ? 1 : 0); n++;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(K, 3));
+  geo.setAttribute("sd", new THREE.Float32BufferAttribute(SD, 1));
+  geo.setAttribute("dr", new THREE.Float32BufferAttribute(DR, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { t: { value: 0 }, px: { value: 1 }, map: { value: dot } },
+    vertexShader: `attribute float sd; attribute float dr; attribute vec3 color; uniform float t; uniform float px; varying vec3 vC; varying float vA;
+      void main(){
+        vec3 p = position;
+        // ละอองบางส่วนลอยขึ้นจากร่างแล้วจางหาย
+        float k = fract(t * (.05 + .05 * sd) + sd);
+        p += dr * vec3(sin(sd * 40. + t) * .05 * k, k * .35, 0.);
+        vA = mix(1., 1. - k, dr) * (.65 + .35 * sin(t * (1.5 + sd * 3.) + sd * 60.)); // วิบวับ
+        vC = color;
+        gl_PointSize = px * (1.2 + 1.3 * sd);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+      }`,
+    fragmentShader: `uniform sampler2D map; varying vec3 vC; varying float vA; void main(){ gl_FragColor = vec4(vC * vA * texture2D(map, gl_PointCoord).a, 1.); }`,
+  });
+  const body = new THREE.Points(geo, mat);
+  // แสงนุ่มรอบร่าง + วงบอกตำแหน่งที่เท้า
+  const aura = glowSprite(0x8fb0db, 1.6, 0.06); aura.scale.set(1.0, 2.2, 1);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.215, 64), new THREE.MeshBasicMaterial({ color: 0x8fb0db, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = -0.99;
+  g.add(aura, body, ring);
+  objs.you = { g, base: 0.92, tick(t) { mat.uniforms.t.value = t; mat.uniforms.px.value = DPR; ring.scale.setScalar(1 + 0.12 * Math.sin(t * 2)); }, labels: [] };
+}
+
+// ---------- 2. โลก: ภาพถ่ายดาวเทียมจริง (NASA Blue Marble) + ทะเลสะท้อนแดด + เมฆ + บรรยากาศ ----------
 {
   const g = new THREE.Group(), spin = new THREE.Group(); g.add(spin); spin.rotation.z = 0.41;
-  const tex = new THREE.TextureLoader().load("earth.jpg"); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0 }));
-  const cc = document.createElement("canvas"); cc.width = 512; cc.height = 256;
-  { const x2 = cc.getContext("2d"), img = x2.createImageData(512, 256);
-    for (let j = 0; j < 256; j++) { const lat = Math.PI * (0.5 - j / 256); for (let i = 0; i < 512; i++) { const lon = 2 * Math.PI * i / 512;
+  const L = new THREE.TextureLoader();
+  const tex = L.load("earth.jpg"); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const water = L.load("water.png");
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), new THREE.MeshPhongMaterial({ map: tex, specularMap: water, specular: new THREE.Color(0x4a5a70), shininess: 22 }));
+  // เมฆ: ลายยืดตามแนวตะวันออก-ตะวันตก บิดเป็นวง (ไม่ใช่ก้อนกลม)
+  const cc = document.createElement("canvas"); cc.width = 1024; cc.height = 512;
+  { const x2 = cc.getContext("2d"), img = x2.createImageData(1024, 512);
+    for (let j = 0; j < 512; j++) { const lat = Math.PI * (0.5 - j / 512); for (let i = 0; i < 1024; i++) { const lon = 2 * Math.PI * i / 1024;
       const x = Math.cos(lat) * Math.cos(lon), y = Math.sin(lat), z = Math.cos(lat) * Math.sin(lon);
-      const c = fbm(x * 2.5 + 3, y * 4, z * 2.5, 5), a = Math.max(0, Math.min(1, (c - 0.57) * 3)), k = 4 * (j * 512 + i);
-      img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = 175 * a; } }
+      const w = fbm(x * 1.5, y * 1.5, z * 1.5, 3) * 2.2;                          // บิดพิกัดก่อน → ลายหมุนวน
+      const c = fbm(x * 3 + w, y * 7 + w, z * 3 - w, 6);
+      const band = 0.75 + 0.25 * Math.cos(lat * 6);                              // เมฆหนาแน่นตามแถบละติจูด
+      const a = Math.max(0, Math.min(1, (c * band - 0.46) * 3.2)), k = 4 * (j * 1024 + i);
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = 205 * a; } }
     x2.putImageData(img, 0, 0); }
   const ct = new THREE.CanvasTexture(cc); ct.colorSpace = THREE.SRGBColorSpace;
-  const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.012, 96, 64), new THREE.MeshStandardMaterial({ map: ct, transparent: true, depthWrite: false, roughness: 1 }));
-  const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.1, 64, 48), new THREE.ShaderMaterial({
-    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide,
-    uniforms: { L: { value: sunLight.position.clone().normalize() } },
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.008, 128, 96), new THREE.MeshLambertMaterial({ map: ct, transparent: true, depthWrite: false }));
+  const Ld = { value: sunLight.position.clone().normalize() };
+  // บรรยากาศชั้นนอก: สว่างสุดที่ขอบโลก แล้วจางลงเป็นศูนย์ที่ขอบนอก (ไม่มีเส้นตัด)
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.06, 96, 64), new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide, uniforms: { L: Ld },
     vertexShader: `varying vec3 vN; void main(){ vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }`,
-    fragmentShader: `uniform vec3 L; varying vec3 vN; void main(){ float rim = pow(1.0 - abs(vN.z), 2.2); float day = smoothstep(-0.3, 0.6, dot(vN, L)); gl_FragColor = vec4(vec3(0.38,0.62,1.0) * rim * day * 1.3, 1.0); }`,
+    fragmentShader: `uniform vec3 L; varying vec3 vN; void main(){
+      float limb = sqrt(1. - 1./(1.06*1.06));               // |n.z| ตรงขอบโลก
+      float k = smoothstep(0., limb, abs(vN.z)); k = pow(k, 3.);
+      float day = smoothstep(-0.25, 0.5, dot(vN, L));
+      gl_FragColor = vec4(vec3(0.30,0.55,1.0) * k * day * 0.9, 1.); }`,
   }));
-  spin.add(earth, clouds); g.add(atmo);
-  // จุด "you": ตำแหน่งบนพื้นผิว (lat, lon) ตามแบบ uv ของทรงกลม three.js
+  // หมอกฟ้าบาง ๆ บนผิวโลกใกล้ขอบ (ฝั่งกลางวัน)
+  const haze = new THREE.Mesh(new THREE.SphereGeometry(1.012, 96, 64), new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, uniforms: { L: Ld },
+    vertexShader: `varying vec3 vN; void main(){ vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }`,
+    fragmentShader: `uniform vec3 L; varying vec3 vN; void main(){ float f = pow(1. - max(vN.z, 0.), 3.); float day = smoothstep(-0.2, 0.6, dot(vN, L));
+      gl_FragColor = vec4(vec3(0.35,0.6,1.0) * f * day * 0.55, 1.); }`,
+  }));
+  spin.add(earth, clouds); g.add(haze, atmo);
   const ll = (lat, lon) => { const u = (lon + 180) / 360, v = (90 - lat) / 180; return V(-Math.cos(u * 2 * Math.PI) * Math.sin(v * Math.PI), Math.cos(v * Math.PI), Math.sin(u * 2 * Math.PI) * Math.sin(v * Math.PI)); };
-  const you = new THREE.Object3D(); you.position.copy(ll(13.75, 100.5)).multiplyScalar(1.01); earth.add(you);
-  // หันจุดนี้มาทางผู้ชม แล้วแกว่งไปมาช้า ๆ (ไม่หมุนหนีหลังโลก)
+  const [lat, lon] = guessHome();
+  const you = new THREE.Object3D(); you.position.copy(ll(lat, lon)).multiplyScalar(1.01); earth.add(you);
   const face = -Math.atan2(you.position.x, you.position.z);
   const wp = new THREE.Vector3();
-  objs.earth = { g, base: 1.12, tick(t) { earth.rotation.y = face + 0.35 + Math.sin(t * 0.12) * 0.55; clouds.rotation.y = earth.rotation.y + t * 0.01; },
+  objs.earth = { g, base: 1.12, tick(t) { earth.rotation.y = face + 0.35 + Math.sin(t * 0.12) * 0.55; clouds.rotation.y = earth.rotation.y + t * 0.008; },
     labels: [{ text: "you", at: () => { you.getWorldPosition(wp); return wp.z > g.position.z + 0.2 * g.scale.x ? wp : null; } }] };
 }
 
@@ -435,7 +493,7 @@ function frame(now) {
     const g = s.o.g;
     g.position.set(0, 0, 0);
     g.scale.setScalar((r.width / 2) * s.o.base * zoom * 0.82);
-    g.rotation.y = mx * 0.5; g.rotation.x = (s.o === objs.you ? 0.12 : s.o === objs.lani ? 0.25 : 0) + my * 0.35;
+    g.rotation.y = mx * (s.o === objs.you ? 0.25 : 0.5); g.rotation.x = (s.o === objs.lani ? 0.25 : 0) + my * 0.35;
     s.o.tick(t);
     scene.updateMatrixWorld();
     composer.render();
