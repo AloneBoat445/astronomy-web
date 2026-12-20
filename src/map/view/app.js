@@ -13,7 +13,7 @@ import { isSoftwareGpu, mapTier, stepDownMap, frameAvg, canMeasure } from "../..
 import { formatDistance, formatIn, LY_KM } from "../units.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
 import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld } from "../frame.js";
-import { createEdge, crossTo, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
+import { createEdge, climbTo, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
 import { BH_START, BH_HINT, bhPhase, bhStep, bhOwns, bhZoom, bhKOf, bhShadowPx } from "../bh.js";
 import { cardInfo, distRow } from "../card.js";
 import { viewSpan, bhSpan, spanText, SPAN_UNIT } from "../where.js";
@@ -634,7 +634,13 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     mBuf = [];
     mSince = now; // นิ่ง 1 วินาทีก่อนวัดใหม่
   }
-  if (DEBUG) window.__map = { get tier() { return { ...tier }; }, get steps() { return mSteps; } };
+  // ธงทดสอบ: อ่านอย่างเดียว (ชั้น/เป้ากล้อง/warp/หลุมดำ/ระยะ+ขอบซูม)
+  if (DEBUG) window.__map = {
+    get tier() { return { ...tier }; }, get steps() { return mSteps; },
+    get layer() { return layer; }, get cam() { return cam; }, get warp() { return !!warp; },
+    get bh() { return { ...bh }; }, get hint() { return hintOn; },
+    get zoom() { const c = act().controls; return { dist: act().pose().dist, min: c.minDistance, max: c.maxDistance }; },
+  };
   function frame(now) {
     raf = 0;
     measure(now, last ? now - last : 0);
@@ -740,11 +746,11 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
 
   // ---- ซูมทะลุขอบชั้น (ล้อเมาส์/ทัชแพด/บีบนิ้ว) ----
   // ก้าวที่นับ = ตอนกล้องอยู่ที่ขอบแล้ว (ฟังแบบ capture ก่อน OrbitControls ขยับกล้อง)
-  // ทั้งออกและเข้า: เฉพาะตอนกล้องอยู่ที่ภาพรวมของชั้น (ออก = maxDistance, เข้า = minDistance)
+  // ปีนทีละขั้น (climbTo): วัตถุ → ภาพรวมของชั้น → ชั้นนอก; ซูมเข้าสุดที่ Sagittarius A* = หลุมดำ
   function edgeTo(dir) {
     const c = act().controls;
     if (warp || !c.enabled) return null;
-    return crossTo(layer, cam, dir, act().pose().dist, c.minDistance, c.maxDistance);
+    return climbTo(layer, cam, dir, act().pose().dist, c.minDistance, c.maxDistance);
   }
   function zoomStep(dir, now) {
     const to = edgeTo(dir);
@@ -754,8 +760,11 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       return;
     }
     const r = edge.push(dir, now);
-    if (r === "go") goLayer(to); // goTo ซ่อนคำใบ้เอง
-    else if (r === "hint" || hintOn) hint(hintText(layer, dir)); // ยังซูมต่อ: คงคำใบ้ไว้
+    if (r === "go") {
+      // goTo ซ่อนคำใบ้เอง; overview = ภาพรวมของชั้นนี้ (goLayer ทำให้เหมือนแถบสเกล)
+      if (to.kind === "bh") { hint(null); bhIn(); }
+      else goLayer(to.to);
+    } else if (r === "hint" || hintOn) hint(hintText(layer, dir, to.kind)); // ยังซูมต่อ: คงคำใบ้ไว้
   }
   // เวลาที่เกิดอินพุตจริง (ไม่ใช่ตอนจัดการ): เฟรมหนักตอน warp ไม่ทำให้ดูเหมือนผู้ใช้หยุดซูม
   const stamp = (e) => (e.timeStamp > 0 ? e.timeStamp : performance.now());
