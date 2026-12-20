@@ -68,8 +68,8 @@ everywhere, not only where they looked. The site is a portfolio piece: motion an
 
 - **Zoom out from anything.** At the zoom-out limit of any object, the usual 3-step edge gesture
   (hint, then cross) climbs: planet/moon → Solar System overview → nearby-stars layer → Milky Way.
-  Today only a layer overview may cross. Stars and galaxy objects climb straight to the next outer
-  layer's overview. Zoom-in crossing stays as today (overview only), except Sagittarius A* below.
+  Today only a layer overview may cross. Every non-overview object first climbs to its own layer's
+  overview (one rung at a time, same rule in every layer); the overview then crosses outward. Zoom-in crossing stays as today (overview only), except Sagittarius A* below.
 - **Sagittarius A*.** Zooming in to the limit while focused on Sagittarius A* (galaxy layer) fades into
   the black hole, using the same edge gesture. Also fixes: re-entering during the fade-out starts at
   2.4 AU, not 6 AU; galaxy input is not swallowed for ~0.8 s after leaving.
