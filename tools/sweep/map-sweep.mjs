@@ -1,5 +1,5 @@
 // กวาดทั้งแผนที่: ทุกจุดหมายในทุกชั้น — ลิงก์ตรง → ถึง → ซูมเข้าสุด → ซูมออกสุด → ลากรอบ 360°
-// → ท่าปีน (ซูมที่ขอบ 3 ก้าว) → เลือกใหม่ แล้วเช็กว่าถึงอีกครั้ง
+// → ท่าปีน (ซูมที่ขอบ 3 ก้าว) → เลือกใหม่ (การ์ดต้องเป็นของวัตถุนั้น) / ภาพรวม: กลับเข้าทางแถบสเกล แล้วเช็กว่าถึงอีกครั้ง
 // ใช้: node tools/sweep/map-sweep.mjs [baseUrl] [--only id,id] [--size 640x400] [--headed]
 // ไม่มี npm dependency: Playwright มาจาก env PLAYWRIGHT (ค่าเริ่มต้น = path ของ global install ในเครื่องพัฒนา)
 import { existsSync } from "node:fs";
@@ -16,7 +16,7 @@ function findPw() {
 }
 const PW = findPw();
 if (!PW || !existsSync(PW)) {
-  console.log(`FAIL Playwright not found${PW ? ` at ${PW}` : ""}. Install it once: npm install -g playwright, then npx playwright install chromium (or set PLAYWRIGHT to its index.mjs).`);
+  console.error(`FAIL Playwright not found${PW ? ` at ${PW}` : ""}. Install it once: npm install -g playwright, then npx playwright install chromium (or set PLAYWRIGHT to its index.mjs).`);
   process.exit(2);
 }
 const { chromium } = await import(pathToFileURL(PW).href);
@@ -32,6 +32,8 @@ const verbose = flag("--verbose");
 const T0 = Date.now();
 const log = verbose ? (...a) => console.error(`  ${((Date.now() - T0) / 1000).toFixed(1)}s`, ...a) : () => {};
 const BASE = (argv[0] ?? "http://localhost:4321").replace(/\/$/, "");
+// ข้อความ error ของหน้าที่ไม่นับ: ฟอนต์ Google / เครือข่าย (เครื่องทดสอบอาจไม่มีเน็ต)
+const NOISE = /fonts\.(googleapis|gstatic)\.com|net::ERR_|Failed to load resource/i;
 
 // Chrome: env CHROME > /usr/bin/google-chrome (ถ้ามี) > Chromium ของ Playwright (npx playwright install chromium)
 const CHROME = process.env.CHROME || (existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined);
@@ -207,13 +209,11 @@ async function climb(page, dir, { none = false } = {}) {
   let how = "real";
   const t0 = Date.now();
   while (Date.now() - t0 < 2500 && !(await moved())) await sleep(100);
-  if (!(await moved())) {
-    const ts = await page.evaluate(() => window.__wheelT);
-    const span = ts.length >= 3 ? ts[ts.length - 1] - ts[ts.length - 3] : Infinity;
-    if (none) {
-      // ต้องไม่เกิดอะไร: แค่ยืนยันว่าสามรอยเข้าไปจริงในเวลาที่นับได้ (ไม่งั้นทดสอบไม่ได้ผล)
-      if (span < 600) return "real";
-    } else if (span < 600) {
+  const ts = await page.evaluate(() => window.__wheelT);
+  const span = ts.length >= 3 ? ts[ts.length - 1] - ts[ts.length - 3] : Infinity;
+  // none + สามรอยจริงเข้าไปในเวลาที่นับได้ = ทดสอบได้ผลแล้ว ไม่ต้องส่งเอง
+  if (!(await moved()) && !(none && span < 600)) {
+    if (!none && span < 600) {
       throw new Fail(`climb ${dir}: 3 real wheel steps in ${span.toFixed(0)} ms did nothing (${where(await state(page))})`);
     }
     // ล้อจริงช้าเกินไป (เฟรมหนัก): ส่งสามเหตุการณ์ติดกันที่ canvas ที่รับอินพุต (ผ่าน capture ที่ stage + OrbitControls เหมือนจริง)
@@ -235,6 +235,14 @@ async function climb(page, dir, { none = false } = {}) {
   }
   if (none) {
     must(!(await moved()), `climb ${dir} should do nothing here but did (${where(await state(page))})`);
+    // ไม่มีคำใบ้ "Keep zooming…" และกล้องไม่ขยับ: ระยะอยู่ระหว่างระยะเดิมกับขอบ (ล้อที่ขอบดันได้แค่ถึงขอบ) ±1e-6
+    const hints = await page.evaluate(() => window.__hints);
+    must(!hints.length, `climb ${dir} should do nothing here but showed the hint "${hints[0]}"`);
+    const s1 = await state(page);
+    const d0 = inBh(s0) ? s0.bh.dist : s0.pose.dist, d1 = inBh(s1) ? s1.bh.dist : s1.pose.dist;
+    const lim = inBh(s0) ? (dir === "in" ? 1.2 : 6) : dir === "in" ? s0.min : s0.max;
+    const lo = Math.min(d0, lim) * (1 - 1e-6), hi = Math.max(d0, lim) * (1 + 1e-6);
+    must(d1 >= lo && d1 <= hi, `climb ${dir} should do nothing here but the distance moved ${d0.toPrecision(7)} → ${d1.toPrecision(7)}`);
     return how;
   }
   must(await moved(), `climb ${dir}: 3 steps at the limit did nothing (${where(await state(page))})`);
@@ -259,6 +267,19 @@ async function repick(page, id) {
   await item.scrollIntoViewIfNeeded();
   await item.click();
   return "list";
+}
+
+// ภาพรวมของชั้น: กลับเข้าทางแถบสเกล ("Change scale" → ชั้น) ในหน้าเดิม ไม่โหลดใหม่
+async function reEnter(page, d) {
+  const sc = page.locator(".m-wsc");
+  if ((await sc.getAttribute("aria-expanded")) !== "true") await sc.click();
+  await page.locator(`.m-lv[data-layer="${d.layer}"]`).click();
+  await waitFor(page, () => window.__map.warp, null, 5000, "scale bar to start travelling");
+  await idle(page, "scale-bar arrival");
+  const s = await state(page);
+  must(s.layer === d.layer && s.cam === d.cam && s.bh.to === 0, `scale bar re-entered ${s.layer}/${s.cam}, expected ${d.layer}/${d.cam}`);
+  must(s.dist >= s.min * 0.99 && s.dist <= s.max * 1.01, `scale-bar arrival distance outside zoom range (${where(s)})`);
+  return "scale-bar";
 }
 
 // ไปลิงก์ตรง (โหลดหน้าใหม่ทุกครั้ง) แล้วรอให้พักที่จุดหมาย
@@ -302,12 +323,12 @@ async function sweepRig(page, d, stops, notes) {
     notes.push(`out:${await climb(page, "out")}`);
     s = await state(page);
     must(isGoal(s, gout), `climb out landed at ${s.layer}/${s.cam}, expected ${gout.layer}/${gout.cam}`);
+    if (d.ov) must(s.layer !== d.layer, `climb out of the ${d.layer} overview left ${s.layer} active`);
   }
   return gin;
 }
 
-async function sweepOne(page, d, stops) {
-  const notes = [];
+async function sweepOne(page, d, stops, notes) {
   await open(page, d.link);
   if (d.cam === "sgr-a-star") {
     // ลิงก์ตรง = หลุมดำเปิดเลย: ซูม 1.2–6 AU, ลากรอบ, แล้วปีนออกที่ 6 AU
@@ -335,7 +356,13 @@ async function sweepOne(page, d, stops) {
     const s = await state(page);
     must(isGoal(s, gin), `climb in landed at ${s.layer}/${s.cam}, expected ${gin.layer}/${gin.cam}`);
   }
-  // ออกไปแล้ว → เลือกใหม่ (ภาพรวมใช้ลิงก์) แล้วต้องถึงอีกครั้ง
+  // ภาพรวม: ปีนออกจากชั้นไปแล้ว (ชั้นเดิมต้องไม่ใช้งาน) → กลับเข้าทางแถบสเกล ในหน้าเดิม
+  if (d.ov) {
+    const s = await state(page);
+    must(s.layer !== d.layer && !s.warp, `still in the ${d.layer} layer after climbing away (${where(s)})`);
+    notes.push(`re-enter:${await reEnter(page, d)}`);
+  }
+  // ออกไปแล้ว → เลือกใหม่ แล้วต้องถึงอีกครั้ง พร้อมการ์ดของวัตถุนั้น
   if (d.pick) {
     notes.push(`re-pick:${await repick(page, d.cam)}`);
     await waitFor(page, () => window.__map.warp, null, 5000, "re-pick to start travelling").catch(async (e) => {
@@ -347,35 +374,40 @@ async function sweepOne(page, d, stops) {
     must(s.layer === d.layer && s.cam === d.cam, `re-pick arrived at ${s.layer}/${s.cam}`);
     must(s.dist >= s.min * 0.99 && s.dist <= s.max * 1.01, `re-pick distance outside zoom range (${where(s)})`);
     if (d.cam === "sgr-a-star") must(inBh(s), "re-pick of Sagittarius A* did not reopen the black hole");
-    must(await page.locator(".m-card").count() > 0, "re-pick did not open the card");
-  } else {
-    await open(page, d.link);
-    const s = await state(page);
-    must(s.layer === d.layer && s.cam === d.cam, `re-enter arrived at ${s.layer}/${s.cam}`);
-    notes.push("re-enter:link");
+    const nm = await page.locator(".m-card .m-name").first().textContent({ timeout: 5000 }).catch(() => null);
+    must(nm !== null, "re-pick did not open the card");
+    must(nm.trim() === d.name, `re-pick opened the card "${nm.trim()}", expected "${d.name}"`);
   }
-  return notes;
 }
 
 // ---- main ----
-const browser = await chromium.launch({ headless: !headed, executablePath: CHROME, args: ARGS });
+let browser;
+try {
+  browser = await chromium.launch({ headless: !headed, executablePath: CHROME, args: ARGS });
+} catch (e) {
+  console.error(`FAIL could not start Chrome${CHROME ? ` (${CHROME})` : " (Playwright's Chromium)"}: ${e.message.split("\n")[0]}`);
+  console.error("Install Playwright's browser once with: npx playwright install chromium (or set CHROME to a Chrome/Chromium executable).");
+  process.exit(2);
+}
 const ctx = await browser.newContext({ viewport: { width: VW, height: VH } });
 await ctx.addInitScript(init);
 const page = await ctx.newPage();
+// error ของหน้าทุกแบบ: exception + console.error (ยกเว้นฟอนต์/เครือข่าย)
 const errs = [];
 page.on("pageerror", (e) => errs.push(e.message));
+page.on("console", (m) => { if (m.type() === "error" && !NOISE.test(m.text())) errs.push(`console.error: ${m.text()}`); });
 
 let list;
 try {
   await open(page, "");
   const m = await page.evaluate(() => ({ dests: window.__map.dests, stops: window.__map.stops }));
-  // ทุกจุดหมาย + ภาพรวมของสามชั้น (ไม่มีการ์ด: เลือกใหม่ด้วยลิงก์)
+  // ทุกจุดหมาย + ภาพรวมของชั้นดาว/ดาราจักร (ไม่มีการ์ด); ov = ภาพรวมของชั้น (กลับเข้าทางแถบสเกล)
+  // ภาพรวมระบบสุริยะ = จุดหมาย sun (กล้องเดียวกัน): กวาดครั้งเดียว ทั้งแถบสเกลและการ์ด
   list = [
-    { id: "solar-overview", layer: "solar", cam: "sun", link: "", pick: false },
     // solar-system (ป้ายในชั้นดาว) ลิงก์ตรงไปภาพรวมระบบสุริยะ (route.js layerOf)
-    ...m.dests.map((d) => ({ id: d.id, layer: d.id === "solar-system" ? "solar" : d.layer, cam: d.id, link: d.id, pick: true })),
-    { id: m.stops.stars, layer: "stars", cam: m.stops.stars, link: m.stops.stars, pick: false },
-    { id: m.stops.galaxy, layer: "galaxy", cam: m.stops.galaxy, link: m.stops.galaxy, pick: false },
+    ...m.dests.map((d) => ({ id: d.id, name: d.name, layer: d.id === "solar-system" ? "solar" : d.layer, cam: d.id, link: d.id, pick: true, ov: d.id === m.stops.solar })),
+    { id: m.stops.stars, layer: "stars", cam: m.stops.stars, link: m.stops.stars, pick: false, ov: true },
+    { id: m.stops.galaxy, layer: "galaxy", cam: m.stops.galaxy, link: m.stops.galaxy, pick: false, ov: true },
   ];
   if (only) list = list.filter((d) => only.includes(d.id));
   list.stops = m.stops;
@@ -391,15 +423,17 @@ const t0 = Date.now();
 for (const d of list) {
   errs.length = 0;
   const t = Date.now();
+  const notes = [];
   try {
-    const notes = await sweepOne(page, d, list.stops);
-    must(!errs.length, `page error: ${errs[0]}`);
+    await sweepOne(page, d, list.stops, notes);
+    must(!errs.length, `page error: ${errs[0]}${errs.length > 1 ? ` (+${errs.length - 1} more)` : ""}`);
     dispatched += notes.filter((n) => n.includes("dispatched")).length;
     console.log(`ok    ${d.layer.padEnd(6)} ${d.id.padEnd(26)} ${((Date.now() - t) / 1000).toFixed(0).padStart(3)}s  ${notes.join(", ")}`);
   } catch (e) {
     bad++;
     const msg = e instanceof Fail ? e.message : `error: ${e.message.split("\n")[0]}`;
-    console.log(`FAIL  ${d.layer.padEnd(6)} ${d.id.padEnd(26)} ${msg}`);
+    const err = errs.length && !msg.startsWith("page error") ? `; page error: ${errs[0]}` : "";
+    console.log(`FAIL  ${d.layer.padEnd(6)} ${d.id.padEnd(26)} ${msg}${err}${notes.length ? `  [done: ${notes.join(", ")}]` : ""}`);
   }
 }
 console.log(`\n${list.length - bad}/${list.length} ok in ${((Date.now() - t0) / 60000).toFixed(1)} min` +
