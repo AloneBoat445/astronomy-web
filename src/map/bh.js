@@ -40,6 +40,13 @@ export function bhStep(a, to, dt, reduced) {
 // ล้อ/บีบนิ้ว/ลาก เป็นของหลุมดำเมื่อเป้าคือหลุมดำ (กำลังออก = คืนให้ดาราจักร)
 export const bhOwns = (bh) => bh.to === 1;
 
+// canvas ที่สี่รับอินพุต + ป้ายหลุมดำแสดง: เฉพาะตอนเป็นเป้าและเห็นแล้ว (ออก = คืนดาราจักรทันที ไม่รอเฟดจบ)
+export const bhUi = (bh) => bh.to === 1 && bh.a > 0;
+
+// เข้าหลุมดำ (ทุกทาง): ระยะเป้า 2.4 AU เสมอ; a เดิมคงไว้ (กำลังเฟดออก = เฟดกลับจากตรงนั้น ภาพเลื่อนจากระยะเดิมเข้าหา 2.4)
+// now = เปิดเต็มทันที (ลิงก์ตรง)
+export const bhEnter = (bh, now = false) => ({ a: now ? 1 : bh.a, to: 1, dist: BH_START });
+
 // อินพุตหนึ่งครั้ง: ที่ขอบ 6 AU + ซูมออก = edge (ไม่ขยับ, ให้ edge.js นับ); อื่น ๆ = ซูมตาม k
 export function bhZoom(dist, dir, k) {
   if (atBhEdge(dist, dir)) return { dist, edge: true };

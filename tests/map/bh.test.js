@@ -281,7 +281,7 @@ describe("bhSize (canvas CSS size)", () => {
 });
 
 // ---------- Task 4: เฟด / อินพุตของหลุมดำในแอป ----------
-import { bhPhase, bhStep, BH_FADE_S, bhOwns, bhZoom, bhKOf, bhShadowPx, BH_HINT } from "../../src/map/bh.js";
+import { bhPhase, bhStep, BH_FADE_S, bhOwns, bhZoom, bhKOf, bhShadowPx, BH_HINT, bhEnter, bhUi, BH_START as START } from "../../src/map/bh.js";
 
 describe("bhPhase", () => {
   it("off, in, on, out", () => {
@@ -317,6 +317,32 @@ describe("bhOwns (input routing)", () => {
     expect(bhOwns({ a: 1, to: 1 })).toBe(true);
     expect(bhOwns({ a: 1, to: 0 })).toBe(false); // กำลังออก: คืนให้ดาราจักร
     expect(bhOwns({ a: 0, to: 0 })).toBe(false);
+    expect(bhOwns({ a: 0.5, to: 0 })).toBe(false); // กลางเฟดออก: ดาราจักรได้อินพุตทันที
+  });
+});
+
+// ---------- Task 6: เข้าใหม่ระหว่างเฟดออก + ส่งคืน UI ทันที ----------
+describe("bhEnter (every way in)", () => {
+  it("re-entering mid fade-out aims at 2.4 AU and keeps the current fade", () => {
+    const bh = { a: 0.6, to: 0, dist: 6 };
+    expect(bhEnter(bh)).toEqual({ a: 0.6, to: 1, dist: START });
+    expect(bh).toEqual({ a: 0.6, to: 0, dist: 6 }); // ไม่แก้ของเดิม
+  });
+  it("after a full fade-out also starts at 2.4 AU", () => {
+    expect(bhEnter({ a: 0, to: 0, dist: 6 })).toEqual({ a: 0, to: 1, dist: START });
+  });
+  it("now = fully on at once (deep link)", () => {
+    expect(bhEnter({ a: 0, to: 0, dist: 3 }, true)).toEqual({ a: 1, to: 1, dist: START });
+  });
+});
+
+describe("bhUi (black-hole canvas input + labels)", () => {
+  it("on only while the black hole is the target and visible", () => {
+    expect(bhUi({ a: 0.5, to: 1 })).toBe(true);
+    expect(bhUi({ a: 1, to: 1 })).toBe(true);
+    expect(bhUi({ a: 0, to: 1 })).toBe(false); // ยังไม่เริ่มเฟดเข้า
+    expect(bhUi({ a: 1, to: 0 })).toBe(false); // ออกแล้ว: canvas ที่สี่ไม่จับล้อ/นิ้ว
+    expect(bhUi({ a: 0.01, to: 0 })).toBe(false);
   });
 });
 

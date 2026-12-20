@@ -59,9 +59,12 @@ export function mapTier({ width = 0, cores = 4 } = {}) {
 
 // เฟรมช้า → ลดทีละขั้นตามลำดับ: bloomRes → bhSteps → bhScale → stars → ปิด bloom
 // ขั้นที่อยู่ต่ำสุดแล้วข้ามไปขั้นถัดไป; ไม่มีอะไรให้ลด = คืนอ็อบเจกต์เดิม
-export function stepDownMap(t, avgMs) {
+// hasBh = false (ไม่มีหลุมดำให้วาด) → ข้ามขั้นของหลุมดำ (ลดไปก็ไม่ช่วยเฟรมของดาราจักร)
+const BH_KEYS = new Set(["bhSteps", "bhScale"]);
+export function stepDownMap(t, avgMs, { hasBh = true } = {}) {
   if (avgMs <= MAP_SLOW_MS) return t;
   for (const k of ["bloomRes", "bhSteps", "bhScale", "stars"]) {
+    if (!hasBh && BH_KEYS.has(k)) continue;
     if (t[k] > MAP_FLOOR[k]) return { ...t, [k]: MAP_FLOOR[k] };
   }
   if (t.bloom) return { ...t, bloom: false };
