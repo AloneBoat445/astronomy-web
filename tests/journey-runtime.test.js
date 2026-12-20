@@ -30,14 +30,15 @@ describe("stripTier", () => {
 
 describe("stepDownStrip", () => {
   const top = { bloom: true, lite: false, dpr: 1.5 };
-  it("keeps the tier while frames are fast (≤ 33 ms)", () => {
+  it("keeps the tier while frames are fast (≤ 40 ms; a 30 fps cap is not slow)", () => {
     expect(stepDownStrip(top, 16)).toBe(top);
-    expect(stepDownStrip(top, 33)).toBe(top);
+    expect(stepDownStrip(top, 33.4)).toBe(top);
+    expect(stepDownStrip(top, 40)).toBe(top);
   });
   it("drops bloom first, then goes lite, then stays", () => {
-    const a = stepDownStrip(top, 40);
+    const a = stepDownStrip(top, 45);
     expect(a).toEqual({ bloom: false, lite: false, dpr: 1.5 });
-    const b = stepDownStrip(a, 40);
+    const b = stepDownStrip(a, 45);
     expect(b).toEqual({ bloom: false, lite: true, dpr: 1.5 });
     expect(stepDownStrip(b, 90)).toBe(b);
   });

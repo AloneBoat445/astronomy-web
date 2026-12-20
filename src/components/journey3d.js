@@ -71,6 +71,8 @@ export async function startJourney(section, { reduced = false, onLost } = {}) {
     let r;
     do { await new Promise((ok) => setTimeout(ok)); r = it.next(); } while (!r.done); // ขั้นละหนึ่งงาน
     objs = r.value;
+    // GPU หลุดระหว่างสร้างฉาก (ตัวฟังยังไม่ผูก) → เลิก ให้หน้าใช้ภาพ 2 มิติต่อ
+    if (renderer.getContext().isContextLost()) throw new Error("lost");
   } catch {
     renderer?.dispose(); lose();
     return null;

@@ -14,8 +14,8 @@ export function stripTier({ width = 0, cores = 4, dpr = globalThis.devicePixelRa
   return { bloom: cores > 2, lite: width < 761 || cores <= 4, dpr: Math.min(dpr, 1.5) };
 }
 
-// เฟรมเฉลี่ยช้ากว่า 33 ms (≈ 30 fps): ปิดแสงฟุ้งก่อน แล้วลดจุดเป็นชุด lite; ไม่มีอะไรให้ลด = คืนอ็อบเจกต์เดิม
-const STRIP_SLOW_MS = 33;
+// เฟรมเฉลี่ยช้ากว่า 40 ms (เหมือนหลุมดำหน้าแรก; เครื่องที่ล็อก 30 fps ไม่นับว่าช้า): ปิดแสงฟุ้งก่อน แล้วลดจุดเป็นชุด lite; ไม่มีอะไรให้ลด = คืนอ็อบเจกต์เดิม
+const STRIP_SLOW_MS = 40;
 export function stepDownStrip(t, avgMs) {
   if (avgMs <= STRIP_SLOW_MS) return t;
   if (t.bloom) return { ...t, bloom: false };
@@ -97,6 +97,8 @@ export function startTrack(section, { reduced = false } = {}) {
   const unshift = () => { if (section.scrollLeft) section.scrollLeft = 0; };
   const onFocus = (e) => {
     unshift();
+    // คลิกเมาส์ก็โฟกัสลิงก์ได้ → เลื่อนหน้าเฉพาะโฟกัสจากคีย์บอร์ด (ไม่งั้นลิงก์หนีเมาส์ คลิกไม่ติด)
+    if (!e.target.matches?.(":focus-visible")) return;
     if (!isWide(reduced) || !dist) return;
     const step = e.target.closest?.(".step");
     if (!step) return;
