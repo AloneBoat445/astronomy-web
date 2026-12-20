@@ -99,7 +99,8 @@ export function startStrip(section, { reduced = false, paint }) {
     io.disconnect();
     try {
       const { startJourney } = await import("./journey3d.js");
-      startJourney(section, { reduced, onLost: paint });          // null = ใช้ 3D ไม่ได้ → ภาพ 2D อยู่แล้ว
+      await new Promise((r) => setTimeout(r)); // แยกงาน: โหลดโมดูล three.js กับสร้างฉาก ไม่เป็นงานยาวก้อนเดียว
+      await startJourney(section, { reduced, onLost: paint });    // null = ใช้ 3D ไม่ได้ → ภาพ 2D อยู่แล้ว
     } catch {
       // โหลดไม่สำเร็จ: คงภาพ 2D ไว้
     }

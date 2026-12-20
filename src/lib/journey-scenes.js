@@ -26,15 +26,24 @@ const inPoly = (x, y, P) => {
 };
 const LIMBS = [[[66, 92], [57, 150], 19], [[57, 150], [52, 206], 15], [[134, 92], [143, 150], 19], [[143, 150], [149, 206], 15],
   [[86, 205], [84, 296], 30], [[84, 296], [84, 378], 21], [[114, 205], [116, 296], 30], [[116, 296], [117, 378], 21]];
+// กรอบสี่เหลี่ยมรอบแต่ละชิ้น: นอกกรอบ = นอกชิ้นแน่นอน (ข้ามการคำนวณแพง ผลเหมือนเดิมทุกจุด)
+const box = (P, r = 0) => [Math.min(...P.map((q) => q[0])) - r, Math.max(...P.map((q) => q[0])) + r, Math.min(...P.map((q) => q[1])) - r, Math.max(...P.map((q) => q[1])) + r];
+const inBox = (x, y, b) => x >= b[0] && x <= b[1] && y >= b[2] && y <= b[3];
+const TORSO_BOX = box(TORSO);
+const LIMB_BOX = LIMBS.map(([a, b, w]) => box([a, b], w / 2));
 export function figureInside(x, y) {
-  return inEll(x, y, 100, 36, 21, 26) || (x >= 92 && x <= 108 && y >= 56 && y <= 80) || inPoly(x, y, TORSO)
-    || LIMBS.some(([a, b, w]) => inCap(x, y, a, b, w))
+  return inEll(x, y, 100, 36, 21, 26) || (x >= 92 && x <= 108 && y >= 56 && y <= 80) || (inBox(x, y, TORSO_BOX) && inPoly(x, y, TORSO))
+    || LIMBS.some(([a, b, w], i) => inBox(x, y, LIMB_BOX[i]) && inCap(x, y, a, b, w))
     || inEll(x, y, 51, 216, 7, 12, 0.1) || inEll(x, y, 150, 216, 7, 12, -0.1)
     || inEll(x, y, 80, 386, 15, 7) || inEll(x, y, 121, 386, 15, 7);
 }
 
 // ---------- ตัวช่วย ----------
-function noiseOf(rnd) {
+// สุ่มแบบมีเมล็ด (Park–Miller): หน้าเว็บกับสคริปต์อบเมฆใช้ตัวเดียวกัน → ลายเดียวกัน
+export const SEED = 11;
+export const seeded = (s = SEED) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+
+export function noiseOf(rnd) {
   const p = new Uint8Array(512), b = [...Array(256).keys()];
   for (let i = 255; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [b[i], b[j]] = [b[j], b[i]]; }
   for (let i = 0; i < 512; i++) p[i] = b[i & 255];
@@ -46,13 +55,41 @@ function noiseOf(rnd) {
       l(l(h(X, Y, Z + 1), h(X + 1, Y, Z + 1), u), l(h(X, Y + 1, Z + 1), h(X + 1, Y + 1, Z + 1), u), v), w);
   };
 }
+const fbmOf = (n3) => (x, y, z, o = 5) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * n3(x * f, y * f, z * f); a *= 0.5; f *= 2; } return s; };
 
-export function buildScenes({ THREE, dot, halo, sun, rnd, home, textures = {}, lite = false }) {
+// เมฆ: ลายยืดตามแนวตะวันออก-ตะวันตก บิดเป็นวง → ความทึบ 0–205 ต่อพิกเซล (W × W/2, แถวแรก = ขั้วเหนือ เหมือนภาพ PNG)
+export const CLOUD_W = 1024; // ขนาดของ public/textures/clouds.png (อบด้วย tools/renders/bake-clouds.mjs)
+export function cloudMask(n3, W) {
+  const fbm = fbmOf(n3), H = W / 2, a = new Uint8Array(W * H);
+  for (let j = 0; j < H; j++) {
+    const lat = Math.PI * (0.5 - j / H);
+    for (let i = 0; i < W; i++) {
+      const lon = 2 * Math.PI * i / W;
+      const x = Math.cos(lat) * Math.cos(lon), y = Math.sin(lat), z = Math.cos(lat) * Math.sin(lon);
+      const w = fbm(x * 1.5, y * 1.5, z * 1.5, 3) * 2.2;                       // บิดพิกัดก่อน → ลายหมุนวน
+      const c = fbm(x * 3 + w, y * 7 + w, z * 3 - w, 6);
+      const band = 0.75 + 0.25 * Math.cos(lat * 6);                           // เมฆหนาแน่นตามแถบละติจูด
+      a[j * W + i] = 205 * Math.max(0, Math.min(1, (c * band - 0.46) * 3.2));
+    }
+  }
+  return a;
+}
+const CLOUD_TINY = 128; // ไม่มีภาพอบ (เทสต์ / ก่อนโหลด): ลายเดียวกันแต่หยาบ ถูกกว่า 1024 ราว 64 เท่า
+
+// สร้างทั้งหกขั้นในครั้งเดียว (เทสต์ / ที่ไม่ต้องแบ่งงาน)
+export function buildScenes(opts) {
+  const it = sceneParts(opts);
+  let r;
+  while (!(r = it.next()).done);
+  return r.value;
+}
+
+// ทีละขั้น: หยุด (yield) หลังสร้างแต่ละขั้น → หน้าเว็บแบ่งเป็นงานสั้น ๆ ได้ (ไม่สะดุดตอนโหลด); จบ = คืนทั้งหกขั้น
+export function* sceneParts({ THREE, dot, halo, sun, rnd, home, textures = {}, lite = false }) {
   const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
   const C = (h) => new THREE.Color(h);
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const n3 = noiseOf(rnd);
-  const fbm = (x, y, z, o = 5) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * n3(x * f, y * f, z * f); a *= 0.5; f *= 2; } return s; };
+  const n3 = noiseOf(rnd); // ใช้ rnd ก่อนทุกอย่างเสมอ (ลำดับสุ่มของวัตถุอื่นคงเดิม)
   const glowSprite = (color, size, opacity = 1) => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
     s.scale.setScalar(size); return s;
@@ -109,8 +146,11 @@ export function buildScenes({ THREE, dot, halo, sun, rnd, home, textures = {}, l
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.215, 64), new THREE.MeshBasicMaterial({ color: 0x8fb0db, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = -0.99;
     g.add(aura, body, ring);
-    out.you = { g, base: 0.92, tick(t, px = 1) { mat.uniforms.t.value = t; mat.uniforms.px.value = px; ring.scale.setScalar(1 + 0.12 * Math.sin(t * 2)); }, labels: [] };
+    // ลดเป็นจุดชุด lite ตอนเฟรมช้า (ครึ่งแรกของจุดที่สุ่มได้ = สุ่มย่อยเท่า ๆ กัน)
+    out.you = { g, base: 0.92, thin() { geo.setDrawRange(0, Math.min(n, 1200)); }, tick(t, px = 1) { mat.uniforms.t.value = t; mat.uniforms.px.value = px; ring.scale.setScalar(1 + 0.12 * Math.sin(t * 2)); }, labels: [] };
   }
+
+  yield;
 
   // ---------- 2. โลก ----------
   {
@@ -118,23 +158,16 @@ export function buildScenes({ THREE, dot, halo, sun, rnd, home, textures = {}, l
     // ก่อนมีเท็กซ์เจอร์: ทรงกลมสีน้ำเงินเข้ม (แสงฟุ้งกับบรรยากาศยังเห็น)
     const emat = new THREE.MeshPhongMaterial({ color: 0x14284a, specular: new THREE.Color(0x4a5a70), shininess: 22 });
     const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 96), emat);
-    // เมฆ: ลายยืดตามแนวตะวันออก-ตะวันตก บิดเป็นวง; เก็บเป็น RGBA (แถวแรก = ล่างสุด)
-    const W = lite ? 512 : 1024, H = W / 2, data = new Uint8Array(W * H * 4);
-    for (let j = 0; j < H; j++) {
-      const lat = Math.PI * (0.5 - j / H), row = H - 1 - j;
-      for (let i = 0; i < W; i++) {
-        const lon = 2 * Math.PI * i / W;
-        const x = Math.cos(lat) * Math.cos(lon), y = Math.sin(lat), z = Math.cos(lat) * Math.sin(lon);
-        const w = fbm(x * 1.5, y * 1.5, z * 1.5, 3) * 2.2;                       // บิดพิกัดก่อน → ลายหมุนวน
-        const c = fbm(x * 3 + w, y * 7 + w, z * 3 - w, 6);
-        const band = 0.75 + 0.25 * Math.cos(lat * 6);                           // เมฆหนาแน่นตามแถบละติจูด
-        const a = Math.max(0, Math.min(1, (c * band - 0.46) * 3.2)), k = 4 * (row * W + i);
-        data[k] = data[k + 1] = data[k + 2] = 255; data[k + 3] = 205 * a;
-      }
-    }
-    const ct = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
-    ct.colorSpace = THREE.SRGBColorSpace; ct.wrapS = THREE.RepeatWrapping; ct.minFilter = THREE.LinearFilter; ct.magFilter = THREE.LinearFilter; ct.needsUpdate = true;
-    const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.008, 128, 96), new THREE.MeshLambertMaterial({ map: ct, transparent: true, depthWrite: false }));
+    // เมฆ: ภาพอบไว้ (textures.clouds / setTextures) เป็นความทึบ (alphaMap ช่องเขียว) บนสีขาว
+    // ไม่มีภาพ = ลายเดียวกันขนาดจิ๋ว (DataTexture แถวแรก = ล่างสุด → กลับแถว)
+    const tiny = () => {
+      const W = CLOUD_TINY, H = W / 2, m = cloudMask(n3, W), d = new Uint8Array(W * H * 4);
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = 4 * ((H - 1 - j) * W + i); d[k] = d[k + 1] = d[k + 2] = m[j * W + i]; d[k + 3] = 255; }
+      return new THREE.DataTexture(d, W, H, THREE.RGBAFormat);
+    };
+    const prep = (t) => { t.wrapS = THREE.RepeatWrapping; t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
+    const cmat = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaMap: prep(textures.clouds || tiny()), transparent: true, depthWrite: false });
+    const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.008, 128, 96), cmat);
     const Ld = { value: sun.clone().normalize() };
     // บรรยากาศชั้นนอก: สว่างสุดที่ขอบโลก แล้วจางเป็นศูนย์ที่ขอบนอก (ไม่มีเส้นตัด)
     const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.06, 96, 64), new THREE.ShaderMaterial({
@@ -158,16 +191,19 @@ export function buildScenes({ THREE, dot, halo, sun, rnd, home, textures = {}, l
     const you = new THREE.Object3D(); you.position.set(u.x, u.y, u.z).multiplyScalar(1.01); earth.add(you);
     const face = -Math.atan2(you.position.x, you.position.z);
     const wp = new THREE.Vector3();
-    const setTextures = ({ earth: map, water } = {}) => {
+    const setTextures = ({ earth: map, water, clouds: ct } = {}) => {
       if (map) { map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; emat.map = map; emat.color.set(0xffffff); }
       if (water) emat.specularMap = water;
+      if (ct && ct !== cmat.alphaMap) { cmat.alphaMap.dispose(); cmat.alphaMap = prep(ct); cmat.needsUpdate = true; }
       emat.needsUpdate = true;
     };
-    if (textures.earth || textures.water) setTextures(textures);
+    if (textures.earth || textures.water) setTextures({ earth: textures.earth, water: textures.water });
     out.earth = { g, base: 1.12, setTextures,
       tick(t) { earth.rotation.y = face + 0.35 + Math.sin(t * 0.12) * 0.55; clouds.rotation.y = earth.rotation.y + t * 0.008; },
       labels: [{ text: "you", at: () => { you.getWorldPosition(wp); return wp.z > g.position.z + 0.2 * g.scale.x ? wp : null; } }] };
   }
+
+  yield;
 
   // ---------- 3. ระบบสุริยะ ----------
   {
@@ -187,6 +223,8 @@ export function buildScenes({ THREE, dot, halo, sun, rnd, home, textures = {}, l
     out.solar = { g, base: 1.05, tick(t) { planets.forEach((p) => { const a = p.a0 + t * p.w * 0.25; p.m.position.set(Math.cos(a) * p.r, Math.sin(a) * p.r, 0); }); disc.rotation.z = t * 0.01; },
       labels: [{ text: "Earth", at: () => planets[2].m.getWorldPosition(wp) }] };
   }
+
+  yield;
 
   // ---------- 4. Proxima Centauri ----------
   {
@@ -224,6 +262,8 @@ export function buildScenes({ THREE, dot, halo, sun, rnd, home, textures = {}, l
       labels: [{ text: "Proxima b", cls: "dim", at: () => pb.visible ? pb.getWorldPosition(wp) : null }] };
   }
 
+  yield;
+
   // ---------- 5. ทางช้างเผือก ----------
   {
     const g = new THREE.Group(), disc = new THREE.Group(); g.add(disc); disc.rotation.x = 1.0; disc.rotation.z = 0.3;
@@ -231,7 +271,7 @@ export function buildScenes({ THREE, dot, halo, sun, rnd, home, textures = {}, l
     const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     const fade = (r) => 1 - sstep(0.5, 1.35, r), inner = (r) => 0.18 + 0.82 * sstep(0.06, 0.4, r);
     const warm = C("#ffdcae"), cool = C("#b9ccff"), white = C("#f4f1ff"), pink = C("#ff7fa6");
-    const pos = [], col = [];
+    const pos = [], col = [], cpos = [], ccol = [];
     const nArm = lite ? 13000 : 26000, nCore = lite ? 1500 : 3000;
     for (let i = 0; i < nArm; i++) {
       const major = rnd() < 0.72, arm = major ? ARMS[(rnd() * 2) | 0] : ARMS[2 + ((rnd() * 2) | 0)];
@@ -241,10 +281,14 @@ export function buildScenes({ THREE, dot, halo, sun, rnd, home, textures = {}, l
       const c = warm.clone().lerp(rnd() < 0.5 ? cool : white, Math.min(1, r * 1.6)); if (rnd() < 0.025 && r > 0.25) c.copy(pink);
       const b = 0.2 * (0.35 + rnd() * 0.65) * fade(r) * inner(r); col.push(c.r * b, c.g * b, c.b * b);
     }
-    for (let i = 0; i < nCore; i++) { const r = Math.abs(gauss()) * 0.12, a = rnd() * 6.28; pos.push(Math.cos(a) * r, Math.sin(a) * r * 0.8, gauss() * 0.04); const b = 0.07 + rnd() * 0.08; col.push(b, b * 0.85, b * 0.66); }
-    disc.add(points(pos, col, 1.6), glowSprite(0xffd9a8, 0.4, 0.14));
-    out.milky = { g, base: 0.95, tick(t) { disc.rotation.z = 0.3 + t * 0.02; }, labels: [] };
+    for (let i = 0; i < nCore; i++) { const r = Math.abs(gauss()) * 0.12, a = rnd() * 6.28; cpos.push(Math.cos(a) * r, Math.sin(a) * r * 0.8, gauss() * 0.04); const b = 0.07 + rnd() * 0.08; ccol.push(b, b * 0.85, b * 0.66); }
+    // แขนกับใจกลางแยกกัน (บวกแสงสลับลำดับได้ ภาพเท่าเดิม) → ลดครึ่งได้ทั้งคู่
+    const arms = points(pos, col, 1.6), core = points(cpos, ccol, 1.6);
+    disc.add(arms, core, glowSprite(0xffd9a8, 0.4, 0.14));
+    out.milky = { g, base: 0.95, thin() { arms.geometry.setDrawRange(0, Math.min(nArm, 13000)); core.geometry.setDrawRange(0, Math.min(nCore, 1500)); }, tick(t) { disc.rotation.z = 0.3 + t * 0.02; }, labels: [] };
   }
+
+  yield;
 
   // ---------- 6. Laniakea: เส้นสายการไหลของดาราจักรเข้าหาจุดดึงดูดใหญ่ ----------
   {
@@ -259,7 +303,9 @@ export function buildScenes({ THREE, dot, halo, sun, rnd, home, textures = {}, l
     const edgeR = (a) => 1.0 * (1 + 0.13 * Math.sin(3 * a + 0.4) + 0.07 * Math.cos(5 * a - 1) + 0.05 * Math.sin(7 * a + 2));
     const LP = [], LU = [], LS = [], DP = [], DC = [];
     const lines = lite ? 85 : 170;
+    let cutL = 0, cutD = 0; // จำนวนจุดยอดของเส้น / ดาราจักร ของ 85 เส้นแรก (ชุด lite)
     for (let k = 0; k < lines; k++) {
+      if (k === 85) { cutL = LP.length / 3; cutD = DP.length / 3; }
       const a = rnd() * 6.28, rr = edgeR(a) * (0.55 + 0.45 * Math.sqrt(rnd()));
       let p = V(Math.cos(a) * rr + A.x * 0.5, Math.sin(a) * rr * 0.78 + A.y * 0.5, gauss() * 0.15);
       const path = [p.clone()], sd = rnd();
@@ -286,7 +332,8 @@ export function buildScenes({ THREE, dot, halo, sun, rnd, home, textures = {}, l
         gl_FragColor = vec4(c * a, 1.);
       }`,
     });
-    g.add(new THREE.LineSegments(lg, lmat), points(DP, DC, 1.7));
+    const dots = points(DP, DC, 1.7);
+    g.add(new THREE.LineSegments(lg, lmat), dots);
     // ขอบเขตของ Laniakea: จุดเส้นประสีส้ม
     { const pos = [], col = []; const c = C("#e3a15c");
       for (let i = 0; i < 260; i++) { const a = i / 260 * 6.28, r = edgeR(a) * 1.03; pos.push(Math.cos(a) * r + A.x * 0.5, Math.sin(a) * r * 0.78 + A.y * 0.5, 0); col.push(c.r * 0.35, c.g * 0.35, c.b * 0.35); }
@@ -296,7 +343,7 @@ export function buildScenes({ THREE, dot, halo, sun, rnd, home, textures = {}, l
     { const s2 = glowSprite(0x8fb0db, 0.07, 1); s2.position.copy(mw); g.add(s2); }
     g.rotation.x = 0.25;
     const wp = new THREE.Vector3();
-    out.lani = { g, base: 0.95, tick(t) { lmat.uniforms.t.value = t; g.rotation.z = Math.sin(t * 0.05) * 0.05; },
+    out.lani = { g, base: 0.95, thin() { if (cutL) { lg.setDrawRange(0, cutL); dots.geometry.setDrawRange(0, cutD); } }, tick(t) { lmat.uniforms.t.value = t; g.rotation.z = Math.sin(t * 0.05) * 0.05; },
       labels: [{ text: "Milky Way", at: () => wp.copy(mw).applyMatrix4(g.matrixWorld) }, { text: "Great Attractor", cls: "dim", at: () => wp.copy(A).applyMatrix4(g.matrixWorld) }] };
   }
 

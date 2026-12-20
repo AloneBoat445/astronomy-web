@@ -5,7 +5,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { buildScenes } from "../lib/journey-scenes.js";
+import { sceneParts, seeded } from "../lib/journey-scenes.js";
 import { entryZoom, follow } from "../lib/journey.js";
 import { guessHome } from "../lib/home-geo.js";
 import { canUse3d, stripTier, isWide, gpuInfo } from "./journey-track.js";
@@ -31,8 +31,9 @@ function getGl(canvas) {
   return { gl, ...gpuInfo(gl) };
 }
 
-// คืน null เมื่อใช้ 3 มิติไม่ได้ (ผู้เรียกวาดภาพ 2D แทน); onLost = GPU หลุดกลางทาง
-export function startJourney(section, { reduced = false, onLost } = {}) {
+// คืน (Promise) null เมื่อใช้ 3 มิติไม่ได้ (ผู้เรียกวาดภาพ 2D แทน); onLost = GPU หลุดกลางทาง
+// สร้างฉากทีละขั้น คั่นด้วยงานใหม่ (setTimeout) → ไม่มีงานยาวก้อนเดียวตอนโหลด (หลุมดำด้านบนไม่สะดุด)
+export async function startJourney(section, { reduced = false, onLost } = {}) {
   const canvas = document.createElement("canvas");
   const { gl, webgl2, software } = getGl(canvas);
   const lose = () => gl?.getExtension("WEBGL_lose_context")?.loseContext();
@@ -62,10 +63,13 @@ export function startJourney(section, { reduced = false, onLost } = {}) {
 
     dot = softTex([[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,.7)"], [1, "rgba(255,255,255,0)"]], 64);
     halo = softTex([[0, "rgba(255,255,255,.9)"], [0.2, "rgba(255,255,255,.35)"], [0.55, "rgba(255,255,255,.08)"], [1, "rgba(255,255,255,0)"]]);
-    let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const rnd = seeded();
     let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { tz = ""; }
     const home = guessHome(tz, new Date().getTimezoneOffset());
-    objs = buildScenes({ THREE, dot, halo, sun: SUN.clone().normalize(), rnd, home, lite: tier.lite });
+    const it = sceneParts({ THREE, dot, halo, sun: SUN.clone().normalize(), rnd, home, lite: tier.lite });
+    let r;
+    do { await new Promise((ok) => setTimeout(ok)); r = it.next(); } while (!r.done); // ขั้นละหนึ่งงาน
+    objs = r.value;
   } catch {
     renderer?.dispose(); lose();
     return null;
@@ -154,11 +158,12 @@ export function startJourney(section, { reduced = false, onLost } = {}) {
     const got = (k) => (tex) => { if (!alive) return; objs.earth.setTextures({ [k]: tex }); if (reduced) still(); };
     ld.load("/textures/earth.jpg", got("earth"));
     ld.load("/textures/water.png", got("water"));
+    ld.load("/textures/clouds.png", got("clouds")); // เมฆอบไว้แล้ว (tools/renders/bake-clouds.mjs)
   }, { rootMargin: "100%" });
   io.observe(section);
 
   function stop() {
-    alive = false; cancelAnimationFrame(raf); io.disconnect();
+    alive = false; cancelAnimationFrame(raf); io.disconnect(); wio.disconnect();
     removeEventListener("resize", onResize); removeEventListener("pointermove", onMove);
     canvas.removeEventListener("webglcontextlost", onCtxLost);
   }
@@ -170,15 +175,31 @@ export function startJourney(section, { reduced = false, onLost } = {}) {
     onLost?.();
   }
 
-  // อุ่นเครื่อง shader ตอนว่าง: คอมไพล์ทุกฉากครั้งเดียว → ขั้นแรกที่โผล่ไม่สะดุด
-  const warm = () => {
-    if (!alive) return;
-    const was = steps.map((s) => s.o.g.visible);
-    for (const s of steps) s.o.g.visible = true;
-    try { renderer.compile(scene, cam); } catch { /* ไม่เป็นไร: คอมไพล์ตอนวาดจริงแทน */ }
-    steps.forEach((s, i) => (s.o.g.visible = was[i]));
+  // อุ่นเครื่อง shader: ไม่ทำตอนโหลด แต่เริ่มเมื่อแถบเข้าจอจริง แล้วทีละขั้น ขั้นละหนึ่งช่วงว่าง (ไม่เป็นงานยาวก้อนเดียว)
+  // แสงฟุ้งเปิด = วาดลงเป้าของ composer (สีเชิงเส้น) → คอมไพล์กับเป้านั้น ไม่งั้นได้ shader คนละตัว
+  // เฟรมหนักจนไม่มีช่วงว่าง: รอไม่เกิน 1 วินาทีต่อขั้น
+  const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1000 }) : (f) => setTimeout(f, 200);
+  let wi = 0, warmed = 0;
+  const warmOne = () => {
+    if (!alive || wi >= steps.length) return;
+    const s = steps[wi++];
+    const was = steps.map((q) => q.o.g.visible);
+    for (const q of steps) q.o.g.visible = q === s;
+    try {
+      renderer.setRenderTarget(composer ? composer.readBuffer : null);
+      renderer.compile(scene, cam);
+      warmed++;
+    } catch { /* ไม่เป็นไร: คอมไพล์ตอนวาดจริงแทน */ }
+    renderer.setRenderTarget(null);
+    steps.forEach((q, i) => (q.o.g.visible = was[i]));
+    idle(warmOne);
   };
-  (globalThis.requestIdleCallback || ((f) => setTimeout(f, 200)))(warm);
+  const wio = new IntersectionObserver((es) => {
+    if (!es.some((e) => e.isIntersecting)) return;
+    wio.disconnect();
+    idle(warmOne);
+  });
+  wio.observe(section);
 
   layout();
   addEventListener("resize", onResize);
