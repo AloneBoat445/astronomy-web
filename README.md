@@ -162,12 +162,13 @@ reduces the number of light steps (the picture stays sharp), then the resolution
 If it is still slow, it stops and shows the sharp still image instead. Phones with a software GPU get
 the still image straight away.
 
-### Scale journey (`src/pages/index.astro`, `src/lib/sky.js`)
+### Scale journey (`src/pages/index.astro`, `src/components/journey3d.js`, `src/lib/journey-scenes.js`)
 
-On wide screens the section pins and a GSAP ScrollTrigger moves the row sideways as you scroll down,
-sized so the whole section fits the screen height. Each object is drawn once into an offscreen canvas
-at 2.4× resolution and then zooms from 2.4× to 1× as it arrives, like a camera pulling back. On
-phones, or with reduced motion, the steps are a normal vertical list.
+Each step is a small three.js scene: a starlight figure, a textured Earth marking your guessed home (time
+zone only), the Solar System, Proxima Centauri, the Milky Way and Laniakea's flow lines. One offscreen
+renderer with bloom draws each visible step into a canvas inside that step, so it scrolls with its text.
+Wide screens pin the section and slide the row sideways; phones and reduced motion get a vertical list,
+and without a usable GPU the flat `src/lib/sky.js` drawings are shown instead.
 
 ### Space map (`src/map/`)
 
@@ -264,6 +265,7 @@ on a feature branch and reaches `main` through a pull request.
   (Caltech/IPAC; this research has made use of the NASA Exoplanet Archive), Launch Library 2 by
   The Space Devs.
 - **Images and animations:** original illustrations made for this site, simplified and not to scale.
+  Earth image: NASA Visible Earth, Blue Marble (public domain), via the three-globe package's example images.
   The black hole is inspired by the look made famous by *Interstellar* (2014) but rendered from
   scratch; no film frames are used.
   The site's sense of scale and wonder is also inspired by *Project Hail Mary* (Andy Weir's novel,
