@@ -1,4 +1,4 @@
-// แถบ "ซูมออก" ของหน้าแรก: เลื่อนลง = แถบเลื่อนไปด้านข้าง + วัตถุ 3 มิติในแต่ละขั้น
+// แถบ "ซูมออก" ของหน้าแรก ส่วนหนัก: วัตถุ 3 มิติในแต่ละขั้น (โหลดแบบ dynamic import จาก journey-track.js)
 // ตัววาด 3 มิติตัวเดียว (ไม่อยู่บนหน้า) วาดทีละขั้นแล้วคัดลอกลงผืน 2D ในขั้นนั้น → ภาพเลื่อนไปพร้อมตัวหนังสือ ไม่สั่น
 import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -8,66 +8,9 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { buildScenes } from "../lib/journey-scenes.js";
 import { entryZoom, follow } from "../lib/journey.js";
 import { guessHome } from "../lib/home-geo.js";
-import { isSoftwareGpu } from "../lib/quality.js";
+import { canUse3d, stripTier, isWide, gpuInfo } from "./journey-track.js";
 
-// ---------- ส่วนคณิตล้วน (มีเทสต์) ----------
-// ใช้ 3 มิติได้เมื่อมี WebGL2 และไม่ใช่ GPU ซอฟต์แวร์
-export function canUse3d({ webgl2, software }) {
-  return Boolean(webgl2) && !software;
-}
-
-// จอแคบ (< 761) หรือ ≤ 4 แกน = ลดจำนวนจุด; ≤ 2 แกน = ปิดแสงฟุ้งด้วย
-export function stripTier({ width = 0, cores = 4, dpr = globalThis.devicePixelRatio || 1 } = {}) {
-  return { bloom: cores > 2, lite: width < 761 || cores <= 4, dpr: Math.min(dpr, 1.5) };
-}
-
-// ---------- แถบเลื่อน (ใช้ทั้งแบบ 3 มิติและแบบภาพ 2D สำรอง) ----------
-const isWide = (reduced) => innerWidth > 760 && !reduced;
-
-// จอกว้าง: ส่วนนี้ค้างอยู่ (sticky) ระหว่างเลื่อนผ่าน .pin แล้วแถบไหลตามแบบหน่วง
-export function startTrack(section, { reduced = false } = {}) {
-  const pin = section.closest(".pin") || section.parentElement;
-  const track = section.querySelector(".track");
-  const fill = section.querySelector(".jbar .fill");
-  let dist = 0, p = 0, prev = performance.now(), raf = 0, alive = true;
-
-  const layout = () => {
-    const wide = isWide(reduced);
-    dist = wide ? Math.max(0, track.scrollWidth - document.documentElement.clientWidth) : 0;
-    pin.style.height = wide ? innerHeight + dist + "px" : "";
-    if (!wide) { track.style.transform = ""; if (fill) fill.style.transform = ""; }
-  };
-
-  function frame(now) {
-    if (!alive) return;
-    raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
-    if (!isWide(reduced)) return;
-    const top = pin.getBoundingClientRect().top;
-    const goal = Math.min(1, Math.max(0, -top / Math.max(1, dist)));
-    p = follow(p, goal, dt);
-    track.style.transform = `translate3d(${(-p * dist).toFixed(2)}px,0,0)`;
-    if (fill) fill.style.transform = `scaleX(${p.toFixed(4)})`;
-    // ภาพ 2D สำรอง: กล้องถอยออกตอนเข้าจอ (ขยาย 2.4 → 1)
-    if (!section.classList.contains("is-3d")) {
-      for (const c of section.querySelectorAll(".orb > canvas[data-kind]")) {
-        c.style.transform = `scale(${entryZoom(c.parentElement.getBoundingClientRect().left, innerWidth).toFixed(3)})`;
-      }
-    }
-  }
-
-  layout();
-  addEventListener("resize", layout);
-  addEventListener("load", layout);
-  document.fonts?.ready.then(() => alive && layout());
-  if (!reduced) raf = requestAnimationFrame(frame);
-  return {
-    stop() {
-      alive = false; cancelAnimationFrame(raf);
-      removeEventListener("resize", layout); removeEventListener("load", layout);
-    },
-  };
-}
+export { canUse3d, stripTier };
 
 // ---------- ตัววาด 3 มิติ ----------
 const KEY = { you: "you", earth: "earth", solar: "solar", proxima: "proxima", milkyway: "milky", laniakea: "lani" };
@@ -81,24 +24,19 @@ function softTex(stops, n = 128) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// ขอ WebGL2 แล้วดูว่าเป็น GPU ซอฟต์แวร์ไหม (ธงทดสอบ __HOME_TEST__ ตั้งจากสคริปต์เท่านั้น = ยอมรับซอฟต์แวร์)
+// ขอ WebGL2 (ค่าที่ตัววาดต้องใช้) แล้วดูว่าเป็น GPU ซอฟต์แวร์ไหม
 function getGl(canvas) {
   let gl = null;
   try { gl = canvas.getContext("webgl2", { antialias: true, alpha: false, depth: true, stencil: false, preserveDrawingBuffer: true }); } catch { gl = null; }
-  let software = false;
-  if (gl) {
-    const ext = gl.getExtension("WEBGL_debug_renderer_info");
-    const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-    software = isSoftwareGpu(name) && globalThis.__HOME_TEST__ !== true;
-  }
-  return { gl, software };
+  return { gl, ...gpuInfo(gl) };
 }
 
 // คืน null เมื่อใช้ 3 มิติไม่ได้ (ผู้เรียกวาดภาพ 2D แทน); onLost = GPU หลุดกลางทาง
 export function startJourney(section, { reduced = false, onLost } = {}) {
   const canvas = document.createElement("canvas");
-  const { gl, software } = getGl(canvas);
-  if (!canUse3d({ webgl2: !!gl, software })) { gl?.getExtension("WEBGL_lose_context")?.loseContext(); return null; }
+  const { gl, webgl2, software } = getGl(canvas);
+  const lose = () => gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  if (!canUse3d({ webgl2, software })) { lose(); return null; }
 
   const tier = stripTier({ width: innerWidth, cores: navigator.hardwareConcurrency || 4 });
   let renderer, composer = null, scene, cam, objs, dot, halo;
@@ -129,7 +67,7 @@ export function startJourney(section, { reduced = false, onLost } = {}) {
     const home = guessHome(tz, new Date().getTimezoneOffset());
     objs = buildScenes({ THREE, dot, halo, sun: SUN.clone().normalize(), rnd, home, lite: tier.lite });
   } catch {
-    renderer?.dispose();
+    renderer?.dispose(); lose();
     return null;
   }
 
@@ -147,7 +85,7 @@ export function startJourney(section, { reduced = false, onLost } = {}) {
     steps.push({ orb, o, old, cv, ctx: cv.getContext("2d"), lbs, rx: o.g.rotation.x });
     scene.add(o.g);
   }
-  if (!steps.length) { renderer.dispose(); return null; }
+  if (!steps.length) { renderer.dispose(); lose(); return null; }
   for (const s of steps) { s.old.remove(); s.orb.append(s.cv, ...s.lbs.map((x) => x.el)); }
   section.classList.add("is-3d");
 
@@ -231,6 +169,16 @@ export function startJourney(section, { reduced = false, onLost } = {}) {
     section.classList.remove("is-3d");
     onLost?.();
   }
+
+  // อุ่นเครื่อง shader ตอนว่าง: คอมไพล์ทุกฉากครั้งเดียว → ขั้นแรกที่โผล่ไม่สะดุด
+  const warm = () => {
+    if (!alive) return;
+    const was = steps.map((s) => s.o.g.visible);
+    for (const s of steps) s.o.g.visible = true;
+    try { renderer.compile(scene, cam); } catch { /* ไม่เป็นไร: คอมไพล์ตอนวาดจริงแทน */ }
+    steps.forEach((s, i) => (s.o.g.visible = was[i]));
+  };
+  (globalThis.requestIdleCallback || ((f) => setTimeout(f, 200)))(warm);
 
   layout();
   addEventListener("resize", onResize);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { canUse3d, stripTier } from "../src/components/journey3d.js";
+import { canUse3d, stripTier } from "../src/components/journey-track.js";
 
 describe("canUse3d", () => {
   it("needs WebGL2 and a real GPU", () => {
@@ -25,5 +25,19 @@ describe("stripTier", () => {
   it("caps the pixel ratio at 1.5", () => {
     expect(stripTier({ width: 1366, cores: 8, dpr: 3 }).dpr).toBe(1.5);
     expect(stripTier({ width: 1366, cores: 8, dpr: 1 }).dpr).toBe(1);
+  });
+});
+
+describe("module split", () => {
+  it("the light module never imports three.js statically", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/components/journey-track.js", "utf8");
+    expect(src).not.toMatch(/^\s*import[^;]*["']three/m);
+    expect(src).toMatch(/import\(["']\.\/journey3d\.js["']\)/);
+  });
+  it("journey3d still re-exports the pure helpers", async () => {
+    const m = await import("../src/components/journey3d.js");
+    expect(m.canUse3d).toBe(canUse3d);
+    expect(m.stripTier).toBe(stripTier);
   });
 });

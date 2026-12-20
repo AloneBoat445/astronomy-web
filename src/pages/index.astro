@@ -89,15 +89,12 @@ const steps = [
 
 <script>
   import { paintAll } from "../lib/sky.js";
-  import { startTrack, startJourney } from "../components/journey3d.js";
+  import { startStrip } from "../components/journey-track.js";
 
-  // การเดินทางข้ามมาตราส่วน: แถบเลื่อนข้าง + วัตถุ 3 มิติ; ใช้ 3 มิติไม่ได้ = ภาพ 2D เดิม
-  const sec = document.querySelector(".journey");
+  // การเดินทางข้ามมาตราส่วน: แถบเลื่อนข้าง + ภาพ 2D ทันที; three.js โหลดเมื่อแถบเข้าใกล้จอ แล้วเปลี่ยนเป็น 3 มิติ
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // วาดภาพ 2D ละเอียดเผื่อขยาย 2.4 เท่าตอนเลื่อน (ไม่แตก)
-  const flat = () => paintAll(document, 2.4);
-  startTrack(sec, { reduced });
-  if (!startJourney(sec, { reduced, onLost: flat })) flat();
+  startStrip(document.querySelector(".journey"), { reduced, paint: () => paintAll(document, 2.4) });
 </script>
 
 <style>
