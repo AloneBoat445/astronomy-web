@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home mockup: 3D zoom-out journey</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/500.css">
+<style>
+  :root{--void:#07080b;--plate:#101217;--edge:#262a33;--ink:#ece6da;--dust:#9a9488;--disc:#e3a15c;--on-disc:#1a1206;--blue:#8fb0db;--r-pill:999px;--gutter:clamp(1.25rem,6vw,6.5rem)}
+  *{box-sizing:border-box}
+  html{background:var(--void)}
+  body{margin:0;color:var(--ink);font:400 16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
+  h2,h3,.exp,.brand{font-family:Archivo,system-ui,sans-serif;font-weight:700}
+  nav{position:fixed;top:0;left:0;right:0;height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 var(--gutter);background:var(--void);border-bottom:1px solid var(--edge);z-index:10}
+  .brand{display:flex;gap:10px;align-items:center;font-size:18px}
+  .brand i{width:14px;height:14px;border:2px solid var(--disc);border-radius:50%}
+  nav ul{display:flex;gap:28px;list-style:none;margin:0;padding:0;color:var(--dust);font-size:15px}
+  nav li.cur{color:var(--ink);box-shadow:inset 0 -2px 0 var(--blue);padding-bottom:6px}
+  .pad{height:40vh;display:grid;place-items:end start;padding:0 var(--gutter) 6vh;color:var(--dust)}
+  .pad.end{height:70vh;place-items:start}
+
+  .pin{position:relative}
+  .journey{position:sticky;top:0;height:100svh;padding:calc(72px + 2rem) 0 1.5rem;display:flex;flex-direction:column;overflow:hidden}
+  .jhead{padding:0 var(--gutter);margin-bottom:clamp(1rem,3svh,2.5rem);position:relative;z-index:2}
+  .jhead h2{margin:0 0 .5rem;font-size:clamp(1.75rem,3vw,2.25rem);line-height:1.15}
+  .jhead p{margin:0;color:var(--dust);max-width:46em}
+  .jhead b{color:var(--ink);font-weight:500}
+  .jview{flex:1;min-height:0}
+  .track{display:flex;gap:clamp(3rem,6vw,6rem);list-style:none;margin:0;padding:0 var(--gutter);width:max-content;will-change:transform}
+  .step{width:min(360px,80vw);display:grid;align-content:start;gap:.45rem;position:relative}
+  .step > :not(.orb){position:relative;z-index:2}
+  /* ช่องของวัตถุ: ผืนภาพใหญ่กว่าช่อง 1.8 เท่า และขอบค่อย ๆ จางเป็นวงกลม → ไม่มีขอบให้เห็น */
+  .orb{position:relative;width:clamp(120px,26svh,260px);aspect-ratio:1;margin-bottom:clamp(.5rem,2svh,1.5rem);z-index:1}
+  .orb canvas{position:absolute;left:-40%;top:-40%;width:180%;height:180%;pointer-events:none;
+    -webkit-mask-image:radial-gradient(closest-side,#000 45%,transparent 98%);mask-image:radial-gradient(closest-side,#000 45%,transparent 98%)}
+  .mk{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--blue);white-space:nowrap;text-shadow:0 0 4px var(--void),0 0 8px var(--void);pointer-events:none;z-index:2;transition:opacity .3s}
+  .mk::before{content:"";width:7px;height:7px;border:1.5px solid currentColor;border-radius:50%;margin-left:-4px}
+  .mk.dim{color:rgba(236,230,218,.72)}
+  .mk.dim::before{display:none}
+  .exp{margin:0;font-size:clamp(1.5rem,4svh,2.25rem);line-height:1;display:flex;align-items:baseline;gap:.6rem;flex-wrap:wrap}
+  .exp sup{font-size:.55em}
+  .exp .eq{font:500 .95rem/1 "IBM Plex Sans",system-ui,sans-serif;color:var(--disc)}
+  .step h3{margin:.25rem 0 0;font-size:1.3rem}
+  .size{justify-self:start;margin:.2rem 0;padding:2px 10px;border:1px solid var(--edge);border-radius:var(--r-pill);color:var(--blue);font-size:.875rem}
+  .line{margin:.2rem 0 .5rem;color:var(--dust)}
+  .ln{justify-self:start;color:var(--ink);text-decoration:none;border-bottom:1px solid var(--edge);padding-bottom:2px}
+  .jbar{height:1px;background:var(--edge);margin:clamp(1rem,3svh,3rem) var(--gutter) 0;position:relative}
+  .fill{position:absolute;inset:0;background:var(--blue);transform:scaleX(0);transform-origin:left}
+
+  @media (max-width:760px){
+    nav ul{display:none}
+    .journey{position:relative;height:auto;overflow:visible}
+    .track{flex-direction:column;width:auto;gap:3rem;transform:none!important}
+    .step{width:auto}
+    .orb{width:min(240px,64vw)}
+    .jbar{display:none}
+  }
+  #fps{position:fixed;right:14px;bottom:12px;z-index:50;font-size:12px;color:var(--dust)}
+</style>
+</head>
+<body>
+<nav><div class="brand"><i></i>Astronomy Web</div><ul><li class="cur">Home</li><li>Explore</li><li>Map</li><li>News</li><li>Games</li><li>About</li><li>Credits</li></ul></nav>
+
+<div class="pad">Scroll down</div>
+
+<div class="pin" id="pin">
+<section class="journey" id="journey">
+  <div class="jhead">
+    <h2>Zoom out, one power of ten at a time</h2>
+    <p>Keep scrolling. Each step is the last one shrunk to a point. <b>10<sup>7</sup> m</b> means a 1 followed by seven zeros, in metres.</p>
+  </div>
+  <div class="jview">
+    <ol class="track" id="track">
+      <li class="step"><div class="orb" data-k="you"></div>
+        <p class="exp"><span>10<sup>0</sup> m</span> <span class="eq">1 metre</span></p>
+        <h3>You</h3><p class="size">about 1.7 m tall</p>
+        <p class="line">Where every journey on this site starts.</p></li>
+      <li class="step"><div class="orb" data-k="earth"></div>
+        <p class="exp"><span>10<sup>7</sup> m</span> <span class="eq">10,000 km</span></p>
+        <h3>Earth</h3><p class="size">12,742 km across</p>
+        <p class="line">About 7.5 million of you, end to end, reach across it.</p><a class="ln" href="#">Fly there on the map</a></li>
+      <li class="step"><div class="orb" data-k="solar"></div>
+        <p class="exp"><span>10<sup>13</sup> m</span> <span class="eq">67 AU</span></p>
+        <h3>Solar System</h3><p class="size">about 60 AU across, to Neptune's orbit</p>
+        <p class="line">Earth is now too small to draw: a dot inside a dot.</p><a class="ln" href="#">Fly there on the map</a></li>
+      <li class="step"><div class="orb" data-k="proxima"></div>
+        <p class="exp"><span>10<sup>16</sup> m</span> <span class="eq">1 light-year</span></p>
+        <h3>Proxima Centauri</h3><p class="size">4.24 light-years from the Sun</p>
+        <p class="line">The nearest star. Its light left when you were a few years younger.</p><a class="ln" href="#">Fly there on the map</a></li>
+      <li class="step"><div class="orb" data-k="milky"></div>
+        <p class="exp"><span>10<sup>21</sup> m</span> <span class="eq">100,000 light-years</span></p>
+        <h3>The Milky Way</h3><p class="size">about 100,000 light-years across</p>
+        <p class="line">A few hundred billion stars. The Sun is one of them.</p><a class="ln" href="#">Fly there on the map</a></li>
+      <li class="step"><div class="orb" data-k="lani"></div>
+        <p class="exp"><span>10<sup>24</sup> m</span> <span class="eq">100 million light-years</span></p>
+        <h3>Laniakea</h3><p class="size">about 520 million light-years across</p>
+        <p class="line">Our galaxy's home supercluster: 100,000 galaxies flowing the same way.</p><a class="ln" href="#">Read more</a></li>
+    </ol>
+  </div>
+  <div class="jbar"><span class="fill" id="fill"></span></div>
+</section>
+</div>
+
+<div class="pad end">Topics, picture of the day and news continue below.</div>
+<span id="fps">— fps</span>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// ตัววาด 3 มิติตัวเดียว (ไม่อยู่บนหน้า): วาดทีละวัตถุ แล้วคัดลอกภาพลงผืนของขั้นนั้น
+// ผืนภาพอยู่ในแถบเลื่อนเอง → ขยับไปพร้อมตัวหนังสือ ไม่สั่น
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
+const DPR = Math.min(devicePixelRatio, 1.5);
+renderer.setPixelRatio(DPR);
+// สีพื้น: ผ่านชุดแสงฟุ้งแล้วถูกแปลงสีซ้ำ → ใส่ค่าที่ชดเชยไว้ให้ออกมาเป็น --void พอดี
+renderer.setClearColor(new THREE.Color().setRGB(0.00016, 0.00021, 0.00042, THREE.LinearSRGBColorSpace), 1);
+const scene = new THREE.Scene();
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -2000, 2000);
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, cam));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.7, 0.16, 0.45);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.1));
+const sunLight = new THREE.DirectionalLight(0xfff1dc, 1.9);
+sunLight.position.set(-0.6, 0.45, 0.7);
+scene.add(sunLight);
+const rimLight = new THREE.DirectionalLight(0x8fb0db, 0.6);
+rimLight.position.set(0.8, 0.2, -0.6);
+scene.add(rimLight);
+
+let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const C = (h) => new THREE.Color(h);
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+function softTex(stops, n = 128) {
+  const c = document.createElement("canvas"); c.width = c.height = n;
+  const g = c.getContext("2d"), r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+  stops.forEach(([o, s]) => r.addColorStop(o, s)); g.fillStyle = r; g.fillRect(0, 0, n, n);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const dot = softTex([[0, "rgba(255,255,255,1)"], [0.25, "rgba(255,255,255,.7)"], [1, "rgba(255,255,255,0)"]], 64);
+const halo = softTex([[0, "rgba(255,255,255,.9)"], [0.2, "rgba(255,255,255,.35)"], [0.55, "rgba(255,255,255,.08)"], [1, "rgba(255,255,255,0)"]]);
+function glowSprite(color, size, opacity = 1) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+  s.scale.setScalar(size); return s;
+}
+function points(pos, col, size) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ size, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: false }));
+}
+// noise ค่าเดียว (ใช้ทำเมฆ)
+function noise3() {
+  const p = new Uint8Array(512); const b = [...Array(256).keys()];
+  for (let i = 255; i > 0; i--) { const j = (rnd() * (i + 1)) | 0; [b[i], b[j]] = [b[j], b[i]]; }
+  for (let i = 0; i < 512; i++) p[i] = b[i & 255];
+  const f = (t) => t * t * (3 - 2 * t), h = (x, y, z) => p[p[p[x & 255] + (y & 255)] + (z & 255)] / 255;
+  return (x, y, z) => {
+    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = f(x - X), v = f(y - Y), w = f(z - Z);
+    const l = (a, b2, t) => a + (b2 - a) * t;
+    return l(l(l(h(X, Y, Z), h(X + 1, Y, Z), u), l(h(X, Y + 1, Z), h(X + 1, Y + 1, Z), u), v),
+             l(l(h(X, Y, Z + 1), h(X + 1, Y, Z + 1), u), l(h(X, Y + 1, Z + 1), h(X + 1, Y + 1, Z + 1), u), v), w);
+  };
+}
+const n3 = noise3();
+const fbm = (x, y, z, o = 5) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * n3(x * f, y * f, z * f); a *= 0.5; f *= 2; } return s; };
+
+const objs = {};   // kind → { g, base, tick(t), labels: [{ text, cls, at(): Vector3|null }] }
+
+// ---------- 1. คน: สัดส่วนจริง เสื้อ กางเกง รองเท้า ยืนผ่อนคลาย ----------
+{
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const M = (c, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+  const skin = M(0xc49a7e, 0.7), shirt = M(0xd9d3c7, 0.9), pants = M(0x2c3442, 0.85), shoe = M(0x18191c, 0.6), hair = M(0x241b16, 0.95);
+  // ท่อนกลมเรียวระหว่างสองจุด
+  function limb(a, b, r1, r2, mat, parent = body) {
+    const d = b.clone().sub(a), len = d.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, len, 20, 1), mat);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+    parent.add(m);
+    const j = new THREE.Mesh(new THREE.SphereGeometry(r2, 20, 12), mat); j.position.copy(b); parent.add(j);
+    return m;
+  }
+  // ลำตัว: กลึงจากเส้นรอบเอว-อก-ไหล่ แล้วบีบด้านหน้า-หลัง
+  const lathe = (pts, mat, sz = 0.62) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 32), mat); m.scale.z = sz; body.add(m); return m; };
+  lathe([[0, 0.86], [0.13, 0.87], [0.165, 0.93], [0.16, 1.0], [0.145, 1.04]], pants);
+  const chest = lathe([[0.146, 1.03], [0.142, 1.1], [0.15, 1.2], [0.172, 1.32], [0.19, 1.41], [0.18, 1.46], [0.12, 1.5], [0.05, 1.52], [0, 1.52]], shirt);
+  limb(V(0, 1.49, 0), V(0, 1.56, 0.005), 0.052, 0.048, skin);
+  const head = new THREE.Group(); head.position.set(0, 1.66, 0.01); body.add(head);
+  { const h = new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 24), skin); h.scale.set(0.86, 1.12, 0.98); head.add(h);
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.07, 24, 16), skin); jaw.position.set(0, -0.055, 0.02); jaw.scale.set(1, 0.8, 1); head.add(jaw);
+    const hr = new THREE.Mesh(new THREE.SphereGeometry(0.106, 32, 16, 0, Math.PI * 2, 0, 1.75), hair); hr.scale.set(0.88, 1.08, 1.0); hr.position.set(0, 0.012, -0.012); hr.rotation.x = -0.35; head.add(hr);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.035, 8), skin); nose.position.set(0, -0.005, 0.098); nose.rotation.x = 1.4; head.add(nose);
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), skin); e.position.set(s * 0.085, 0, 0); e.scale.set(0.5, 1, 0.8); head.add(e); } }
+  // แขน: แขนเสื้อสั้นถึงกลางต้นแขน
+  for (const s of [-1, 1]) {
+    const sh = V(s * 0.185, 1.44, 0), mid = V(s * 0.215, 1.29, -0.012), el = V(s * 0.232, 1.16, -0.02), wr = V(s * 0.245, 0.91, 0.03);
+    limb(sh, mid, 0.055, 0.05, shirt); limb(mid, el, 0.042, 0.037, skin); limb(el, wr, 0.036, 0.027, skin);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), skin); hand.scale.set(0.55, 1.25, 0.9); hand.position.set(s * 0.25, 0.85, 0.035); body.add(hand);
+    // ขา: ยืนพักน้ำหนักขาข้างหนึ่ง
+    const hip = V(s * 0.085, 0.92, 0), kn = V(s * 0.095, 0.5, s > 0 ? 0.035 : 0.01), an = V(s * 0.1, 0.085, s > 0 ? 0.0 : -0.01);
+    limb(hip, kn, 0.078, 0.056, pants); limb(kn, an, 0.054, 0.04, pants);
+    const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.13, 4, 12), shoe); foot.rotation.x = Math.PI / 2; foot.scale.y = 1; foot.scale.x = 0.95;
+    foot.position.set(s * 0.105, 0.04, an.z + 0.06); body.add(foot);
+  }
+  body.position.y = -0.875; // กึ่งกลางตัวอยู่ที่จุดศูนย์กลางช่อง
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.24, 48), new THREE.MeshBasicMaterial({ color: 0x8fb0db, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = -0.87; g.add(ring);
+  g.rotation.x = 0.12;
+  objs.you = { g, base: 1.0, spin: 0.6, tick(t) { body.rotation.y = Math.sin(t * 0.35) * 0.55; head.rotation.y = Math.sin(t * 0.5 + 1) * 0.25;
+    chest.scale.x = 1 + Math.sin(t * 1.6) * 0.012; ring.scale.setScalar(1 + 0.12 * Math.sin(t * 2)); }, labels: [] };
+}
+
+// ---------- 2. โลก: ทวีปจริง (ข้อมูลแผ่นดิน Natural Earth) ----------
+{
+  const g = new THREE.Group(), spin = new THREE.Group(); g.add(spin); spin.rotation.z = 0.41;
+  const tex = new THREE.TextureLoader().load("earth.jpg"); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0 }));
+  const cc = document.createElement("canvas"); cc.width = 512; cc.height = 256;
+  { const x2 = cc.getContext("2d"), img = x2.createImageData(512, 256);
+    for (let j = 0; j < 256; j++) { const lat = Math.PI * (0.5 - j / 256); for (let i = 0; i < 512; i++) { const lon = 2 * Math.PI * i / 512;
+      const x = Math.cos(lat) * Math.cos(lon), y = Math.sin(lat), z = Math.cos(lat) * Math.sin(lon);
+      const c = fbm(x * 2.5 + 3, y * 4, z * 2.5, 5), a = Math.max(0, Math.min(1, (c - 0.57) * 3)), k = 4 * (j * 512 + i);
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = 175 * a; } }
+    x2.putImageData(img, 0, 0); }
+  const ct = new THREE.CanvasTexture(cc); ct.colorSpace = THREE.SRGBColorSpace;
+  const clouds = new THREE.Mesh(new THREE.SphereGeometry(1.012, 96, 64), new THREE.MeshStandardMaterial({ map: ct, transparent: true, depthWrite: false, roughness: 1 }));
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(1.1, 64, 48), new THREE.ShaderMaterial({
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide,
+    uniforms: { L: { value: sunLight.position.clone().normalize() } },
+    vertexShader: `varying vec3 vN; void main(){ vN = normalize(mat3(modelMatrix)*normal); gl_Position = projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }`,
+    fragmentShader: `uniform vec3 L; varying vec3 vN; void main(){ float rim = pow(1.0 - abs(vN.z), 2.2); float day = smoothstep(-0.3, 0.6, dot(vN, L)); gl_FragColor = vec4(vec3(0.38,0.62,1.0) * rim * day * 1.3, 1.0); }`,
+  }));
+  spin.add(earth, clouds); g.add(atmo);
+  // จุด "you": ตำแหน่งบนพื้นผิว (lat, lon) ตามแบบ uv ของทรงกลม three.js
+  const ll = (lat, lon) => { const u = (lon + 180) / 360, v = (90 - lat) / 180; return V(-Math.cos(u * 2 * Math.PI) * Math.sin(v * Math.PI), Math.cos(v * Math.PI), Math.sin(u * 2 * Math.PI) * Math.sin(v * Math.PI)); };
+  const you = new THREE.Object3D(); you.position.copy(ll(13.75, 100.5)).multiplyScalar(1.01); earth.add(you);
+  // หันจุดนี้มาทางผู้ชม แล้วแกว่งไปมาช้า ๆ (ไม่หมุนหนีหลังโลก)
+  const face = -Math.atan2(you.position.x, you.position.z);
+  const wp = new THREE.Vector3();
+  objs.earth = { g, base: 1.12, tick(t) { earth.rotation.y = face + 0.35 + Math.sin(t * 0.12) * 0.55; clouds.rotation.y = earth.rotation.y + t * 0.01; },
+    labels: [{ text: "you", at: () => { you.getWorldPosition(wp); return wp.z > g.position.z + 0.2 * g.scale.x ? wp : null; } }] };
+}
+
+// ---------- 3. ระบบสุริยะ ----------
+{
+  const g = new THREE.Group(), disc = new THREE.Group(); g.add(disc); disc.rotation.x = 1.12;
+  disc.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 32, 24), new THREE.MeshBasicMaterial({ color: 0xffe6b8 })), glowSprite(0xffc27a, 0.55, 0.9));
+  const P = [[0.16, 0xb9b2a6, 0.012], [0.24, 0xe8cfa0, 0.018], [0.32, 0x8fb0db, 0.02], [0.4, 0xd97a55, 0.015], [0.6, 0xd9b48a, 0.045], [0.75, 0xe3cc96, 0.038], [0.88, 0x9fd0db, 0.028], [1.0, 0x6f8fe0, 0.027]];
+  const planets = [];
+  P.forEach(([r, col, s], i) => {
+    const pts = []; for (let k = 0; k <= 128; k++) { const a = k / 128 * Math.PI * 2; pts.push(V(Math.cos(a) * r, Math.sin(a) * r, 0)); }
+    disc.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x3a4150 })));
+    const m = new THREE.Mesh(new THREE.SphereGeometry(s, 16, 12), new THREE.MeshStandardMaterial({ color: col, roughness: 0.8, emissive: col, emissiveIntensity: 0.25 }));
+    if (i === 5) { const ring = new THREE.Mesh(new THREE.RingGeometry(s * 1.4, s * 2.2, 32), new THREE.MeshBasicMaterial({ color: 0xcdb98c, transparent: true, opacity: 0.6, side: THREE.DoubleSide })); ring.rotation.x = 0.4; m.add(ring); }
+    disc.add(m); planets.push({ m, r, w: 0.9 / Math.pow(r, 1.5), a0: rnd() * 6.28 });
+  });
+  { const pos = [], col = []; for (let i = 0; i < 1500; i++) { const a = rnd() * 6.28, r = 0.48 + gauss() * 0.025; pos.push(Math.cos(a) * r, Math.sin(a) * r, gauss() * 0.01); const b = 0.25 + rnd() * 0.3; col.push(b, b * 0.92, b * 0.8); } disc.add(points(pos, col, 1.6)); }
+  const wp = new THREE.Vector3();
+  objs.solar = { g, base: 1.05, tick(t) { planets.forEach((p) => { const a = p.a0 + t * p.w * 0.25; p.m.position.set(Math.cos(a) * p.r, Math.sin(a) * p.r, 0); }); disc.rotation.z = t * 0.01; },
+    labels: [{ text: "Earth", at: () => planets[2].m.getWorldPosition(wp) }] };
+}
+
+// ---------- 4. Proxima Centauri ----------
+{
+  const g = new THREE.Group();
+  const star = new THREE.Mesh(new THREE.SphereGeometry(0.62, 96, 64), new THREE.ShaderMaterial({
+    uniforms: { t: { value: 0 } },
+    vertexShader: `varying vec3 vP; varying vec3 vN; void main(){ vP = position; vN = normalize(normalMatrix*normal); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `
+      uniform float t; varying vec3 vP; varying vec3 vN;
+      float h(vec3 p){ return fract(sin(dot(p, vec3(127.1,311.7,74.7)))*43758.5453); }
+      float n(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+                   mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+      float fbm(vec3 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p*=2.03; a*=.5; } return s; }
+      void main(){
+        vec3 p = normalize(vP);
+        float g = fbm(p*7. + vec3(0., t*.05, t*.03));
+        float spot = smoothstep(.62,.72, fbm(p*2.2 + 9.));
+        float limb = pow(max(vN.z, 0.), .45);
+        vec3 c = mix(vec3(.55,.12,.03), vec3(1.,.42,.14), g);
+        c = mix(c, vec3(.32,.06,.02), spot*.7);
+        c = pow(c * (.35 + .9*limb), vec3(2.2)) * 1.6; gl_FragColor = vec4(c, 1.);
+      }`,
+  }));
+  g.add(glowSprite(0xff5a20, 2.0, 0.35), star);
+  const orbit = new THREE.Group(); orbit.rotation.x = 1.25; orbit.rotation.y = -0.25; g.add(orbit);
+  { const pts = []; for (let k = 0; k <= 160; k++) { const a = k / 160 * 6.28; pts.push(V(Math.cos(a), Math.sin(a), 0)); }
+    orbit.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x8a8276, transparent: true, opacity: 0.5 }))); }
+  const pb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 24, 16), new THREE.MeshStandardMaterial({ color: 0xa89f92, roughness: 0.9 }));
+  orbit.add(pb);
+  const wp = new THREE.Vector3();
+  objs.proxima = { g, base: 1.15, tick(t) { star.material.uniforms.t.value = t; star.rotation.y = t * 0.05; const a = t * 0.35 + 2.2; pb.position.set(Math.cos(a), Math.sin(a), 0);
+      pb.getWorldPosition(wp); pb.visible = !(wp.z < g.position.z && Math.hypot(wp.x - g.position.x, wp.y - g.position.y) < 0.62 * g.scale.x); },
+    labels: [{ text: "Proxima b", cls: "dim", at: () => pb.visible ? pb.getWorldPosition(wp) : null }] };
+}
+
+// ---------- 5. ทางช้างเผือก ----------
+{
+  const g = new THREE.Group(), disc = new THREE.Group(); g.add(disc); disc.rotation.x = 1.0; disc.rotation.z = 0.3;
+  const ARMS = [0, Math.PI, Math.PI / 2, Math.PI * 1.5];
+  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const fade = (r) => 1 - sstep(0.5, 1.35, r), inner = (r) => 0.18 + 0.82 * sstep(0.06, 0.4, r);
+  const warm = C("#ffdcae"), cool = C("#b9ccff"), white = C("#f4f1ff"), pink = C("#ff7fa6");
+  const pos = [], col = [];
+  for (let i = 0; i < 26000; i++) {
+    const major = rnd() < 0.72, arm = major ? ARMS[(rnd() * 2) | 0] : ARMS[2 + ((rnd() * 2) | 0)];
+    let r; do r = 0.08 + -Math.log(1 - rnd()) * 0.42; while (r > 1.5);
+    const th = arm + Math.log(r / 0.06) / 0.24 + gauss() * (0.035 + r * 0.03) / r, rr = r + gauss() * 0.02;
+    pos.push(Math.cos(th) * rr, Math.sin(th) * rr, gauss() * 0.012);
+    const c = warm.clone().lerp(rnd() < 0.5 ? cool : white, Math.min(1, r * 1.6)); if (rnd() < 0.025 && r > 0.25) c.copy(pink);
+    const b = 0.2 * (0.35 + rnd() * 0.65) * fade(r) * inner(r); col.push(c.r * b, c.g * b, c.b * b);
+  }
+  for (let i = 0; i < 3000; i++) { const r = Math.abs(gauss()) * 0.12, a = rnd() * 6.28; pos.push(Math.cos(a) * r, Math.sin(a) * r * 0.8, gauss() * 0.04); const b = 0.07 + rnd() * 0.08; col.push(b, b * 0.85, b * 0.66); }
+  disc.add(points(pos, col, 1.6), glowSprite(0xffd9a8, 0.4, 0.14));
+  objs.milky = { g, base: 0.95, tick(t) { disc.rotation.z = 0.3 + t * 0.02; }, labels: [] };
+}
+
+// ---------- 6. Laniakea: เส้นสายการไหลของดาราจักรเข้าหาจุดดึงดูดใหญ่ ----------
+// แบบเดียวกับแผนที่ของ Tully และคณะ (2014): เส้นไหลสีขาวฟ้ารวมเป็นลำ ไหลเข้าแอ่งเดียว ขอบเขตสีส้ม
+{
+  const g = new THREE.Group(), A = V(0.12, -0.06, 0);
+  // สนามการไหล: ดึงเข้าหาจุดดึงดูด + วนเล็กน้อย + คลื่นให้เส้นคดเคี้ยวรวมเป็นลำ
+  const field = (p) => {
+    const d = A.clone().sub(p), r = d.length(); d.normalize();
+    const sw = V(-d.y, d.x, 0).multiplyScalar(0.45 * Math.sin(3 * Math.atan2(p.y - A.y, p.x - A.x)));
+    const wob = V(Math.sin(p.y * 7 + 1.3), Math.sin(p.x * 6 - 0.7), Math.sin((p.x + p.y) * 5) * 0.6).multiplyScalar(0.25 * Math.min(1, r));
+    return d.add(sw).add(wob).normalize();
+  };
+  const edgeR = (a) => 1.0 * (1 + 0.13 * Math.sin(3 * a + 0.4) + 0.07 * Math.cos(5 * a - 1) + 0.05 * Math.sin(7 * a + 2));
+  const LP = [], LU = [], LS = [], DP = [], DC = [];
+  const lines = 170;
+  for (let k = 0; k < lines; k++) {
+    const a = rnd() * 6.28, rr = edgeR(a) * (0.55 + 0.45 * Math.sqrt(rnd()));
+    let p = V(Math.cos(a) * rr + A.x * 0.5, Math.sin(a) * rr * 0.78 + A.y * 0.5, gauss() * 0.15);
+    const path = [p.clone()], sd = rnd();
+    for (let s = 0; s < 140; s++) { const v = field(p); p = p.clone().add(v.multiplyScalar(0.018)); p.z *= 0.97; path.push(p); if (p.distanceTo(A) < 0.07) break; }
+    const n = path.length - 1;
+    for (let s = 0; s < n; s++) { LP.push(path[s].x, path[s].y, path[s].z, path[s + 1].x, path[s + 1].y, path[s + 1].z); LU.push(s / n, (s + 1) / n); LS.push(sd, sd); }
+    // ดาราจักรตามเส้น
+    for (let s = 0; s < n; s += 3) { if (rnd() < 0.6) { const q = path[s]; DP.push(q.x + gauss() * 0.01, q.y + gauss() * 0.01, q.z); const c = C("#b8c8f0").lerp(C("#ffe4c0"), rnd() * 0.5), b = 0.25 + rnd() * 0.45; DC.push(c.r * b, c.g * b, c.b * b); } }
+  }
+  const lg = new THREE.BufferGeometry();
+  lg.setAttribute("position", new THREE.Float32BufferAttribute(LP, 3));
+  lg.setAttribute("u", new THREE.Float32BufferAttribute(LU, 1));
+  lg.setAttribute("sd", new THREE.Float32BufferAttribute(LS, 1));
+  const lmat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
+    vertexShader: `attribute float u; attribute float sd; varying float vU; varying float vS; void main(){ vU = u; vS = sd; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `uniform float t; varying float vU; varying float vS;
+      void main(){
+        float base = .05 + .13 * vU;                                   // ยิ่งใกล้ใจกลาง ยิ่งเส้นหนาแน่นสว่าง
+        float pulse = smoothstep(.86, 1., fract(vU * 2.5 - t * .18 + vS)); // แสงวิ่งไปตามเส้น = ทิศการไหล
+        float a = (base + pulse * .32) * smoothstep(0., .12, vU) * (1. - .75 * smoothstep(.7, 1., vU));
+        vec3 c = mix(vec3(.55,.68,.95), vec3(1.,.93,.82), vU);
+        c = pow(c, vec3(2.2));
+        gl_FragColor = vec4(c * a, 1.);
+      }`,
+  });
+  g.add(new THREE.LineSegments(lg, lmat), points(DP, DC, 1.7));
+  // ขอบเขตของ Laniakea: จุดเส้นประสีส้ม
+  { const pos = [], col = []; const c = C("#e3a15c");
+    for (let i = 0; i < 260; i++) { const a = i / 260 * 6.28, r = edgeR(a) * 1.03; pos.push(Math.cos(a) * r + A.x * 0.5, Math.sin(a) * r * 0.78 + A.y * 0.5, 0); col.push(c.r * 0.35, c.g * 0.35, c.b * 0.35); }
+    g.add(points(pos, col, 2.2)); }
+  { const s1 = glowSprite(0xffd2a0, 0.3, 0.35); s1.position.copy(A); g.add(s1); }
+  const mw = V(-0.62, 0.38, 0);
+  { const s2 = glowSprite(0x8fb0db, 0.07, 1); s2.position.copy(mw); g.add(s2); }
+  g.rotation.x = 0.25;
+  const wp = new THREE.Vector3();
+  objs.lani = { g, base: 0.95, tick(t) { lmat.uniforms.t.value = t; g.rotation.z = Math.sin(t * 0.05) * 0.05; },
+    labels: [{ text: "Milky Way", at: () => wp.copy(mw).applyMatrix4(g.matrixWorld) }, { text: "Great Attractor", cls: "dim", at: () => wp.copy(A).applyMatrix4(g.matrixWorld) }] };
+}
+
+// ---------- ผูกกับหน้าเว็บ ----------
+const steps = [...document.querySelectorAll(".orb")].map((orb) => {
+  const o = objs[orb.dataset.k];
+  const cv = document.createElement("canvas"); orb.appendChild(cv);
+  const lbs = o.labels.map((L) => { const el = document.createElement("span"); el.className = "mk " + (L.cls || ""); el.textContent = L.text; orb.appendChild(el); return { L, el }; });
+  return { orb, o, cv, ctx: cv.getContext("2d"), lbs };
+});
+for (const s of steps) scene.add(s.o.g);
+const track = document.getElementById("track"), pin = document.getElementById("pin"), fill = document.getElementById("fill");
+const wide = () => innerWidth > 760 && !reduced;
+let dist = 0, B = 1;
+function layout() {
+  B = steps[0].orb.offsetWidth * 1.8;                 // ขนาดผืนภาพ (พิกเซลหน้าจอ)
+  renderer.setSize(B, B, false); composer.setSize(B, B);
+  cam.left = -B / 2; cam.right = B / 2; cam.top = B / 2; cam.bottom = -B / 2; cam.updateProjectionMatrix();
+  for (const s of steps) { s.cv.width = s.cv.height = Math.round(B * DPR); }
+  dist = wide() ? Math.max(0, track.scrollWidth - innerWidth) : 0;
+  pin.style.height = wide() ? (innerHeight + dist) + "px" : "auto";
+}
+addEventListener("resize", layout); layout();
+
+let mx = 0, my = 0, tx = 0, ty = 0;
+addEventListener("pointermove", (e) => { tx = e.clientX / innerWidth - 0.5; ty = e.clientY / innerHeight - 0.5; });
+const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+let pS = 0, prev = performance.now(), frames = 0, last = prev;
+function frame(now) {
+  const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
+  const t = reduced ? 8 : now / 1000;
+  mx += (tx - mx) * 0.06; my += (ty - my) * 0.06;
+  // เลื่อนแนวตั้ง → แถบแนวนอน: ตามแบบหน่วง (เหมือน scrub) ไม่กระตุกตามล้อเมาส์ทีละขั้น
+  if (wide()) {
+    const top = pin.getBoundingClientRect().top, pT = Math.min(1, Math.max(0, -top / Math.max(1, dist)));
+    pS += (pT - pS) * Math.min(1, dt * 9);
+    if (Math.abs(pT - pS) < 1e-4) pS = pT;
+    track.style.transform = `translate3d(${(-pS * dist).toFixed(2)}px,0,0)`; fill.style.transform = `scaleX(${pS})`;
+  }
+  const W = innerWidth, H = innerHeight;
+  for (const s of steps) {
+    const r = s.orb.getBoundingClientRect();
+    const vis = r.right > -r.width * 0.4 && r.left < W + r.width * 0.4 && r.bottom > -r.height * 0.4 && r.top < H + r.height * 0.4;
+    if (!vis) { s.lbs.forEach((x) => (x.el.style.opacity = 0)); continue; }
+    for (const q of steps) q.o.g.visible = q === s;
+    // กล้องถอยออก: เพิ่งเข้าจอ = ใหญ่ 2.4 เท่า แล้วหดเหลือขนาดจริง (นุ่ม ไม่มีขอบตัด เพราะผืนจางเป็นวงกลม)
+    const enter = wide() ? sst(W * 1.0, W * 0.7, r.left) : sst(H, H * 0.6, r.top);
+    const zoom = 1 + 1.4 * (1 - enter);
+    const g = s.o.g;
+    g.position.set(0, 0, 0);
+    g.scale.setScalar((r.width / 2) * s.o.base * zoom * 0.82);
+    g.rotation.y = mx * 0.5; g.rotation.x = (s.o === objs.you ? 0.12 : s.o === objs.lani ? 0.25 : 0) + my * 0.35;
+    s.o.tick(t);
+    scene.updateMatrixWorld();
+    composer.render();
+    s.ctx.clearRect(0, 0, s.cv.width, s.cv.height);
+    s.ctx.drawImage(renderer.domElement, 0, 0, s.cv.width, s.cv.height);
+    // ป้าย: ตำแหน่งในช่อง (พิกัดกล้องตั้งฉาก → พิกเซลในช่อง)
+    for (const { L, el } of s.lbs) {
+      const p = L.at();
+      const inBox = p && Math.abs(p.x) < r.width * 0.75 && Math.abs(p.y) < r.height * 0.75;
+      el.style.opacity = inBox ? 1 : 0;
+      if (inBox) el.style.transform = `translate(${(r.width / 2 + p.x + 8).toFixed(1)}px,${(r.height / 2 - p.y - 9).toFixed(1)}px)`;
+    }
+  }
+  frames++; if (now - last > 500) { document.getElementById("fps").textContent = Math.round(frames * 1000 / (now - last)) + " fps"; frames = 0; last = now; }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
