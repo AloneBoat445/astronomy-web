@@ -21,6 +21,8 @@ export function parseApod(json) {
     // ภาพความละเอียดสูง (มีเฉพาะวันที่เป็นรูป)
     hd: mediaType === "image" ? str(json.hdurl) || null : null,
     credit: str(json.copyright).replace(/\s+/g, " ") || "NASA",
+    // มีเจ้าของลิขสิทธิ์ (ไม่ใช่ภาพของ NASA) → ไม่แสดงภาพบนเว็บเรา ให้ลิงก์ไปดูที่ APOD แทน
+    copyrighted: Boolean(str(json.copyright).trim()),
     // ตัดข้อความ "Tomorrow's picture: ..." ที่ติดมาท้ายคำอธิบาย
     explanation: str(json.explanation).replace(/\s*Tomorrow's picture:.*$/s, "").trim(),
   };

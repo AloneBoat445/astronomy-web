@@ -7,6 +7,7 @@ fly through a 3D map of the Solar System and nearby stars.
 
 **Live site:** https://astronomy-web.boatkonlor445.workers.dev/
 
+> Designed and built by **AloneBoat445**, the sole owner of this project.
 > © 2026 AloneBoat445. All rights reserved. See [LICENSE](LICENSE). This is not open source.
 
 ---
@@ -26,7 +27,7 @@ fly through a 3D map of the Solar System and nearby stars.
 - [Deploying](#deploying)
 - [Accessibility and performance](#accessibility-and-performance)
 - [Credits](#credits)
-- [License](#license)
+- [Author and license](#author-and-license)
 
 ---
 
@@ -71,8 +72,8 @@ In short, the direction is called **Starlight and disc**:
 - **Never used:** glass blur, gradient text, neon glow, fade-up on every section, bounce, endless loops
   (the black hole itself is the one exception).
 
-The design was made with the genjutsu `paint` pipeline: brainstorm, two theses validated in a preview
-room, a design system, then the build and an audit.
+The design was explored as browser mockups, narrowed to one direction, written down as a design
+system, then built and audited against it.
 
 ---
 
@@ -222,7 +223,7 @@ write hex colours in page styles: the style check test will fail.
 npm test
 ```
 
-Vitest runs about 335 tests: orbital maths, data parsers, map layers, quality tiers, the game, the
+Vitest runs more than 540 tests: orbital maths, data parsers, map layers, quality tiers, the game, the
 starfield and drawn-object generators, and a **style check** (`tests/style.test.js`) that fails if a
 page uses a banned pattern: an old colour, a hex value outside the theme, ALL-CAPS labels, gradient
 text, or "→" in visible text.
@@ -258,7 +259,8 @@ on a feature branch and reaches `main` through a pull request.
 
 ## Credits
 
-- **Data:** NASA Open APIs (APOD, NeoWs), NASA/JPL Solar System Dynamics, the NASA Exoplanet Archive
+- **Data:** NASA Open APIs (APOD, NeoWs; when an APOD picture has a copyright owner, the site shows
+  only the owner's name and a link to NASA's page, not the picture itself), NASA/JPL Solar System Dynamics, the NASA Exoplanet Archive
   (Caltech/IPAC; this research has made use of the NASA Exoplanet Archive), Launch Library 2 by
   The Space Devs.
 - **Images and animations:** original illustrations made for this site, simplified and not to scale.
@@ -271,7 +273,10 @@ The full list is on the site at `/credits`.
 
 ---
 
-## License
+## Author and license
+
+Astronomy Web is designed, written and maintained by **AloneBoat445**
+([github.com/AloneBoat445](https://github.com/AloneBoat445)), who is its only owner.
 
 © 2026 AloneBoat445. **All rights reserved.**
 

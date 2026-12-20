@@ -20,6 +20,7 @@ describe("parseApod", () => {
       url: "https://apod.nasa.gov/apod/image/2410/test_small.jpg",
       hd: "https://apod.nasa.gov/apod/image/2410/test_big.jpg",
       credit: "NASA",
+      copyrighted: false,
       explanation: "Fixture text for an image day.",
     });
   });
@@ -32,6 +33,11 @@ describe("parseApod", () => {
 
   it("parseApod uses copyright as credit", () => {
     expect(parseApod(apodVideo).credit).toBe("Jane Doe");
+  });
+
+  it("parseApod flags media that has a copyright owner", () => {
+    expect(parseApod(apodVideo).copyrighted).toBe(true);
+    expect(parseApod(apodImage).copyrighted).toBe(false);
   });
 
   it("parseApod throws on missing url", () => {

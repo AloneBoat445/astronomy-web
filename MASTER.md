@@ -1,7 +1,7 @@
 # Astronomy Web — design system (MASTER)
 
 Single source of truth for the redesign. Every implementation decision references this file.
-Validated in the genjutsu room on 2026-12-14 (identity A "Starlight and disc", interaction thesis, system).
+Validated in browser mockups on 2026-12-14 (identity A "Starlight and disc", interaction thesis, system).
 
 ## Visual thesis
 

@@ -8,13 +8,21 @@ const isFile = ok && /\.(mp4|webm)(\?|$)/i.test(apod.url);
 // ลิงก์หน้า APOD ต้นฉบับ เช่น 2024-10-04 -> ap241004.html
 const m = ok ? /^\d{2}(\d{2})-(\d{2})-(\d{2})$/.exec(apod.date) : null;
 const source = m ? `https://apod.nasa.gov/apod/ap${m[1]}${m[2]}${m[3]}.html` : "https://apod.nasa.gov/";
+// ภาพ/วิดีโอที่มีเจ้าของลิขสิทธิ์: แสดงแค่ชื่อเจ้าของ + ลิงก์ ไม่ฝังสื่อบนเว็บเรา
+const own = ok && apod.copyrighted !== false && apod.credit !== "NASA";
 const short = ok && apod.explanation.length > 320 ? apod.explanation.slice(0, 320).trimEnd() + "…" : apod?.explanation;
 ---
 <article class="card apod">
   {ok ? (
     <>
       <div class="media">
-        {apod.mediaType === "image" && (
+        {own && (
+          <div class="owned">
+            <p>Today's picture belongs to {apod.credit}, so it is shown on NASA's site, not here.</p>
+            <a class="btn" href={source} rel="noopener">See it on NASA APOD</a>
+          </div>
+        )}
+        {!own && apod.mediaType === "image" && (
           <img
             src={apod.url}
             srcset={apod.hd ? `${apod.url} 960w, ${apod.hd} 2048w` : undefined}
@@ -23,13 +31,13 @@ const short = ok && apod.explanation.length > 320 ? apod.explanation.slice(0, 32
             loading="lazy"
           />
         )}
-        {apod.mediaType === "video" && isEmbed && (
+        {!own && apod.mediaType === "video" && isEmbed && (
           <iframe src={apod.url} title={apod.title} loading="lazy" allowfullscreen></iframe>
         )}
-        {apod.mediaType === "video" && isFile && (
+        {!own && apod.mediaType === "video" && isFile && (
           <video src={apod.url} controls muted loop playsinline preload="metadata"></video>
         )}
-        {apod.mediaType === "video" && !isEmbed && !isFile && (
+        {!own && apod.mediaType === "video" && !isEmbed && !isFile && (
           <a class="btn" href={apod.url} rel="noopener">Watch today's video</a>
         )}
       </div>
@@ -37,7 +45,7 @@ const short = ok && apod.explanation.length > 320 ? apod.explanation.slice(0, 32
         <span class="tag">Fact of the day · {apod.date}</span>
         <h2>{apod.title}</h2>
         <p class="muted">{short}</p>
-        <p class="credit">Credit: {apod.credit} · <a href={source} rel="noopener">NASA APOD</a></p>
+        <p class="credit">{own ? "©" : "Credit:"} {apod.credit} · <a href={source} rel="noopener">NASA APOD</a></p>
       </div>
     </>
   ) : (
@@ -56,6 +64,8 @@ const short = ok && apod.explanation.length > 320 ? apod.explanation.slice(0, 32
   .apod { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
   .media { background: var(--void); min-height: 260px; display: grid; place-items: center; }
   .media img, .media video { width: 100%; height: 100%; object-fit: cover; }
+  .owned { padding: 1.6rem; display: grid; gap: 1rem; justify-items: start; color: var(--dust); }
+  .owned p { margin: 0; max-width: 32em; }
   .media iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; }
   .body { padding: 1.6rem; }
   .body h2 { margin: .6rem 0; font-size: 1.6rem; }
