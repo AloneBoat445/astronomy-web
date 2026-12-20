@@ -16,7 +16,13 @@ const deg = (r) => (r * 180) / Math.PI;
 const UP = new THREE.Vector3(0, 1, 0);
 const fromUp = (rig) => deg(rig.camera.position.clone().sub(rig.controls.target).normalize().angleTo(UP));
 const polar = (rig) => rig.camera.position.clone().sub(rig.controls.target).normalize().angleTo(new THREE.Vector3(AXIS.x, AXIS.y, AXIS.z));
-const galRig = () => createRig(fakeCanvas(), renderer, "galaxy", undefined, { axis: AXIS, maxPolar: GAL_MAX_POLAR });
+const galRig = () => createRig(fakeCanvas(), renderer, "galaxy", undefined, { axis: AXIS, maxPolar: GAL_MAX_POLAR, upIsAxis: true });
+const AX = new THREE.Vector3(AXIS.x, AXIS.y, AXIS.z).normalize();
+// ทิศที่ห่างแกนดาราจักร a เรเดียน (เอียงไปทาง v ใด ๆ ที่ตั้งฉากแกน)
+const atPolar = (a) => {
+  const side = new THREE.Vector3(1, 0, 0).sub(AX.clone().multiplyScalar(AX.x)).normalize();
+  return AX.clone().multiplyScalar(Math.cos(a)).add(side.multiplyScalar(Math.sin(a)));
+};
 
 describe("rig", () => {
   it("keeps the default polar range and world up without options", () => {
@@ -25,11 +31,42 @@ describe("rig", () => {
     expect(r.controls.maxPolarAngle).toBeCloseTo(Math.PI - 0.15, 12);
     expect(r.camera.up.y).toBe(1);
   });
-  it("galaxy: orbits the galactic pole with the polar range capped at GAL_MAX_POLAR", () => {
+  it("galaxy: GAL_MAX_POLAR is π − 0.15 (orbit all the way round)", () => {
+    expect(GAL_MAX_POLAR).toBeCloseTo(Math.PI - 0.15, 12);
+  });
+  it("galaxy: orbits the galactic pole with camera.up = the axis (screen top = galactic north)", () => {
     const r = galRig();
     expect(r.controls.minPolarAngle).toBe(0.15);
     expect(r.controls.maxPolarAngle).toBe(GAL_MAX_POLAR);
-    expect(r.camera.up.y).toBe(1); // ภาพไม่เอียง
+    expect(r.camera.up.distanceTo(AX)).toBeLessThan(1e-12);
+  });
+  it("galaxy: a pose at polar π − 0.2 (from below) is kept and up stays the axis", () => {
+    const r = galRig();
+    r.place({ x: 0, y: 0, z: 0 }, 1e5, atPolar(Math.PI - 0.2));
+    r.rest(100, 1e6, false);
+    for (let i = 0; i < 120; i++) r.track(new THREE.Vector3(), 1 / 60);
+    expect(polar(r)).toBeGreaterThan(2.9);
+    expect(r.camera.up.distanceTo(AX)).toBeLessThan(1e-12);
+  });
+  it("galaxy: edge-on (polar 90°) keeps the disc level: screen right lies in the disc plane", () => {
+    const r = galRig();
+    r.place({ x: 0, y: 0, z: 0 }, 1e5, atPolar(Math.PI / 2));
+    r.rest(100, 1e6, false);
+    r.track(new THREE.Vector3(), 1 / 60);
+    r.camera.updateMatrixWorld();
+    const right = new THREE.Vector3().setFromMatrixColumn(r.camera.matrixWorld, 0);
+    expect(Math.abs(right.dot(AX))).toBeLessThan(1e-9); // ขอบจอล่าง/บนขนานดิสก์
+  });
+  it("setUp(v) changes camera.up for a warp; setUp(null) puts back the rig's own up", () => {
+    const r = galRig();
+    r.setUp({ x: 0, y: 1, z: 0 });
+    expect(r.camera.up.y).toBeCloseTo(1, 12);
+    r.setUp(null);
+    expect(r.camera.up.distanceTo(AX)).toBeLessThan(1e-12);
+    const s = createRig(fakeCanvas(), renderer, "stars");
+    s.setUp(AX);
+    s.setUp(null);
+    expect(s.camera.up.y).toBe(1);
   });
   it("galaxy: an arrival at galView(30) is not moved when the controls take over", () => {
     const r = galRig();
@@ -40,24 +77,27 @@ describe("rig", () => {
     r.track(new THREE.Vector3(), 1 / 60);
     expect(r.camera.position.distanceTo(before)).toBeLessThan(1e-6 * 1e5);
   });
-  it("galaxy: idle spin stays 30° off the pole and ≥ 14° from the ecliptic pole", () => {
-    const r = galRig();
-    r.place({ x: 0, y: 0, z: 0 }, 1e5, galView(30));
-    r.rest(100, 1e6, true);
-    let min = 180;
-    for (let i = 0; i < 200 * 30; i++) {
-      r.track(new THREE.Vector3(), 1 / 30);
-      min = Math.min(min, fromUp(r));
-      expect(deg(polar(r))).toBeCloseTo(30, 6);
+  it("galaxy: idle spin never comes within 0.15 rad of either galactic pole", () => {
+    for (const a of [0.15, Math.PI / 6, Math.PI / 2, Math.PI - 0.15]) {
+      const r = galRig();
+      r.place({ x: 0, y: 0, z: 0 }, 1e5, atPolar(a));
+      r.rest(100, 1e6, true);
+      for (let i = 0; i < 200 * 30; i += 7) {
+        r.track(new THREE.Vector3(), 7 / 30);
+        const p = polar(r);
+        expect(p).toBeGreaterThanOrEqual(0.15 - 1e-9);
+        expect(p).toBeLessThanOrEqual(Math.PI - 0.15 + 1e-9);
+        expect(p).toBeCloseTo(a, 6); // หมุนรอบแกนเท่านั้น
+      }
     }
-    expect(min).toBeGreaterThanOrEqual(14);
   });
-  it("galaxy: a drag towards the ecliptic pole is clamped clear of it", () => {
+  it("galaxy: placed straight over the ecliptic pole, the view does not spin (up = axis)", () => {
     const r = galRig();
-    r.place({ x: 0, y: 0, z: 0 }, 1e5, { x: 0, y: 1, z: 1e-9 }); // ตรงขั้วเหนือ ecliptic
+    r.place({ x: 0, y: 0, z: 0 }, 1e5, { x: 0, y: 1, z: 1e-9 }); // ตรงขั้วเหนือ ecliptic (ห่างแกนดาราจักร ~60°)
     r.rest(100, 1e6, false);
     for (let i = 0; i < 300; i++) r.track(new THREE.Vector3(), 1 / 60);
-    expect(polar(r)).toBeLessThanOrEqual(GAL_MAX_POLAR + 1e-9);
-    expect(fromUp(r)).toBeGreaterThanOrEqual(14);
+    expect(polar(r)).toBeCloseTo(UP.angleTo(AX), 6); // ไม่ถูกบีบ
+    expect(fromUp(r)).toBeLessThan(1e-3 + 0.01);
+    expect(r.camera.up.distanceTo(AX)).toBeLessThan(1e-12);
   });
 });

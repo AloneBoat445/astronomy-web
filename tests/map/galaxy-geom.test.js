@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView, GAL_MAX_POLAR, ovPoints, edgeFade, innerDim, richDisc, dustLanes, haze, toLinear } from "../../src/map/galaxy-geom.js";
+import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView, GAL_SIDE, GAL_MAX_POLAR, ovPoints, edgeFade, innerDim, richDisc, dustLanes, haze, toLinear } from "../../src/map/galaxy-geom.js";
 import { toWorld } from "../../src/map/frame.js";
 import { armAngle } from "../../src/lib/sky.js";
 import { CENTRE, galToXyz } from "../../src/map/galaxy.js";
+import { GALAXY_DESTS } from "../../src/map/search.js";
 
 const gap = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
 const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
@@ -111,17 +112,43 @@ describe("galView", () => {
       if (tilt) expect(dot(d, X)).toBeLessThan(0); // ฝั่งดวงอาทิตย์ (ตรงข้ามใจกลาง)
     }
     expect(galView()).toEqual(galView(30));
+    expect(galView(30, 0)).toEqual(galView(30));
+  });
+  it("side turns the lean round the pole: GAL_SIDE (90°) leans to −Y, the Magellanic Clouds' side", () => {
+    const [, Y] = galBasis().map(toWorld);
+    const d = galView(30, GAL_SIDE);
+    expect(GAL_SIDE).toBe(90);
+    expect((Math.acos(dot(d, Z)) * 180) / Math.PI).toBeCloseTo(30, 9);
+    expect(dot(d, Y)).toBeCloseTo(-0.5, 9);
+    expect(dot(d, X)).toBeCloseTo(0, 9);
+  });
+  it("with screen up = galactic north, GAL_SIDE puts both Clouds below the centre and the Sun level with it", () => {
+    const d = galView(30, GAL_SIDE);
+    const f = { x: -d.x, y: -d.y, z: -d.z };
+    const cr = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+    const r0 = cr(f, Z), l = Math.hypot(r0.x, r0.y, r0.z), r = { x: r0.x / l, y: r0.y / l, z: r0.z / l };
+    const u = cr(r, f);
+    const C = toWorld(CENTRE);
+    const rel = (p) => { const w = toWorld(p); return { x: w.x - C.x, y: w.y - C.y, z: w.z - C.z }; };
+    for (const id of ["lmc", "smc"]) {
+      const q = rel(GALAXY_DESTS.find((x) => x.id === id).pos);
+      expect(dot(q, u)).toBeLessThan(-100000); // ใต้ดิสก์บนจอ
+      expect(Math.abs(dot(q, r))).toBeLessThan(Math.abs(dot(q, u)) / 2); // ไม่ไปชิดขอบข้าง
+    }
+    const sun = rel({ x: 0, y: 0, z: 0 });
+    expect(Math.abs(dot(sun, u))).toBeLessThan(2000);
+    expect(dot(sun, r)).toBeLessThan(0); // ดวงอาทิตย์อยู่ซ้ายใจกลาง (เหมือนภาพเดิม)
   });
 });
 
 describe("GAL_MAX_POLAR", () => {
   const deg = (r) => (r * 180) / Math.PI;
   const Z = toWorld(galBasis()[2]);
-  it("keeps the galaxy camera at least 14° from the ecliptic poles (no lookAt roll)", () => {
+  it("is π − 0.15: the galaxy can be orbited edge-on and from below (up = galactic pole, so no ecliptic-pole limit)", () => {
     const fromUp = deg(Math.acos(Z.y)); // ขั้วดาราจักร ห่างแกนขึ้นของโลก ~60.2°
     expect(fromUp).toBeCloseTo(60.19, 1);
-    expect(fromUp - deg(GAL_MAX_POLAR)).toBeGreaterThanOrEqual(14);
-    expect(GAL_MAX_POLAR).toBeCloseTo(0.8, 12);
+    expect(GAL_MAX_POLAR).toBeCloseTo(Math.PI - 0.15, 12);
+    expect(GAL_MAX_POLAR).toBeGreaterThan(Math.PI / 2); // ผ่านด้านข้างดิสก์ไปด้านล่างได้
   });
   it("lets every galaxy arrival (30° off the pole) rest inside the range with room to spare", () => {
     const d = galView(30);

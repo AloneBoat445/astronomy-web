@@ -92,11 +92,13 @@ export function sStarPos(o, t, out) {
 export const BH_AZ0 = 0.55; // มุมเริ่ม
 export const BH_SPIN = 0.01; // หมุนช้า ๆ (เรเดียน/วินาที)
 export const BH_FOCAL = 2.2;
-const EL_MIN = 0.06, EL_MAX = 1.3;
+export const EL_MIN = -1.3, EL_MAX = 1.3; // มองจากด้านล่างจานได้ด้วย (cos el ≥ 0.27 → แกนจอไม่เสื่อม)
+// ช่วงที่ลากเพิ่ม/ลดมุมเงยได้ (เทียบ BH_EL) = ทั้งช่วงของ bhEl
+export const BH_AIM = [EL_MIN - BH_EL, EL_MAX - BH_EL];
 
 // มุมราบ = BH_AZ0 + BH_SPIN·t + off (off = ส่วนที่ลากเอง → uCam.x)
 export const bhAz = (t, off) => BH_AZ0 + t * BH_SPIN + off;
-// มุมเงย = BH_EL + dy บีบใน [0.06, 1.3] (→ uCam.y)
+// มุมเงย = BH_EL + dy บีบใน [−1.3, 1.3] (→ uCam.y)
 export const bhEl = (dy) => Math.min(EL_MAX, Math.max(EL_MIN, BH_EL + dy));
 
 const norm = (v) => {

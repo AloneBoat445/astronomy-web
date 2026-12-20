@@ -5,14 +5,14 @@ import { VISITORS } from "../data/visitors.js";
 import { ORDER, planCross, crossPoseAt, blendAt, canvasAlpha, convertPose, crossDone, realKm, srcKm } from "../layers.js";
 import { OVERVIEW, EDGE_LY } from "../stars.js";
 import { GALAXY_OV, CENTRE } from "../galaxy.js";
-import { galView, ovPoints } from "../galaxy-geom.js";
+import { galView, ovPoints, galBasis, GAL_SIDE } from "../galaxy-geom.js";
 import { overviewR } from "../sysdraw.js";
 import { createClock, tick, setRate, toNow, replay } from "../clock.js";
 // "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
 import { isSoftwareGpu, mapTier, stepDownMap, frameAvg, canMeasure } from "../../lib/quality.js?map";
 import { formatDistance, formatIn, LY_KM } from "../units.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
-import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld } from "../frame.js";
+import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld, upMix } from "../frame.js";
 import { createEdge, climbTo, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
 import { BH_START, BH_HINT, bhPhase, bhStep, bhOwns, bhZoom, bhKOf, bhShadowPx } from "../bh.js";
 import { cardInfo, distRow } from "../card.js";
@@ -28,12 +28,15 @@ const SYS_R = 31; // AU: วงโคจรเนปจูน + เผื่อ 
 const REPLAY_DIST = 4; // AU: ระยะกล้องจากดวงอาทิตย์ตอนรีเพลย์
 // ชั้น Milky Way: มองเอียง 30° จากขั้วดาราจักร (= 60° เหนือระนาบดิสก์) ทุกจุดหมายในชั้น
 const GAL_TILT = 30;
-const GAL_AE = azEl(galView(GAL_TILT));
+const GAL_AE = azEl(galView(GAL_TILT, GAL_SIDE));
 const GAL_EL = 90 - GAL_TILT; // องศาเหนือระนาบดิสก์ สำหรับจัดกรอบ
 const OVS = new Set([OVERVIEW, GALAXY_OV]); // id ภาพรวมของชั้น (ไม่มีการ์ด)
 // ภาพรวม Milky Way ต้องเห็น: ขอบดิสก์ + เมฆแมเจลแลน (พิกัดโลกเทียบใจกลาง)
 const OV_PTS = ovPoints(GALAXY_DESTS).map(toWorld);
 const OV_PAD = 24; // px เผื่อป้ายชื่อรอบกรอบ
+// แกนขึ้นของกล้อง: ชั้น galaxy = ขั้วเหนือดาราจักร (ขอบจอบน), ชั้นอื่น = ขั้วเหนือ ecliptic
+const GAL_UP = toWorld(galBasis()[2]);
+const WORLD_UP = { x: 0, y: 1, z: 0 };
 const SGR = "sgr-a-star"; // ถึงที่นี่ (ชั้น galaxy) = เฟดเข้าหลุมดำ
 
 // ธงทดสอบ: ตั้งได้จากสคริปต์ก่อนโหลดเท่านั้น (ไม่ใช่ URL) = เปิด window.__map และยอมรับ GPU ซอฟต์แวร์
@@ -133,7 +136,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
 
   let sel = "sun"; // วัตถุของการ์ด
   let cam = "sun"; // วัตถุที่กล้องเล็ง ("sun"/"solar-system" ระยะภาพรวม, OVERVIEW = ภาพรวมชั้นดาว)
-  let warp = null; // { cross, t, fromId, srcId, src, toId, from, to, az, az1, el0, fit }
+  let warp = null; // { cross, t, fromId, srcId, src, toId, from, to, az, az1, el0, fit, up0 }
   let wantCard = false; // เปิดการ์ดเมื่อถึง
   // ซูมทะลุ: นับก้าวที่ขอบ + คำใบ้ (ซ่อนเองหลังไม่มีอินพุต 1.5 วิ)
   const edge = createEdge();
@@ -329,7 +332,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       // ลองทุกกรอบที่ HUD ให้มา เลือกที่ภาพใหญ่สุด (ระยะกล้องน้อยสุด)
       for (const b of bs) {
         const box = { l: b.l + OV_PAD, r: b.r + OV_PAD, t: b.t + OV_PAD, b: b.b + OV_PAD };
-        const f = fitPoints(OV_PTS, dirFrom(GAL_AE.az, GAL_AE.el), galSc.fov, w, h, box);
+        const f = fitPoints(OV_PTS, dirFrom(GAL_AE.az, GAL_AE.el), galSc.fov, w, h, box, GAL_UP);
         if (b === bs[0] || f.dist < ovFit.dist) ovFit = f;
       }
     }
@@ -420,6 +423,10 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     if (lay(id) === "galaxy") return GAL_AE;
     return { az: fit ? arriveAz(id, az) : az, el: EL };
   }
+  // แกนขึ้นระหว่าง warp: เข้า/ออกชั้น galaxy = หมุนภาพค่อย ๆ ระหว่างขั้ว ecliptic กับขั้วดาราจักร (ไม่กระตุกตอนเปลี่ยนชั้น)
+  const upOf = (L) => (L === "galaxy" ? GAL_UP : WORLD_UP);
+  // up0 = แกนขึ้นตอนเริ่ม (เริ่มใหม่กลางทาง = แกนที่ไล่ไปแล้ว ไม่กระโดดกลับ)
+  const upAt = (w, k) => upMix(w.up0, upOf(w.to), k);
   // มุม az ระหว่าง warp: หมุนทางสั้นจาก az ไป az1 ตาม k (0..1)
   const azAt = (w, k) => {
     const d = ((((w.az1 - w.az + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
@@ -444,6 +451,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       srcId: cam, // ใช้คำนวณระยะจริงบนตัวบอกระยะ
       src: warp ? srcKm(p, from) : null, // เริ่มใหม่กลางทาง: ต้นทาง = ท่ากล้องตอนนี้ (กม.) ไม่ใช่เป้าเดิม
       toId: id, from, to, az, el0: el, fit,
+      up0: { ...act().camera.up },
       az1: end.az, el1: end.el,
     };
     cam = id;
@@ -496,6 +504,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     const u = c.duration > 0 ? w.t / c.duration : 1;
     const k = c.reduced ? (u < 0.5 ? 0 : 1) : u; // โหมด fade: ตัดมุมตอนจอมืด
     const dir = dirFrom(azAt(w, k), w.el0 + (w.el1 - w.el0) * k);
+    const up = upAt(w, k);
+    scs[p.layer].setUp(up);
     scs[p.layer].place(p.target, p.dist, dir);
 
     // ครอสเฟด: blendAt บอกสองชั้นที่ผสมกัน (นอกช่วงเฟด = ชั้นเดียว) → ความทึบของทุก canvas
@@ -505,6 +515,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     for (const L of LS) {
       if (L === p.layer || !(al[L] > 0)) continue;
       const q = convertPose(p, p.layer, L);
+      scs[L].setUp(up); // ทุกชั้นที่เห็นหมุนภาพเท่ากัน (ครอสเฟดไม่เหลื่อม)
       scs[L].place(q.target, q.dist, dir);
     }
     ui.setFade(c.reduced ? p.fade : 0); // ครอสเฟดจริงไม่ทำจอมืด
@@ -530,6 +541,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     setLayer(w.to);
     showOnly(w.to);
     const sc = scs[w.to];
+    for (const L of LS) scs[L].setUp(null); // คืนแกนขึ้นของแต่ละชั้น
     sc.place(posIn(w.to, w.toId), end.dist, dirFrom(azAt(w, 1), w.el1));
     // สเกลยังเปลี่ยนไม่เสร็จ → เลื่อนกล้องต่อไปจนถึงระยะใหม่ (ไม่กระตุก)
     if (w.to === "solar" && w.toId !== "solar-system" && S !== scaleTo) glide = { id: w.toId, d0: end.dist, s0: S };
@@ -640,6 +652,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     get layer() { return layer; }, get cam() { return cam; }, get warp() { return !!warp; },
     get bh() { return { ...bh }; }, get hint() { return hintOn; },
     get zoom() { const c = act().controls; return { dist: act().pose().dist, min: c.minDistance, max: c.maxDistance }; },
+    get pose() { const p = act().pose(); const u = act().camera.up; return { ...p, up: { x: u.x, y: u.y, z: u.z } }; },
+    get bhEl() { return bhv && !bhDead ? bhv.el : null; },
   };
   function frame(now) {
     raf = 0;

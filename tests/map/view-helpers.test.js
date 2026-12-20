@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { toWorld, dirFrom, azEl, fitDistance, overviewDist, dist3, sideAz, fitPoints } from "../../src/map/frame.js";
+import { toWorld, dirFrom, azEl, fitDistance, overviewDist, dist3, sideAz, fitPoints, upMix } from "../../src/map/frame.js";
 import {
   fitRadius, drawRadius, arrivalDist, moonDrawDist, moonLongitude, moonOffset,
   bodyPos, distanceFromEarthKm, orbitPoints, MOON_KM, VISITOR_R,
@@ -392,6 +392,14 @@ describe("fitPoints", () => {
     const near = fitPoints([{ x: 0, y: 2, z: 1 }, { x: 0, y: -2, z: 1 }], dir, 90, 800, 400, none);
     expect(near.dist).toBeCloseTo(flat.dist + 1, 4);
   });
+  it("an up vector turns the frame: with up = +x a horizontal spread is bound by the height", () => {
+    const pts = [{ x: -2, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }];
+    const dflt = fitPoints(pts, dir, 90, 800, 400, none);
+    const side = fitPoints(pts, dir, 90, 800, 400, none, { x: 1, y: 0, z: 0 });
+    expect(dflt.dist).toBeCloseTo(1, 4); // กว้าง 4 / tx 2 / 2
+    expect(side.dist).toBeCloseTo(2, 4); // สูง 4 / ty 1 / 2
+    expect(fitPoints(pts, dir, 90, 800, 400, none, { x: 0, y: 1, z: 0 }).dist).toBeCloseTo(dflt.dist, 9);
+  });
   it("a wide spread is bound by the width", () => {
     const f = fitPoints([{ x: -10, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }], dir, 90, 800, 400, none);
     expect(f.dist).toBeCloseTo(5, 4); // tx = 2 → 10 / 2
@@ -522,5 +530,25 @@ describe("slashKey", () => {
     expect(slashKey(ev({ target: { tagName: "INPUT" } }))).toBe(false);
     expect(slashKey(ev({ target: { tagName: "TEXTAREA" } }))).toBe(false);
     expect(slashKey(ev({ target: { tagName: "DIV", isContentEditable: true } }))).toBe(false);
+  });
+});
+
+describe("upMix (camera up during a warp)", () => {
+  const Y = { x: 0, y: 1, z: 0 };
+  const A = toWorld({ x: 0, y: -0.868, z: 0.497 }); // ประมาณแกนดาราจักร (ห่าง 60°)
+  const len = (v) => Math.hypot(v.x, v.y, v.z);
+  const ang = (a, b) => Math.acos(Math.min(1, (a.x * b.x + a.y * b.y + a.z * b.z) / (len(a) * len(b))));
+  it("ends at each up and turns evenly between them", () => {
+    expect(ang(upMix(Y, A, 0), Y)).toBeLessThan(1e-9);
+    expect(ang(upMix(Y, A, 1), A)).toBeLessThan(1e-9);
+    const m = upMix(Y, A, 0.5);
+    expect(len(m)).toBeCloseTo(1, 12);
+    expect(ang(m, Y)).toBeCloseTo(ang(A, Y) / 2, 9);
+    expect(ang(m, A)).toBeCloseTo(ang(A, Y) / 2, 9);
+  });
+  it("clamps k and handles equal ups", () => {
+    expect(ang(upMix(Y, A, -1), Y)).toBeLessThan(1e-9);
+    expect(ang(upMix(Y, A, 2), A)).toBeLessThan(1e-9);
+    expect(ang(upMix(Y, Y, 0.3), Y)).toBeLessThan(1e-9);
   });
 });

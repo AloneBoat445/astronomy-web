@@ -13,7 +13,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import frag from "../../shaders/blackhole.frag.glsl?raw";
-import { withMode, auToRs, BH_MIN, BH_MAX, BH_START, S_STARS, sStarPos, bhAz, bhEl, bhBasis, bhProject, bhLens } from "../bh.js";
+import { withMode, auToRs, BH_MIN, BH_MAX, BH_START, S_STARS, sStarPos, bhAz, bhEl, bhBasis, bhProject, bhLens, BH_AIM } from "../bh.js";
 import { mapTier } from "../../lib/quality.js";
 
 // three ใส่ #version เอง → ตัดบรรทัดแรกทิ้ง (เก็บ #define SGR ไว้)
@@ -22,7 +22,7 @@ const VERT = "in vec3 position;\nvoid main() { gl_Position = vec4(position.xy, 0
 const TOP = mapTier({ width: Infinity, cores: Infinity });
 const BLOOM = [0.45, 0.32, 0.7]; // strength, radius, threshold (mockup)
 const LOOK_X = 0.005, LOOK_Y = 0.004; // เรเดียนต่อ px ที่ลาก
-const AIM_Y = [-0.36, 0.85]; // มุมเงยเพิ่ม/ลดได้เท่านี้ (ก่อน bhEl บีบอีกชั้น)
+const AIM_Y = BH_AIM; // มุมเงยเพิ่ม/ลดได้ทั้งช่วงของ bhEl (เหนือ–ใต้จาน)
 const NARROW = 760; // จอแคบ: หลุมดำเลื่อนขึ้นแทนเลื่อนซ้าย
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -192,6 +192,7 @@ export function createBhView(canvas, { tier } = {}) {
   return {
     show, setDist, look: look2, render, setTier, resize, dispose, labels,
     get dist() { return target; }, // ระยะเป้าหมาย (AU) — ภาพค่อย ๆ ตามไป
+    get el() { return bhEl(look.y); }, // มุมเงยที่วาดอยู่ (เรเดียน)
     get lost() { return lost; },
     get disposed() { return disposed; },
     get tier() { return { ...T }; },

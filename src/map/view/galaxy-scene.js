@@ -67,9 +67,9 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   // พื้นหลังผ่าน scene.background: สีถูกแปลงตาม render target (ผ่าน composer แล้วไม่สว่างเพี้ยน)
   scene.background = new THREE.Color(0x05060f);
   // near/far จาก clipFor(dist, "galaxy") (far ≥ 1e7 ly → ดาวพื้นหลังที่ ≤ 1e6 ly อยู่ในกรอบทุกระยะ)
-  // หมุน/ลากรอบขั้วดาราจักร; มุมจากขั้วไม่เกิน GAL_MAX_POLAR → ภาพไม่หมุนพลิก
-  const rig = createRig(canvas, renderer, "galaxy", undefined, { axis: toWorld(galBasis()[2]), maxPolar: GAL_MAX_POLAR });
-  const { camera, controls, place, rest, pose, setShift } = rig;
+  // หมุน/ลากรอบขั้วดาราจักรได้รอบทิศ; ขอบจอบน = ขั้วเหนือดาราจักร (ภาพไม่หมุนพลิกใกล้ขั้ว ecliptic)
+  const rig = createRig(canvas, renderer, "galaxy", undefined, { axis: toWorld(galBasis()[2]), maxPolar: GAL_MAX_POLAR, upIsAxis: true });
+  const { camera, controls, place, rest, pose, setShift, setUp } = rig;
 
   const disposables = [];
   const keep = (...xs) => (disposables.push(...xs), xs[0]);
@@ -338,7 +338,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   return {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
-    setDate() {}, setScale() {}, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose,
+    setDate() {}, setScale() {}, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose, setUp,
     setVisible, setOpacity, extent, setTier,
     get tier() { return { ...T }; },
     get size() { return { w: rig.w, h: rig.h }; },

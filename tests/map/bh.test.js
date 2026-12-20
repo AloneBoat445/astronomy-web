@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import {
   RS_AU, BH_MIN, BH_MAX, BH_START, BH_EL, auToRs, zoomBh, atBhEdge, withMode, S_STARS, sStarPos,
-  bhAz, bhEl, bhBasis, bhProject, bhLens, bhEsc,
+  bhAz, bhEl, bhBasis, bhProject, bhLens, bhEsc, EL_MIN, EL_MAX, BH_AIM, bhShadowPx,
 } from "../../src/map/bh.js";
 
 describe("constants", () => {
@@ -124,10 +124,18 @@ describe("bhAz / bhEl", () => {
     expect(bhAz(0, 0)).toBeCloseTo(0.55, 12);
     expect(bhAz(10, 0.2)).toBeCloseTo(0.85, 12);
   });
-  it("elevation = BH_EL + dy, clamped to [0.06, 1.3]", () => {
+  it("elevation = BH_EL + dy, clamped to [−1.3, 1.3] (from below the disc too)", () => {
     expect(bhEl(0)).toBe(BH_EL);
-    expect(bhEl(-5)).toBe(0.06);
+    expect(bhEl(-5)).toBe(-1.3);
     expect(bhEl(5)).toBe(1.3);
+    expect(bhEl(-1.62)).toBeCloseTo(-1.2, 12);
+    expect(EL_MIN).toBe(-1.3);
+    expect(EL_MAX).toBe(1.3);
+  });
+  it("the drag range (BH_AIM) reaches the whole elevation range", () => {
+    expect(bhEl(BH_AIM[0])).toBeCloseTo(EL_MIN, 12);
+    expect(bhEl(BH_AIM[1])).toBeCloseTo(EL_MAX, 12);
+    expect(BH_AIM[0]).toBeLessThan(-1.2 - BH_EL);
   });
 });
 
@@ -167,6 +175,45 @@ describe("bhProject", () => {
   it("returns null behind the camera or side-on", () => {
     expect(bhProject(cam.ro, cam, W, H, { x: 0, y: 0 })).toBeNull();
     expect(bhProject(cam.r, cam, W, H, { x: 0, y: 0 })).toBeNull();
+  });
+});
+
+describe("below the disc (el = −1.2)", () => {
+  const W = 1280, H = 800, D = 30;
+  const cam = bhBasis(0.55, -1.2, D);
+  const fin = (v) => [v.x, v.y, v.z].every(Number.isFinite);
+  it("basis is finite, orthonormal and below the disc", () => {
+    for (const v of [cam.ro, cam.f, cam.r, cam.u]) expect(fin(v)).toBe(true);
+    expect(cam.ro.y).toBeLessThan(0);
+    expect(Math.hypot(cam.r.x, cam.r.y, cam.r.z)).toBeCloseTo(1, 12);
+    expect(cam.r.x * cam.f.x + cam.r.y * cam.f.y + cam.r.z * cam.f.z).toBeCloseTo(0, 12);
+    expect(cam.u.y).toBeGreaterThan(0); // ขอบจอบนยังชี้ขึ้น (ไม่กลับหัว)
+  });
+  it("bhProject puts the centre at screen centre and stays finite", () => {
+    const c = { x: -cam.ro.x, y: -cam.ro.y, z: -cam.ro.z };
+    const p = bhProject(c, cam, W, H, { x: 0, y: 0 });
+    expect(p.x).toBeCloseTo(W / 2, 9);
+    expect(p.y).toBeCloseTo(H / 2, 9);
+    const q = bhProject({ x: cam.f.x + 0.1 * cam.u.x, y: cam.f.y + 0.1 * cam.u.y, z: cam.f.z + 0.1 * cam.u.z }, cam, W, H, { x: 0, y: 0 });
+    expect(Number.isFinite(q.x) && Number.isFinite(q.y)).toBe(true);
+    expect(q.y).toBeLessThan(H / 2);
+  });
+  it("bhLens is finite (or the documented null) for every S star direction", () => {
+    const out = { x: 0, y: 0, z: 0 };
+    for (const o of S_STARS) for (const t of [0, 5, 20, 60]) {
+      sStarPos(o, t, out);
+      const d = { x: out.x - cam.ro.x, y: out.y - cam.ro.y, z: out.z - cam.ro.z };
+      const l = bhLens(d, cam, D);
+      if (l === null) continue;
+      expect(fin(l)).toBe(true);
+      const p = bhProject(l, cam, W, H, { x: 0, y: 0 });
+      if (p) expect(Number.isFinite(p.x) && Number.isFinite(p.y)).toBe(true);
+    }
+    const side = { x: cam.f.x + 0.3 * cam.r.x, y: cam.f.y + 0.3 * cam.r.y, z: cam.f.z + 0.3 * cam.r.z };
+    expect(fin(bhLens(side, cam, D))).toBe(true);
+  });
+  it("bhShadowPx does not depend on el", () => {
+    expect(Number.isFinite(bhShadowPx(2.4, W, H))).toBe(true);
   });
 });
 

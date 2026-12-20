@@ -94,13 +94,13 @@ export function sideAz(off, az, deg = 75) {
 export const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 // ระยะกล้อง + การเลื่อนภาพ (px) ให้ทุกจุดอยู่ในกรอบว่างพอดี (คิดมุมมองแบบ perspective)
-// pts = พิกัดโลกเทียบเป้า, dir = ทิศเป้า→กล้อง (กล้อง lookAt แกนขึ้นของโลก), fovDeg = มุมมองแนวตั้ง
+// pts = พิกัดโลกเทียบเป้า, dir = ทิศเป้า→กล้อง (กล้อง lookAt ด้วยแกนขึ้น up, ปกติ = ขึ้นของโลก), fovDeg = มุมมองแนวตั้ง
 // box = ขอบที่ห้ามวาง {l, r, t, b} px; คืน { dist, x, y } — x, y แบบ setShift (บวก = ภาพเลื่อนขวา/ลง)
-export function fitPoints(pts, dir, fovDeg, w, h, box) {
+export function fitPoints(pts, dir, fovDeg, w, h, box, up = { x: 0, y: 1, z: 0 }) {
   const f = { x: -dir.x, y: -dir.y, z: -dir.z };
-  const rr = { x: -f.z, y: 0, z: f.x }; // f × ขึ้น
-  const rl = Math.hypot(rr.x, rr.z) || 1;
-  const r = { x: rr.x / rl, y: 0, z: rr.z / rl };
+  const rr = { x: f.y * up.z - f.z * up.y, y: f.z * up.x - f.x * up.z, z: f.x * up.y - f.y * up.x }; // f × ขึ้น
+  const rl = Math.hypot(rr.x, rr.y, rr.z) || 1;
+  const r = { x: rr.x / rl, y: rr.y / rl, z: rr.z / rl };
   const u = { x: r.y * f.z - r.z * f.y, y: r.z * f.x - r.x * f.z, z: r.x * f.y - r.y * f.x }; // r × f
   const ty = Math.tan((fovDeg / 2) * RAD), tx = (ty * w) / h;
   const fw = Math.max(1, w - box.l - box.r), fh = Math.max(1, h - box.t - box.b);
@@ -134,4 +134,16 @@ export function fitPoints(pts, dir, fovDeg, w, h, box) {
     x: box.l + fw / 2 - w / 2 - (s.x0 + s.x1) / 2,
     y: box.t + fh / 2 - h / 2 - (s.y0 + s.y1) / 2,
   };
+}
+
+// แกนขึ้นของกล้องระหว่างสองชั้น: หมุนจาก a ไป b ตาม k (0..1) บนวงกลมใหญ่ (เวกเตอร์หนึ่งหน่วย)
+export function upMix(a, b, k) {
+  const t = Math.min(1, Math.max(0, k));
+  const la = Math.hypot(a.x, a.y, a.z) || 1, lb = Math.hypot(b.x, b.y, b.z) || 1;
+  const A = { x: a.x / la, y: a.y / la, z: a.z / la }, B = { x: b.x / lb, y: b.y / lb, z: b.z / lb };
+  const c = Math.min(1, Math.max(-1, A.x * B.x + A.y * B.y + A.z * B.z));
+  const th = Math.acos(c), s = Math.sin(th);
+  if (s < 1e-9) return t < 0.5 ? A : B; // ทิศเดียวกัน (หรือตรงข้าม: ไม่ใช้ในแอป)
+  const p = Math.sin((1 - t) * th) / s, q = Math.sin(t * th) / s;
+  return { x: A.x * p + B.x * q, y: A.y * p + B.y * q, z: A.z * p + B.z * q };
 }
