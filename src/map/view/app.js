@@ -380,7 +380,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     act().controls.minDistance = mn;
     act().controls.maxDistance = mx;
   };
-  const spinOn = () => !reduced && !warp;
+  let still = false; // ธงทดสอบ: หยุดหมุนเอง (ตั้งผ่าน __map.still เท่านั้น)
+  const spinOn = () => !reduced && !warp && !still;
   // ภาพรวม Milky Way ใช้การเลื่อนภาพของตัวเอง (จากการจัดกรอบ) แทนค่าจากแผง
   const galOvShift = () => layer === "galaxy" && cam === GALAXY_OV;
   // กล้องพักที่ภาพรวมระบบสุริยะ (ระยะ dOv) หรือไม่
@@ -667,6 +668,14 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     get zoom() { const c = act().controls; return { dist: act().pose().dist, min: c.minDistance, max: c.maxDistance }; },
     get pose() { const p = act().pose(); const u = act().camera.up; return { ...p, up: { x: u.x, y: u.y, z: u.z } }; },
     get bhEl() { return bhv && !bhDead ? bhv.el : null; },
+    // มุมราบที่ลากเองในหลุมดำ (ไม่รวมการหมุนช้าตามเวลา); px ที่ลากแนวนอนครบหนึ่งรอบ (ชั้น/หลุมดำ)
+    get bhYaw() { return bhv && !bhDead ? bhv.yaw : null; },
+    get turnPx() { return bhOwns(bh) && bhv ? bhv.turnPx : cvs[layer].clientHeight / act().controls.rotateSpeed; },
+    // จุดหมายทุกชั้น (จาก search.js) + ภาพรวมของแต่ละชั้น
+    get dests() { return ALL.map((d) => ({ id: d.id, layer: d.layer, name: d.name, kind: d.kind })); },
+    get stops() { return { ...OV_OF }; },
+    // หยุด/คืนการหมุนเอง (ให้วัดมุมหลังลากได้)
+    still(on = true) { still = on; for (const L of LS) scs[L].controls.autoRotate = L === layer && spinOn(); },
   };
   function frame(now) {
     raf = 0;

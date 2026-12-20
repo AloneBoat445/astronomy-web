@@ -231,6 +231,14 @@ text, or "→" in visible text.
 
 Visual and motion checks are done by hand in a browser, at desktop width and at 390 px.
 
+The space map also has a **whole-map sweep** (`tools/sweep/map-sweep.mjs`). It opens every destination
+in every layer, plus the three layer overviews, in a headless Chrome. For each one it zooms to both
+limits, drags a full 360° turn around the object, climbs out with the zoom gesture and picks the
+object again. It prints `ok` or the reason for each stop. Sagittarius A* also gets the black hole's
+zoom, turn, leave and re-enter. Playwright is installed globally, not as a project dependency. With
+`npx astro preview --port 4321` running, run `node tools/sweep/map-sweep.mjs`. Setup and options
+are in [tools/sweep/README.md](tools/sweep/README.md).
+
 ---
 
 ## Deploying

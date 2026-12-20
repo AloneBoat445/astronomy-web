@@ -193,6 +193,8 @@ export function createBhView(canvas, { tier } = {}) {
     show, setDist, look: look2, render, setTier, resize, dispose, labels,
     get dist() { return target; }, // ระยะเป้าหมาย (AU) — ภาพค่อย ๆ ตามไป
     get el() { return bhEl(look.y); }, // มุมเงยที่วาดอยู่ (เรเดียน)
+    get yaw() { return look.x; }, // มุมราบที่ลากเอง (เรเดียน) ไม่รวมการหมุนตามเวลา
+    get turnPx() { return (2 * Math.PI) / LOOK_X; }, // px ที่ลากครบหนึ่งรอบ
     get lost() { return lost; },
     get disposed() { return disposed; },
     get tier() { return { ...T }; },
