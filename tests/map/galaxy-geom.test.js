@@ -151,7 +151,7 @@ describe("GAL_MAX_POLAR", () => {
     expect(GAL_MAX_POLAR).toBeGreaterThan(Math.PI / 2); // ผ่านด้านข้างดิสก์ไปด้านล่างได้
   });
   it("lets every galaxy arrival (30° off the pole) rest inside the range with room to spare", () => {
-    const d = galView(30);
+    const d = galView(30, GAL_SIDE);
     const polar = Math.acos(d.x * Z.x + d.y * Z.y + d.z * Z.z);
     expect(polar).toBeLessThan(GAL_MAX_POLAR - 0.2);
     expect(polar).toBeGreaterThan(0.15);

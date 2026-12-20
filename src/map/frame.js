@@ -136,14 +136,56 @@ export function fitPoints(pts, dir, fovDeg, w, h, box, up = { x: 0, y: 1, z: 0 }
   };
 }
 
+// ---- warp: ทิศกล้อง + แกนขึ้น ----
+const unit = (v) => {
+  const l = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / l, y: v.y / l, z: v.z / l };
+};
+const vdot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const vcross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+// หมุน v รอบแกนหนึ่งหน่วย n เป็นมุม t (Rodrigues)
+function rot(v, n, t) {
+  const c = Math.cos(t), s = Math.sin(t), d = vdot(n, v) * (1 - c), x = vcross(n, v);
+  return { x: v.x * c + x.x * s + n.x * d, y: v.y * c + x.y * s + n.y * d, z: v.z * c + x.z * s + n.z * d };
+}
+// เวกเตอร์หนึ่งหน่วยใด ๆ ที่ตั้งฉาก u
+function perp(u) {
+  const t = Math.abs(u.x) < 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 };
+  const k = vdot(t, u);
+  return unit({ x: t.x - u.x * k, y: t.y - u.y * k, z: t.z - u.z * k });
+}
+// การหมุนที่พา A ไป B: แกน n + มุม th (ตรงข้ามกัน = หมุนรอบแกนตั้งฉากใด ๆ)
+function turn(A, B) {
+  const x = vcross(A, B), s = Math.hypot(x.x, x.y, x.z), c = vdot(A, B);
+  if (s > 1e-9) return { n: { x: x.x / s, y: x.y / s, z: x.z / s }, th: Math.atan2(s, c) };
+  return c > 0 ? { n: perp(A), th: 0 } : { n: perp(A), th: Math.PI };
+}
+
 // แกนขึ้นของกล้องระหว่างสองชั้น: หมุนจาก a ไป b ตาม k (0..1) บนวงกลมใหญ่ (เวกเตอร์หนึ่งหน่วย)
 export function upMix(a, b, k) {
   const t = Math.min(1, Math.max(0, k));
-  const la = Math.hypot(a.x, a.y, a.z) || 1, lb = Math.hypot(b.x, b.y, b.z) || 1;
-  const A = { x: a.x / la, y: a.y / la, z: a.z / la }, B = { x: b.x / lb, y: b.y / lb, z: b.z / lb };
-  const c = Math.min(1, Math.max(-1, A.x * B.x + A.y * B.y + A.z * B.z));
-  const th = Math.acos(c), s = Math.sin(th);
-  if (s < 1e-9) return t < 0.5 ? A : B; // ทิศเดียวกัน (หรือตรงข้าม: ไม่ใช้ในแอป)
-  const p = Math.sin((1 - t) * th) / s, q = Math.sin(t * th) / s;
-  return { x: A.x * p + B.x * q, y: A.y * p + B.y * q, z: A.z * p + B.z * q };
+  const A = unit(a), B = unit(b), r = turn(A, B);
+  return unit(rot(A, r.n, r.th * t));
+}
+
+// ทิศกล้อง (เป้า→กล้อง) + แกนขึ้นที่ k (0..1) ระหว่าง warp
+// คิดเป็นมุมจากแกนขึ้น (polar) + มุมราบรอบแกนขึ้น ในกรอบที่หมุนตามแกนขึ้น → ทางอ้อมรอบขั้ว ไม่ข้ามขั้ว
+// (แกนขึ้นเดียวกันทั้งสองข้าง = เท่ากับไล่ az/el แบบเดิม: el เส้นตรง, az ทางสั้น)
+export function warpView(d0, d1, u0, u1, k) {
+  const t = Math.min(1, Math.max(0, k));
+  const A = unit(u0), B = unit(u1), r = turn(A, B);
+  const e0 = perp(A), f0 = vcross(A, e0); // ฐานที่ k = 0
+  const e1 = unit(rot(e0, r.n, r.th)), f1 = vcross(B, e1); // ฐานเดียวกันที่หมุนไปถึง k = 1
+  const D0 = unit(d0), D1 = unit(d1);
+  const p0 = Math.acos(Math.max(-1, Math.min(1, vdot(D0, A))));
+  const p1 = Math.acos(Math.max(-1, Math.min(1, vdot(D1, B))));
+  const a0 = Math.atan2(vdot(D0, f0), vdot(D0, e0));
+  const a1 = Math.atan2(vdot(D1, f1), vdot(D1, e1));
+  const da = ((((a1 - a0 + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  const up = unit(rot(A, r.n, r.th * t));
+  const e = unit(rot(e0, r.n, r.th * t)), f = vcross(up, e);
+  const p = p0 + (p1 - p0) * t, a = a0 + da * t;
+  const c = Math.cos(a) * Math.sin(p), s = Math.sin(a) * Math.sin(p), u = Math.cos(p);
+  const dir = { x: up.x * u + e.x * c + f.x * s, y: up.y * u + e.y * c + f.y * s, z: up.z * u + e.z * c + f.z * s };
+  return { dir, up };
 }

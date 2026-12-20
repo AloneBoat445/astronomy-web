@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { toWorld, dirFrom, azEl, fitDistance, overviewDist, dist3, sideAz, fitPoints, upMix } from "../../src/map/frame.js";
+import { toWorld, dirFrom, azEl, fitDistance, overviewDist, dist3, sideAz, fitPoints, upMix, warpView } from "../../src/map/frame.js";
+import { galView, galBasis, GAL_SIDE } from "../../src/map/galaxy-geom.js";
 import {
   fitRadius, drawRadius, arrivalDist, moonDrawDist, moonLongitude, moonOffset,
   bodyPos, distanceFromEarthKm, orbitPoints, MOON_KM, VISITOR_R,
@@ -546,9 +547,77 @@ describe("upMix (camera up during a warp)", () => {
     expect(ang(m, Y)).toBeCloseTo(ang(A, Y) / 2, 9);
     expect(ang(m, A)).toBeCloseTo(ang(A, Y) / 2, 9);
   });
+  it("opposite ups turn about a perpendicular axis (no snap)", () => {
+    const N = { x: 0, y: -1, z: 0 };
+    const m = upMix(Y, N, 0.5);
+    expect(len(m)).toBeCloseTo(1, 12);
+    expect(Math.abs(m.y)).toBeLessThan(1e-9); // ครึ่งทาง = ตั้งฉาก
+    expect(ang(upMix(Y, N, 0.25), Y)).toBeCloseTo(Math.PI / 4, 9);
+    expect(ang(upMix(Y, N, 1), N)).toBeLessThan(1e-9);
+  });
   it("clamps k and handles equal ups", () => {
     expect(ang(upMix(Y, A, -1), Y)).toBeLessThan(1e-9);
     expect(ang(upMix(Y, A, 2), A)).toBeLessThan(1e-9);
     expect(ang(upMix(Y, Y, 0.3), Y)).toBeLessThan(1e-9);
+  });
+});
+
+describe("warpView (warp direction goes round the up pole, never over it)", () => {
+  const len = (v) => Math.hypot(v.x, v.y, v.z);
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const ang = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (len(a) * len(b)))));
+  const GU = toWorld(galBasis()[2]);
+  const Y = { x: 0, y: 1, z: 0 };
+  // ทิศที่ห่าง up เป็นมุม p ที่มุมราบ a (ฐานใด ๆ ที่ตั้งฉาก up)
+  const around = (up, p, a) => {
+    const t = Math.abs(up.x) < 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 0, z: 1 };
+    const e0 = { x: t.x - up.x * dot(t, up), y: t.y - up.y * dot(t, up), z: t.z - up.z * dot(t, up) };
+    const l = len(e0), e = { x: e0.x / l, y: e0.y / l, z: e0.z / l };
+    const f = { x: up.y * e.z - up.z * e.y, y: up.z * e.x - up.x * e.z, z: up.x * e.y - up.y * e.x };
+    const c = Math.cos(a) * Math.sin(p), s = Math.sin(a) * Math.sin(p), u = Math.cos(p);
+    return { x: up.x * u + e.x * c + f.x * s, y: up.y * u + e.y * c + f.y * s, z: up.z * u + e.z * c + f.z * s };
+  };
+  // มุมน้อยสุดระหว่างทิศกล้องกับ up ตลอดทาง
+  const minPolar = (d0, d1, u0, u1) => {
+    let m = Infinity;
+    for (let i = 0; i <= 400; i++) {
+      const v = warpView(d0, d1, u0, u1, i / 400);
+      expect(len(v.dir)).toBeCloseTo(1, 9);
+      m = Math.min(m, ang(v.dir, v.up));
+    }
+    return m;
+  };
+  it("ends exactly at both directions and ups", () => {
+    const d0 = around(GU, 0.15, 4.6), d1 = galView(30, GAL_SIDE);
+    const a = warpView(d0, d1, GU, Y, 0), b = warpView(d0, d1, GU, Y, 1);
+    expect(ang(a.dir, d0)).toBeLessThan(1e-9);
+    expect(ang(b.dir, d1)).toBeLessThan(1e-9);
+    expect(ang(a.up, GU)).toBeLessThan(1e-9);
+    expect(ang(b.up, Y)).toBeLessThan(1e-9);
+  });
+  it("galaxy top view (polar 0.15) → GAL_AE, every start azimuth: never dips toward the pole", () => {
+    const d1 = galView(30, GAL_SIDE);
+    for (let deg = 0; deg < 360; deg += 5) {
+      const d0 = around(GU, 0.15, (deg * Math.PI) / 180);
+      expect(minPolar(d0, d1, GU, GU)).toBeGreaterThan(0.15 - 1e-6);
+    }
+  });
+  it("galaxy top view → stars layer (up blends to world up): never dips toward the up", () => {
+    for (let deg = 0; deg < 360; deg += 5) {
+      const d0 = around(GU, 0.15, (deg * Math.PI) / 180);
+      const d1 = dirFrom((deg * 1.7 * Math.PI) / 180, 0.35); // ชั้นดาว: มุมเงยปกติ
+      const p1 = ang(d1, Y);
+      expect(minPolar(d0, d1, GU, Y)).toBeGreaterThan(Math.min(0.15, p1) - 1e-6);
+    }
+  });
+  it("stars → galaxy and same-layer warps keep the old az/el path (world up)", () => {
+    const d0 = dirFrom(0.3, 0.35), d1 = dirFrom(2.0, 0.6);
+    for (const k of [0.25, 0.5, 0.75]) {
+      const v = warpView(d0, d1, Y, Y, k);
+      const ae = azEl(v.dir);
+      expect(ae.el).toBeCloseTo(0.35 + 0.25 * k, 9);
+      expect(ae.az).toBeCloseTo(0.3 + 1.7 * k, 9);
+    }
+    expect(minPolar(dirFrom(1, 0.4), galView(30, GAL_SIDE), Y, GU)).toBeGreaterThan(0.5);
   });
 });

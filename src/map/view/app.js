@@ -12,7 +12,7 @@ import { createClock, tick, setRate, toNow, replay } from "../clock.js";
 import { isSoftwareGpu, mapTier, stepDownMap, frameAvg, canMeasure } from "../../lib/quality.js?map";
 import { formatDistance, formatIn, LY_KM } from "../units.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
-import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld, upMix } from "../frame.js";
+import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld, warpView } from "../frame.js";
 import { createEdge, climbTo, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
 import { BH_START, BH_HINT, bhPhase, bhStep, bhOwns, bhZoom, bhKOf, bhShadowPx } from "../bh.js";
 import { cardInfo, distRow } from "../card.js";
@@ -136,7 +136,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
 
   let sel = "sun"; // วัตถุของการ์ด
   let cam = "sun"; // วัตถุที่กล้องเล็ง ("sun"/"solar-system" ระยะภาพรวม, OVERVIEW = ภาพรวมชั้นดาว)
-  let warp = null; // { cross, t, fromId, srcId, src, toId, from, to, az, az1, el0, fit, up0 }
+  let warp = null; // { cross, t, fromId, srcId, src, toId, from, to, fit, d0, d1, up0, up1 }
   let wantCard = false; // เปิดการ์ดเมื่อถึง
   // ซูมทะลุ: นับก้าวที่ขอบ + คำใบ้ (ซ่อนเองหลังไม่มีอินพุต 1.5 วิ)
   const edge = createEdge();
@@ -423,15 +423,10 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     if (lay(id) === "galaxy") return GAL_AE;
     return { az: fit ? arriveAz(id, az) : az, el: EL };
   }
-  // แกนขึ้นระหว่าง warp: เข้า/ออกชั้น galaxy = หมุนภาพค่อย ๆ ระหว่างขั้ว ecliptic กับขั้วดาราจักร (ไม่กระตุกตอนเปลี่ยนชั้น)
+  // แกนขึ้นของชั้น: galaxy = ขั้วเหนือดาราจักร, ชั้นอื่น = ขั้วเหนือ ecliptic
+  // ระหว่าง warp ทิศกล้อง + แกนขึ้นมาจาก warpView: ไล่มุมรอบแกนขึ้นที่หมุนตาม → ไม่ข้ามขั้ว (ภาพไม่หมุนพลิก)
   const upOf = (L) => (L === "galaxy" ? GAL_UP : WORLD_UP);
-  // up0 = แกนขึ้นตอนเริ่ม (เริ่มใหม่กลางทาง = แกนที่ไล่ไปแล้ว ไม่กระโดดกลับ)
-  const upAt = (w, k) => upMix(w.up0, upOf(w.to), k);
-  // มุม az ระหว่าง warp: หมุนทางสั้นจาก az ไป az1 ตาม k (0..1)
-  const azAt = (w, k) => {
-    const d = ((((w.az1 - w.az + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
-    return w.az + d * k;
-  };
+  const viewAt = (w, k) => warpView(w.d0, w.d1, w.up0, w.up1, k);
 
   // fit = ระยะปลายทางคือระยะถึง (อัปเดตได้ถ้าสลับสเกลกลางทาง)
   // ข้ามชั้นได้: เริ่มจากท่าปัจจุบันของชั้นที่ใช้งาน (กดใหม่กลางทาง = แผนใหม่จากตรงนั้น)
@@ -442,7 +437,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     bh.to = 0; // ไปที่อื่น/สเกล = ออกจากหลุมดำ (เฟดออกพร้อม warp)
     const from = layer, to = lay(id);
     const p = act().pose();
-    const { az, el } = azEl(p.dir);
+    const { az } = azEl(p.dir);
     const end = endAe(id, az, fit);
     warp = {
       cross: planCross({ target: p.target, dist: p.dist }, from, { target: posIn(to, id), dist }, to, { reduced }),
@@ -450,9 +445,10 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       fromId: warp ? null : cam, // เริ่มใหม่กลางทาง = เริ่มจากท่าปัจจุบัน
       srcId: cam, // ใช้คำนวณระยะจริงบนตัวบอกระยะ
       src: warp ? srcKm(p, from) : null, // เริ่มใหม่กลางทาง: ต้นทาง = ท่ากล้องตอนนี้ (กม.) ไม่ใช่เป้าเดิม
-      toId: id, from, to, az, el0: el, fit,
-      up0: { ...act().camera.up },
-      az1: end.az, el1: end.el,
+      toId: id, from, to, fit,
+      d0: p.dir, d1: dirFrom(end.az, end.el),
+      up0: { ...act().camera.up }, // เริ่มใหม่กลางทาง = แกนที่ไล่ไปแล้ว ไม่กระโดดกลับ
+      up1: upOf(to),
     };
     cam = id;
     for (const L of LS) {
@@ -503,8 +499,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     if (p.layer !== layer) setLayer(p.layer); // ส่งต่อ: ป้ายชื่อ/คลิก/แผงเปลี่ยนชั้น
     const u = c.duration > 0 ? w.t / c.duration : 1;
     const k = c.reduced ? (u < 0.5 ? 0 : 1) : u; // โหมด fade: ตัดมุมตอนจอมืด
-    const dir = dirFrom(azAt(w, k), w.el0 + (w.el1 - w.el0) * k);
-    const up = upAt(w, k);
+    const { dir, up } = viewAt(w, k);
     scs[p.layer].setUp(up);
     scs[p.layer].place(p.target, p.dist, dir);
 
@@ -542,7 +537,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     showOnly(w.to);
     const sc = scs[w.to];
     for (const L of LS) scs[L].setUp(null); // คืนแกนขึ้นของแต่ละชั้น
-    sc.place(posIn(w.to, w.toId), end.dist, dirFrom(azAt(w, 1), w.el1));
+    sc.place(posIn(w.to, w.toId), end.dist, w.d1);
     // สเกลยังเปลี่ยนไม่เสร็จ → เลื่อนกล้องต่อไปจนถึงระยะใหม่ (ไม่กระตุก)
     if (w.to === "solar" && w.toId !== "solar-system" && S !== scaleTo) glide = { id: w.toId, d0: end.dist, s0: S };
     const [mn, mx] = limits(w.toId);
