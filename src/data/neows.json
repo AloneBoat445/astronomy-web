@@ -1,12 +1,5 @@
 [
   {
-    "name": "(2018 FQ4)",
-    "diameterMax": 22.8055199748,
-    "missKm": 6411950.882749215,
-    "hazardous": false,
-    "date": "2026-12-19"
-  },
-  {
     "name": "(2020 AZ1)",
     "diameterMax": 28.4472296503,
     "missKm": 8575667.693940047,
@@ -52,6 +45,13 @@
     "name": "(2016 BU)",
     "diameterMax": 27.1668934089,
     "missKm": 19110801.4250683,
+    "hazardous": false,
+    "date": "2026-12-24"
+  },
+  {
+    "name": "(2017 WJ16)",
+    "diameterMax": 76.5667086792,
+    "missKm": 21248431.539205976,
     "hazardous": false,
     "date": "2026-12-24"
   }
