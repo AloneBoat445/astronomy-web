@@ -8,12 +8,14 @@ import { planetAngle } from "../stars.js";
 import { systemDraw, showDetail, glowSize, decorStars, frameAu } from "../sysdraw.js";
 import { faceColors, glowTex } from "./mesh.js";
 import { createRig } from "./rig.js";
+import { ciColor, magSize, nearestPx } from "../catalog.js";
 
 const K = 1 / AU_PER_LY; // AU → ly
 const GOLD = 0xffc46b; // สีเดียวกับดวงอาทิตย์ในชั้นสุริยะ
 const DECOR_N = 400;
 const ORBIT_A = 0.32; // ความทึบเส้นวงโคจร
 const COMP_A = 0.18; // เส้นวงดาวคู่ (ภาพประกอบ)
+const CAT_R = 0.05; // รัศมีกรอบตอนถึงดาวแคตตาล็อก (ly)
 
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 // จุดบนระนาบวงโคจร (AU, ระนาบ ecliptic ของระบบ) → พิกัด Three
@@ -199,11 +201,56 @@ export function createStarsScene(canvas, { date, systems }) {
   }
   setDate(date);
 
+  // ---- ดาวแคตตาล็อก HYG: THREE.Points ก้อนเดียว (ขนาดจากความสว่าง สีจาก B−V) ----
+  const cat = new Map(); // id → { i, v }
+  let catPts = null, catList = [];
+  const hi = glow(0xffffff, 0.035); // วงเรืองของดาวแคตตาล็อกที่เลือก
+  hi.visible = false;
+  scene.add(hi);
+  function setCatalog(dests) {
+    if (catPts) return;
+    catList = dests;
+    const n = dests.length;
+    const P = new Float32Array(n * 3), C = new Float32Array(n * 3), S = new Float32Array(n);
+    const c = new THREE.Color();
+    dests.forEach((d, i) => {
+      const w = toWorld(d.cat.pos);
+      P.set([w.x, w.y, w.z], i * 3);
+      c.setHex(ciColor(d.cat.ci, d.cat.spect));
+      C.set([c.r, c.g, c.b], i * 3);
+      S[i] = magSize(d.cat.mag) * renderer.getPixelRatio();
+      cat.set(d.id, { i, v: new THREE.Vector3(w.x, w.y, w.z) });
+    });
+    const g = keep(new THREE.BufferGeometry());
+    g.setAttribute("position", new THREE.BufferAttribute(P, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(C, 3));
+    g.setAttribute("size", new THREE.BufferAttribute(S, 1));
+    const m = keep(new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `attribute float size; attribute vec3 color; varying vec3 vC;
+        void main() { vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = size; }`,
+      fragmentShader: `varying vec3 vC;
+        void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+          float a = smoothstep(1.0, 0.0, r); gl_FragColor = vec4(vC * (0.35 + 0.65 * a), a); }`,
+    }));
+    catPts = new THREE.Points(g, m);
+    catPts.renderOrder = 0;
+    scene.add(catPts);
+  }
+  // ดาวแคตตาล็อกที่ใกล้จุดคลิกที่สุด (10 px)
+  function pickCat(x, y) {
+    if (!catPts) return null;
+    const pts = catList.map((d, i) => ({ i, ...rig.project(cat.get(d.id).v, 0) }));
+    const i = nearestPx(pts, x, y, 10);
+    return i >= 0 ? catList[i].id : null;
+  }
+
   // ระบบนี้แสดงรายละเอียดอยู่ไหม (ตามระยะกล้องตอนนี้)
   const near = (e) => !!e.d && showDetail(camera.position.distanceTo(e.obj.position), e.d.extent);
 
   // ตำแหน่งในชั้น (ly, พิกัด Three) — ดาวเคราะห์ = ดาวแม่ + ตำแหน่งในระบบ × 1/AU_PER_LY
   function posV(id) {
+    if (cat.has(id)) return cat.get(id).v.clone();
     const it = items.get(id);
     if (!it) return new THREE.Vector3();
     const p = it.sys.obj.position.clone();
@@ -220,6 +267,7 @@ export function createStarsScene(canvas, { date, systems }) {
   // ฉายลงจอ; ดาวเคราะห์ของระบบที่ซ่อนรายละเอียด = ไม่อยู่บนจอ (ไม่มีป้าย/คลิกไม่ได้)
   const OFF = { x: 0, y: 0, r: 0, front: false };
   function project(id) {
+    if (cat.has(id)) return rig.project(cat.get(id).v, 0);
     const it = items.get(id);
     if (!it) return OFF;
     const e = it.sys;
@@ -236,11 +284,17 @@ export function createStarsScene(canvas, { date, systems }) {
       meshes.push(e.star, ...e.planets.map((it) => it.mesh));
       if (e.comp) meshes.push(e.comp);
     }
-    return rig.pick(x, y, meshes, ids, project);
+    return rig.pick(x, y, meshes, ids, project) ?? pickCat(x, y); // ดาวรวมมาก่อน แล้วค่อยแคตตาล็อก
   }
 
   // เน้นวงโคจรของดาวเคราะห์ที่เลือก
   function setSelected(id) {
+    const c = cat.get(id);
+    hi.visible = !!c;
+    if (c) {
+      hi.position.copy(c.v);
+      hi.material.color.setHex(ciColor(catList[c.i].cat.ci, catList[c.i].cat.spect));
+    }
     for (const e of sys.values()) {
       for (const it of e.planets) {
         const b = it.line.userData.base;
@@ -288,6 +342,7 @@ export function createStarsScene(canvas, { date, systems }) {
 
   // รัศมี (ly) ที่ควรเห็นในกรอบเมื่อไปถึง id: ระบบทั้งระบบ / ดาวเคราะห์ + ดาวแม่
   function extent(id) {
+    if (cat.has(id)) return CAT_R;
     const it = items.get(id);
     if (!it) return 0;
     const s = it.sys.s;
@@ -305,7 +360,7 @@ export function createStarsScene(canvas, { date, systems }) {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
     setDate, setScale() {}, pos, place, rest, follow, pose, resize, setShift, setUp: rig.setUp, project, pick, setSelected, spin, render, dispose,
-    setVisible, setOpacity, extent,
+    setVisible, setOpacity, extent, setCatalog, hasCat: (id) => cat.has(id),
     get size() { return { w: rig.w, h: rig.h }; },
   };
 }

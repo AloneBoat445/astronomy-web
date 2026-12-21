@@ -13,6 +13,14 @@ export const ALL = [...DESTINATIONS, ...STAR_DESTS, ...GALAXY_DESTS]; // ทุ�
 
 export { DESTINATIONS };
 
+// ดาวแคตตาล็อก HYG (โหลดทีหลังตอนเปิดชั้นดาว): id → จุดหมาย; FOUND = ที่มีชื่อเฉพาะ (ค้นหาได้)
+export const CAT = new Map();
+export const FOUND = [];
+export function addCatalog(dests, namedDests = []) {
+  for (const d of dests) CAT.set(d.id, d);
+  FOUND.push(...namedDests);
+}
+
 // ทำให้ข้อความเทียบกันได้
 const norm = (s) =>
   String(s).normalize("NFD").replace(/[̀-ͯʻ'’‘ʼ]/g, "").toLowerCase().trim();
