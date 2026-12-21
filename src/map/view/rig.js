@@ -9,14 +9,22 @@ const PICK_PX = 14;
 
 // onClip(): เรียกทุกครั้งที่ปรับระยะตัดภาพ (เช่น ให้ดาวพื้นหลังตามกล้อง)
 // axis: แกนหมุนรอบเป้า (พิกัดโลก) ถ้าไม่ใช่แกนขึ้น — OrbitControls จำแกนจาก camera.up ตอนสร้าง
-// แล้วคืน camera.up เป็นแกนขึ้นของโลก → หมุน/ลากรอบ axis แต่ภาพไม่เอียง (ขอบจอบนยังเป็นทิศเหนือ ecliptic)
-// maxPolar: มุมสูงสุดจาก axis — ต้องกันกล้องห่างแกนขึ้นของโลก (lookAt จะหมุนภาพแรงใกล้ขั้ว)
-export function createRig(canvas, renderer, layer, onClip, { axis, maxPolar } = {}) {
+// upIsAxis: true = camera.up คงเป็น axis (ขอบจอบน = ขั้วของ axis) → หมุนได้รอบทิศ ไม่หมุนภาพใกล้ขั้วโลก
+//           false = คืน camera.up เป็นแกนขึ้นของโลก (ต้องกันกล้องห่างแกนขึ้นของโลกด้วย maxPolar)
+// maxPolar: มุมสูงสุดจาก axis
+export function createRig(canvas, renderer, layer, onClip, { axis, maxPolar, upIsAxis = false } = {}) {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.001, 5000);
 
   if (axis) camera.up.set(axis.x, axis.y, axis.z).normalize();
   const controls = new OrbitControls(camera, canvas);
-  camera.up.set(0, 1, 0);
+  if (!(axis && upIsAxis)) camera.up.set(0, 1, 0);
+  const home = camera.up.clone(); // แกนขึ้นของชั้นนี้ตอนพัก
+
+  // แกนขึ้นชั่วคราว (เช่น ไล่ระหว่างชั้นตอน warp); null = คืนแกนของชั้น
+  function setUp(v) {
+    if (v) camera.up.set(v.x, v.y, v.z).normalize();
+    else camera.up.copy(home);
+  }
   controls.enablePan = false;
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
@@ -122,7 +130,7 @@ export function createRig(canvas, renderer, layer, onClip, { axis, maxPolar } = 
   }
 
   return {
-    camera, controls, fit, place, rest, track, pose, resize, setShift, project, pick,
+    camera, controls, fit, place, rest, track, pose, resize, setShift, project, pick, setUp,
     get w() { return W; },
     get h() { return H; },
   };

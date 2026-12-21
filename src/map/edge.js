@@ -61,13 +61,36 @@ export function crossTo(layer, cam, dir, dist, min, max) {
   return atLimit(dist, min, max, dir) ? to : null;
 }
 
+const SGR = "sgr-a-star"; // ซูมเข้าสุดที่นี่ (ชั้น galaxy) = เข้าหลุมดำ
+
+// ปีนทีละขั้น ที่ขอบของทิศนั้นเท่านั้น (ไม่ถึงขอบ/ไปไม่ได้ = null):
+// ออก: ภาพรวม → ชั้นนอก, วัตถุอื่น → ภาพรวมของชั้นตัวเอง
+// เข้า: ภาพรวม → ชั้นใน, Sagittarius A* → หลุมดำ, วัตถุอื่น = null
+export function climbTo(layer, cam, dir, dist, min, max) {
+  if (!atLimit(dist, min, max, dir)) return null;
+  if (isOverview(layer, cam)) {
+    const to = nextLayer(layer, dir);
+    return to ? { kind: "layer", to } : null;
+  }
+  if (dir === "out") return OV_OF[layer] != null ? { kind: "overview", to: layer } : null;
+  return layer === "galaxy" && cam === SGR ? { kind: "bh" } : null;
+}
+
 const HINT = {
   "solar|out": "Keep zooming to leave the Solar System",
   "stars|out": "Keep zooming to leave the nearby stars",
   "galaxy|in": "Keep zooming in to return to the nearby stars",
   "stars|in": "Keep zooming in to return to the Solar System",
+  "solar|up": "Keep zooming to see the whole Solar System",
+  "stars|up": "Keep zooming to see all the nearby stars",
+  "galaxy|up": "Keep zooming to see the whole Milky Way",
+  "bh|in": "Keep zooming in to fall into the black hole",
 };
-export const hintText = (layer, dir) => HINT[`${layer}|${dir}`] ?? null;
+// kind (จาก climbTo): overview = ปีนไปภาพรวม, bh = เข้าหลุมดำ, อื่น ๆ/ไม่ใส่ = ข้ามชั้นแบบเดิม
+export function hintText(layer, dir, kind) {
+  const key = kind === "overview" ? `${layer}|up` : kind === "bh" ? "bh|in" : `${layer}|${dir}`;
+  return HINT[key] ?? null;
+}
 
 const NOTCH = 50; // px: Δ ต่อเหตุการณ์ตั้งแต่นี้ = ล้อเมาส์หนึ่งรอย
 const STEP = 100; // px: Δ เล็ก ๆ (ทัชแพด) สะสมครบนี้ = หนึ่งก้าว

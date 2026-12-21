@@ -134,6 +134,22 @@ describe("stepDownMap", () => {
     expect(stepDownMap(t, 50)).toBe(t);
     expect(t.stars).toBeGreaterThanOrEqual(60000);
   });
+  it("without a black hole view it skips bhSteps and bhScale", () => {
+    const a = stepDownMap(top, 50, { hasBh: false });
+    expect(a.bloomRes).toBeLessThan(top.bloomRes);
+    const b = stepDownMap(a, 50, { hasBh: false });
+    expect(b.stars).toBe(60000); // ข้ามขั้นของหลุมดำ
+    expect(b.bhSteps).toBe(top.bhSteps);
+    expect(b.bhScale).toBe(top.bhScale);
+    const c = stepDownMap(b, 50, { hasBh: false });
+    expect(c.bloom).toBe(false);
+    expect(stepDownMap(c, 50, { hasBh: false })).toBe(c);
+  });
+  it("hasBh defaults to true (black hole steps stay in order)", () => {
+    const a = stepDownMap(top, 50);
+    expect(stepDownMap(a, 50).bhSteps).toBeLessThan(top.bhSteps);
+    expect(stepDownMap(a, 50, { hasBh: true })).toEqual(stepDownMap(a, 50));
+  });
   it("from a weak start it skips stages already at the floor", () => {
     let t = mapTier({});
     for (let i = 0; i < 6; i++) t = stepDownMap(t, 50);

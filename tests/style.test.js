@@ -58,7 +58,7 @@ describe("nebula palette is gone", () => {
     expect(rules(`<style>a{color:${c}}</style>`)).toContain("oldColor"));
 });
 
-// เงา/เบลอ: ห้ามทุกแบบ ยกเว้น text-shadow รัศมี --void (0 0 Npx var(--void), ไม่เกิน 2 ชั้น) บน .m-label เท่านั้น
+// เงา/เบลอ: ห้ามทุกแบบ ยกเว้น text-shadow รัศมี --void (0 0 Npx var(--void), ไม่เกิน 2 ชั้น) บนป้าย .m-label (แผนที่) และ .mk (แถบหน้าแรก) เท่านั้น
 const HALO = /^0 0 \d+px var\(--void\)(\s*,\s*0 0 \d+px var\(--void\))?$/;
 function shadowIssues(src) {
   const css = src.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -66,7 +66,7 @@ function shadowIssues(src) {
   if (/box-shadow|backdrop-filter|drop-shadow/.test(css)) bad.push("box/backdrop/drop");
   for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     for (const d of m[2].matchAll(/text-shadow\s*:\s*([^;}]*)/g)) {
-      const onLabel = m[1].trim().split(",").every((x) => /^\.m-label\b/.test(x.trim()));
+      const onLabel = m[1].trim().split(",").every((x) => /^\.m-label\b|^\.orb :global\(\.mk\)$/.test(x.trim()));
       if (!onLabel || !HALO.test(d[1].trim())) bad.push(`text-shadow: ${d[1].trim()}`);
     }
   }
@@ -90,6 +90,8 @@ describe("quiet HUD styles", () => {
   describe("shadowIssues guard", () => {
     it("allows the void halo on .m-label", () =>
       expect(shadowIssues(".m-label { text-shadow: 0 0 4px var(--void), 0 0 8px var(--void); }")).toEqual([]));
+    it("allows the void halo on the home strip's .mk labels", () =>
+      expect(shadowIssues(".orb :global(.mk) { text-shadow: 0 0 4px var(--void), 0 0 8px var(--void); }")).toEqual([]));
     it("rejects a light-coloured text-shadow", () =>
       expect(shadowIssues(".m-label { text-shadow: 0 0 6px var(--disc); }")).not.toEqual([]));
     it("rejects the void halo on other selectors", () =>
@@ -103,6 +105,8 @@ describe("quiet HUD styles", () => {
         expect(shadowIssues(`.m-label { ${d}; }`)).not.toEqual([]);
     });
   });
+  it("no glow, shadow or blur on the home page", () =>
+    expect(shadowIssues(readFileSync("src/pages/index.astro", "utf8"))).toEqual([]));
   it("the map-page nav sits at 55% and comes back on hover or focus", () => {
     const nav = readFileSync("src/components/Nav.astro", "utf8");
     expect(nav).toMatch(/html\.fs\)\s*\.nav\s*\{[^}]*opacity:\s*\.55/);

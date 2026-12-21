@@ -7,6 +7,7 @@ fly through a 3D map of the Solar System and nearby stars.
 
 **Live site:** https://astronomy-web.boatkonlor445.workers.dev/
 
+> Designed and built by **AloneBoat445**, the sole owner of this project.
 > © 2026 AloneBoat445. All rights reserved. See [LICENSE](LICENSE). This is not open source.
 
 ---
@@ -26,7 +27,7 @@ fly through a 3D map of the Solar System and nearby stars.
 - [Deploying](#deploying)
 - [Accessibility and performance](#accessibility-and-performance)
 - [Credits](#credits)
-- [License](#license)
+- [Author and license](#author-and-license)
 
 ---
 
@@ -66,13 +67,14 @@ In short, the direction is called **Starlight and disc**:
 | `--blue` | `#8fb0db` | where you are: current page, selection, focus |
 
 - **Type:** Archivo for headings, IBM Plex Sans for text, tabular figures for numbers.
-- **Motion:** feedback 120 to 180 ms, big moves 600 to 900 ms (expo out). Scroll-linked motion is
-  linear with a 0.8 s scrub, so it follows your scroll with a little weight.
-- **Never used:** glass blur, gradient text, neon glow, fade-up on every section, bounce, endless loops
-  (the black hole itself is the one exception).
+- **Motion:** feedback 120 to 180 ms, big moves 600 to 900 ms (expo out). The home strip follows your
+  scroll with a smoothed follow (about 0.11 s), so it moves with a little weight.
+- **Never used:** glass blur, gradient text, neon glow, fade-up on every section, bounce, endless loops.
+  Two exceptions: the black hole itself, and the 3D zoom-out strip on the home page, which may use
+  soft bloom and gentle ambient loops (twinkle, orbits, flow pulses; approved 2026-12-20, see `MASTER.md`).
 
-The design was made with the genjutsu `paint` pipeline: brainstorm, two theses validated in a preview
-room, a design system, then the build and an audit.
+The design was explored as browser mockups, narrowed to one direction, written down as a design
+system, then built and audited against it.
 
 ---
 
@@ -83,8 +85,9 @@ room, a design system, then the build and an audit.
 | Site | [Astro 5](https://astro.build), static output, plain JavaScript (no framework) |
 | 3D map | [three.js](https://threejs.org) |
 | Black hole | WebGL2 fragment shader (GLSL), written by hand |
-| Drawn objects and starfield | Canvas 2D, generated in code (no image files) |
-| Scroll motion | [GSAP](https://gsap.com) with ScrollTrigger |
+| Home zoom-out strip | three.js scenes with bloom, one offscreen renderer; Canvas 2D drawings as the fallback |
+| Starfield | Canvas 2D, generated in code |
+| Scroll motion | Plain JavaScript: a `requestAnimationFrame` loop with a smoothed follow (`src/lib/journey.js`) |
 | Tests | [Vitest](https://vitest.dev) |
 | Data refresh | GitHub Actions, daily |
 | Hosting | Cloudflare Workers (Workers Builds from GitHub) |
@@ -142,7 +145,8 @@ astronomy-web/
 ├─ public/                   static files (favicon, black-hole still, media)
 ├─ scripts/fetch-data.mjs    the daily data job
 ├─ tests/                    Vitest tests, mirroring src/
-├─ tools/renders/            renders the video loops and stills in public/media
+├─ tools/renders/            renders the video loops and stills in public/media, and bakes the
+│                            Earth's cloud layer (bake-clouds.mjs → public/textures/clouds.png)
 └─ docs/superpowers/         design specs and implementation plans
 ```
 
@@ -161,12 +165,13 @@ reduces the number of light steps (the picture stays sharp), then the resolution
 If it is still slow, it stops and shows the sharp still image instead. Phones with a software GPU get
 the still image straight away.
 
-### Scale journey (`src/pages/index.astro`, `src/lib/sky.js`)
+### Scale journey (`src/pages/index.astro`, `src/components/journey3d.js`, `src/lib/journey-scenes.js`)
 
-On wide screens the section pins and a GSAP ScrollTrigger moves the row sideways as you scroll down,
-sized so the whole section fits the screen height. Each object is drawn once into an offscreen canvas
-at 2.4× resolution and then zooms from 2.4× to 1× as it arrives, like a camera pulling back. On
-phones, or with reduced motion, the steps are a normal vertical list.
+Each step is a small three.js scene: a starlight figure, a textured Earth marking your guessed home (time
+zone only), the Solar System, Proxima Centauri, the Milky Way and Laniakea's flow lines. One offscreen
+renderer with bloom draws each visible step into a canvas inside that step, so it scrolls with its text.
+Wide screens pin the section and slide the row sideways; phones and reduced motion get a vertical list,
+and without a usable GPU the flat `src/lib/sky.js` drawings are shown instead.
 
 ### Space map (`src/map/`)
 
@@ -222,12 +227,20 @@ write hex colours in page styles: the style check test will fail.
 npm test
 ```
 
-Vitest runs about 335 tests: orbital maths, data parsers, map layers, quality tiers, the game, the
+Vitest runs more than 540 tests: orbital maths, data parsers, map layers, quality tiers, the game, the
 starfield and drawn-object generators, and a **style check** (`tests/style.test.js`) that fails if a
 page uses a banned pattern: an old colour, a hex value outside the theme, ALL-CAPS labels, gradient
 text, or "→" in visible text.
 
 Visual and motion checks are done by hand in a browser, at desktop width and at 390 px.
+
+The space map also has a **whole-map sweep** (`tools/sweep/map-sweep.mjs`). It opens every destination
+in every layer, plus the three layer overviews, in a headless Chrome. For each one it zooms to both
+limits, drags a full 360° turn around the object, climbs out with the zoom gesture and picks the
+object again (its card must open), or for an overview goes back in through the scale bar. It prints `ok` or the reason for each stop. Sagittarius A* also gets the black hole's
+zoom, turn, leave and re-enter. Playwright is installed globally, not as a project dependency. With
+`npx astro preview --port 4321` running, run `node tools/sweep/map-sweep.mjs`. Setup and options
+are in [tools/sweep/README.md](tools/sweep/README.md).
 
 ---
 
@@ -258,20 +271,30 @@ on a feature branch and reaches `main` through a pull request.
 
 ## Credits
 
-- **Data:** NASA Open APIs (APOD, NeoWs), NASA/JPL Solar System Dynamics, the NASA Exoplanet Archive
+- **Data:** NASA Open APIs (APOD, NeoWs; when an APOD picture has a copyright owner, the site shows
+  only the owner's name and a link to NASA's page, not the picture itself), NASA/JPL Solar System Dynamics, the NASA Exoplanet Archive
   (Caltech/IPAC; this research has made use of the NASA Exoplanet Archive), Launch Library 2 by
   The Space Devs.
 - **Images and animations:** original illustrations made for this site, simplified and not to scale.
+  Earth image: NASA Visible Earth, Blue Marble (public domain), via the three-globe package's example images.
+  Ocean mask for the Earth's sun glint (`public/textures/water.png`): via the three-globe package's example
+  images, derived from NASA imagery. Cloud layer (`public/textures/clouds.png`): generated for this site
+  (`tools/renders/bake-clouds.mjs`).
   The black hole is inspired by the look made famous by *Interstellar* (2014) but rendered from
   scratch; no film frames are used.
+  The site's sense of scale and wonder is also inspired by *Project Hail Mary* (Andy Weir's novel,
+  2021, and its film adaptation); no text, images or film frames from either are used.
 - **Fonts:** Archivo and IBM Plex Sans via Google Fonts (SIL Open Font License).
-- **Libraries:** Astro, three.js, GSAP, Vitest, under their own licences.
+- **Libraries:** Astro, three.js, Vitest, under their own licences. GSAP is installed, currently unused.
 
 The full list is on the site at `/credits`.
 
 ---
 
-## License
+## Author and license
+
+Astronomy Web is designed, written and maintained by **AloneBoat445**
+([github.com/AloneBoat445](https://github.com/AloneBoat445)), who is its only owner.
 
 © 2026 AloneBoat445. **All rights reserved.**
 

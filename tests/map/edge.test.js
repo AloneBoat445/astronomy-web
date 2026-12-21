@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { createEdge, nextLayer, atLimit, hintText, wheelStep, pinchStep, OV_OF, isOverview, crossTo, sameStop } from "../../src/map/edge.js";
+import { createEdge, nextLayer, atLimit, hintText, wheelStep, pinchStep, OV_OF, isOverview, crossTo, sameStop, climbTo } from "../../src/map/edge.js";
+import { GALAXY_OV } from "../../src/map/galaxy.js";
 
 describe("createEdge (brief)", () => {
   it("one flick only hints", () => { const e = createEdge(); expect(e.push("out", 0)).toBe("hint"); });
@@ -198,5 +199,77 @@ describe("sameStop", () => {
     expect(sameStop("stars-overview", "stars-overview")).toBe(true);
     expect(sameStop("mars", "sun")).toBe(false);
     expect(sameStop("solar-system", "stars-overview")).toBe(false);
+  });
+});
+
+// ปีนออกทีละขั้น: วัตถุ → ภาพรวมของชั้น → ชั้นนอก; ซูมเข้า Sagittarius A* = หลุมดำ
+describe("climbTo (one rung at a time)", () => {
+  it("an object at its max climbs to its own layer's overview", () => {
+    expect(climbTo("solar", "earth", "out", 10, 1, 10)).toEqual({ kind: "overview", to: "solar" });
+    expect(climbTo("stars", "proxima", "out", 4, 0.5, 4)).toEqual({ kind: "overview", to: "stars" });
+    expect(climbTo("galaxy", "lmc", "out", 4, 0.5, 4)).toEqual({ kind: "overview", to: "galaxy" });
+  });
+  it("not at the limit = null", () => {
+    expect(climbTo("solar", "earth", "out", 5, 1, 10)).toBe(null);
+    expect(climbTo("solar", "sun", "out", 5, 1, 10)).toBe(null);
+    expect(climbTo("galaxy", "sgr-a-star", "in", 2, 0.5, 4)).toBe(null);
+  });
+  it("an overview at its max crosses to the outer layer", () => {
+    expect(climbTo("solar", "sun", "out", 10, 1, 10)).toEqual({ kind: "layer", to: "stars" });
+    expect(climbTo("solar", "solar-system", "out", 10, 1, 10)).toEqual({ kind: "layer", to: "stars" });
+    expect(climbTo("stars", "stars-overview", "out", 4, 0.5, 4)).toEqual({ kind: "layer", to: "galaxy" });
+  });
+  it("the Milky Way overview is outermost", () => {
+    expect(climbTo("galaxy", GALAXY_OV, "out", 4, 0.5, 4)).toBe(null);
+  });
+  it("zoom-in crossing stays overview-only", () => {
+    expect(climbTo("galaxy", GALAXY_OV, "in", 0.5, 0.5, 4)).toEqual({ kind: "layer", to: "stars" });
+    expect(climbTo("stars", "stars-overview", "in", 0.5, 0.5, 4)).toEqual({ kind: "layer", to: "solar" });
+    expect(climbTo("solar", "sun", "in", 1, 1, 10)).toBe(null);
+    expect(climbTo("solar", "earth", "in", 1, 1, 10)).toBe(null);
+    expect(climbTo("stars", "proxima", "in", 0.5, 0.5, 4)).toBe(null);
+  });
+  it("Sagittarius A* at its min falls into the black hole; other galaxy objects do not", () => {
+    expect(climbTo("galaxy", "sgr-a-star", "in", 0.5, 0.5, 4)).toEqual({ kind: "bh" });
+    expect(climbTo("galaxy", "lmc", "in", 0.5, 0.5, 4)).toBe(null);
+    expect(climbTo("stars", "sgr-a-star", "in", 0.5, 0.5, 4)).toBe(null); // ต้องอยู่ชั้น galaxy
+  });
+  it("Sagittarius A* at its max climbs to the Milky Way overview", () => {
+    expect(climbTo("galaxy", "sgr-a-star", "out", 4, 0.5, 4)).toEqual({ kind: "overview", to: "galaxy" });
+  });
+  it("crossTo is unchanged for existing callers", () => {
+    expect(crossTo("solar", "earth", "out", 10, 1, 10)).toBe(null);
+    expect(crossTo("solar", "sun", "out", 10, 1, 10)).toBe("stars");
+  });
+});
+
+describe("hintText (kinds)", () => {
+  it("overview kind says where the climb goes", () => {
+    expect(hintText("solar", "out", "overview")).toBe("Keep zooming to see the whole Solar System");
+    expect(hintText("stars", "out", "overview")).toBe("Keep zooming to see all the nearby stars");
+    expect(hintText("galaxy", "out", "overview")).toBe("Keep zooming to see the whole Milky Way");
+  });
+  it("bh kind says the black hole is next", () => {
+    expect(hintText("galaxy", "in", "bh")).toBe("Keep zooming in to fall into the black hole");
+  });
+  it("layer kind and two-arg calls keep the old wording", () => {
+    expect(hintText("solar", "out", "layer")).toBe("Keep zooming to leave the Solar System");
+    expect(hintText("stars", "in")).toBe("Keep zooming in to return to the Solar System");
+    expect(hintText("galaxy", "out")).toBe(null);
+  });
+});
+
+// Review Focus 3: ท่าซูมระหว่าง warp / หลังข้าม ต้องไม่ข้ามซ้ำ
+describe("createEdge lock after a climb", () => {
+  it("every push within 1,200 ms of go returns null, even after a quiet pause", () => {
+    const e = createEdge();
+    e.push("out", 0); e.push("out", 50);
+    expect(e.push("out", 100)).toBe("go");
+    for (const t of [150, 300, 750, 1000, 1250]) expect(e.push("out", t)).toBe(null);
+  });
+  it("a fresh gesture after 1.2 s and a pause can climb again", () => {
+    const e = createEdge();
+    e.push("in", 0); e.push("in", 50); e.push("in", 100); // go
+    expect(e.push("in", 1400)).toBe("hint");
   });
 });

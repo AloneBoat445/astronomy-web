@@ -24,19 +24,29 @@ export function sunArmRotation() {
 // แกนดาราจักรหนึ่งหน่วยในกรอบ ecliptic: [ไปใจกลาง (l 0°), l 90°, ขั้วเหนือ (b 90°)] — คำนวณครั้งเดียว
 export const galBasis = () => [galToXyz(0, 0, 1), galToXyz(90, 0, 1), galToXyz(0, 90, 1)];
 
-// มุมกล้องสูงสุดจากขั้วเหนือดาราจักร (เรเดียน, ~46°): ขั้วดาราจักรห่างขั้วเหนือ ecliptic 60.2°
-// → กล้องห่างแกนขึ้นของโลก ≥ 14° เสมอ (lookAt ไม่หมุนภาพพลิก) และไม่มองดิสก์จากด้านข้าง/ด้านล่าง
-export const GAL_MAX_POLAR = 0.8;
+// มุมกล้องสูงสุดจากขั้วเหนือดาราจักร (เรเดียน): หมุนได้รอบทิศ ทั้งด้านข้างและด้านล่างดิสก์
+// กล้องใช้ขั้วดาราจักรเป็นแกนขึ้น (upIsAxis) → ไม่ต้องกันห่างขั้ว ecliptic; เว้นแค่ 0.15 จากขั้วใต้
+export const GAL_MAX_POLAR = Math.PI - 0.15;
 
-// ทิศกล้อง (เวกเตอร์หนึ่งหน่วย พิกัดโลกของ Three) เอียง tilt° จากขั้วเหนือดาราจักรไปฝั่งดวงอาทิตย์
+// ทิศกล้อง (เวกเตอร์หนึ่งหน่วย พิกัดโลกของ Three) เอียง tilt° จากขั้วเหนือดาราจักร
+// side° = หมุนทิศที่เอียงรอบขั้ว: 0 = ฝั่งดวงอาทิตย์ (−X), 90 = ฝั่งเมฆแมเจลแลน (−Y)
 // ระนาบดาราจักรเอียง ~60° กับ ecliptic → เล็งจากขั้วดาราจักร ไม่ใช่ dirFrom(az, el)
-export function galView(tilt = 30) {
-  const [X, , Z] = galBasis().map(toWorld);
+export function galView(tilt = 30, side = 0) {
+  const [X, Y, Z] = galBasis().map(toWorld);
   const t = (tilt * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
-  const d = { x: c * Z.x - s * X.x, y: c * Z.y - s * X.y, z: c * Z.z - s * X.z };
+  const a = (side * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+  const d = {
+    x: c * Z.x - s * (ca * X.x + sa * Y.x),
+    y: c * Z.y - s * (ca * X.y + sa * Y.y),
+    z: c * Z.z - s * (ca * X.z + sa * Y.z),
+  };
   const l = Math.hypot(d.x, d.y, d.z);
   return { x: d.x / l, y: d.y / l, z: d.z / l };
 }
+
+// ด้านที่กล้องเอียงตอนถึงชั้น galaxy (องศา): ขอบจอบน = ขั้วเหนือดาราจักร →
+// เมฆแมเจลแลนอยู่ใต้ดิสก์ ดวงอาทิตย์อยู่ซ้ายใจกลาง (ป้ายชื่อเมฆไม่ชนขอบจอข้าง)
+export const GAL_SIDE = 90;
 
 // จุดบนดิสก์ (u, v หน่วยรัศมี, ใจกลาง = 0; ดวงอาทิตย์ = (−SUN_R, 0)) + ความสูง h (ly) → ecliptic (ly)
 // u, v, h เป็นมือขวา (h = ทิศขั้วเหนือ) → แขนก้นหอยของ galaxyPoints เป็นแขนตาม (trailing) เหมือนจริง

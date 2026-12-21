@@ -11,7 +11,8 @@ export function createLabels(layer, dests, onPick, diag = false) {
       d.name,
     );
     layer.append(node);
-    return { id: d.id, pri: labelPriority(d), node, w: 0, h: 0 };
+    // แขนกังหัน (ไม่มีวงแหวน) อยู่ห่างจุดกว่า: ไม่ชิดป้าย "You are here" ที่จุดเกือบเดียวกัน
+    return { id: d.id, pri: labelPriority(d), node, w: 0, h: 0, gap: d.kind === "arm" ? 12 : 6 };
   });
 
   // วัดขนาดใหม่เมื่อฟอนต์โหลด/จอเปลี่ยน
@@ -40,7 +41,7 @@ export function createLabels(layer, dests, onPick, diag = false) {
       const p = ps[i];
       const show = p.front && p.x > -40 && p.x < W + 40 && p.y > -40 && p.y < H + 40 &&
         !(it.id === "moon" && moonNear && selId !== "moon");
-      return { id: it.id, spots: labelSpots(p.x, p.y, p.r, it.w, it.h, 6, diag), w: it.w, h: it.h, pri: it.pri, show };
+      return { id: it.id, spots: labelSpots(p.x, p.y, p.r, it.w, it.h, it.gap, diag), w: it.w, h: it.h, pri: it.pri, show };
     });
     const vis = declutter(boxes, selId, W, H, hud.length ? [...blocks, ...hud] : blocks);
     items.forEach((it) => {

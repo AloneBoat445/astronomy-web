@@ -8,8 +8,8 @@ import Base from "../layouts/Base.astro";
     <h2>Data</h2>
     <ul>
       <li><a href="https://api.nasa.gov/">NASA Open APIs</a>: Astronomy Picture of the Day (APOD) and the Near Earth
-        Object Web Service (NeoWs). Each APOD image shows its own credit. Images marked with a copyright
-        belong to their owners.</li>
+        Object Web Service (NeoWs). Each APOD picture shows its own credit. When a picture has a copyright
+        owner, this site shows only the owner's name and a link to NASA's APOD page, not the picture.</li>
       <li><a href="https://ssd-api.jpl.nasa.gov/">NASA/JPL Solar System Dynamics</a>: Small-Body Database API.</li>
       <li><a href="https://exoplanetarchive.ipac.caltech.edu/">NASA Exoplanet Archive</a>, operated by Caltech/IPAC
         under contract with NASA. This research has made use of the NASA Exoplanet Archive.</li>
@@ -21,8 +21,13 @@ import Base from "../layouts/Base.astro";
       <li>The black hole, the 'Oumuamua and comet animations, the Laniakea flow, the wormhole diagram, the survey
         animation and the Scale of the Universe pictures are original illustrations rendered for this site
         (code in <code>tools/renders</code>). They are artistic, simplified and not to scale.</li>
+      <li>Earth image: NASA Visible Earth, Blue Marble (public domain), via the three-globe package's example images.</li>
+      <li>Ocean mask for the Earth's sun glint: via the three-globe package's example images, derived from NASA imagery.</li>
+      <li>Earth's cloud layer: generated for this site (code in <code>tools/renders</code>).</li>
       <li>No film frames are used. The black hole is inspired by the visual style popularised by
         <i>Interstellar</i> (2014) but rendered from scratch.</li>
+      <li>The site's sense of scale and wonder is also inspired by <i>Project Hail Mary</i>, Andy Weir's novel (2021)
+        and its film adaptation. No text, images or film frames from either are used.</li>
     </ul>
 
     <h2>Facts</h2>
@@ -33,7 +38,7 @@ import Base from "../layouts/Base.astro";
     <h2>Libraries</h2>
     <p>Astro, three.js and Vitest (MIT), and GSAP (GreenSock Standard "no charge" licence).</p>
     <h2>Copyright</h2>
-    <p>© 2026 AloneBoat445. All rights reserved. The code, design, illustrations and text of this site may not be
+    <p>Designed and built by AloneBoat445. © 2026 AloneBoat445. All rights reserved. The code, design, illustrations and text of this site may not be
       copied or reused without permission. Third-party data, images, libraries and fonts keep their own licences.</p>
   </section>
 </Base>

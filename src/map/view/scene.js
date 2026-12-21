@@ -334,7 +334,7 @@ export function createScene(canvas, { date }) {
   return {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
-    setDate, setScale, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose,
+    setDate, setScale, pos, place, rest, follow, pose, resize, setShift, setUp: rig.setUp, project, pick, setSelected, spin, render, dispose,
     setVisible, setOpacity,
     get size() { return { w: rig.w, h: rig.h }; },
   };

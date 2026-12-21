@@ -11,28 +11,29 @@ const fmt = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short
 
 // การเดินทางข้ามมาตราส่วน (ตัวเลขจริง ปัดเป็นเลขยกกำลังของเมตร)
 const steps = [
-  { e: 0, kind: "you", name: "You", size: "about 1.7 m tall", line: "Where every journey on this site starts.", href: null },
-  { e: 7, kind: "earth", name: "Earth", size: "12,742 km across", line: "About 7.5 million of you, end to end, reach across it.", href: "/map/" },
-  { e: 13, kind: "solar", name: "Solar System", size: "about 60 AU across, to Neptune's orbit", line: "Earth is now too small to draw: a dot inside a dot.", href: "/map/" },
-  { e: 16, kind: "proxima", name: "Proxima Centauri", size: "4.24 light-years from the Sun", line: "The nearest star. Its light left when you were a few years younger.", href: "/map/" },
-  { e: 21, kind: "milkyway", name: "The Milky Way", size: "about 100,000 light-years across", line: "A few hundred billion stars. The Sun is one of them.", href: "/scale/" },
-  { e: 24, kind: "laniakea", name: "Laniakea", size: "about 520 million light-years across", line: "Our galaxy's home supercluster: 100,000 galaxies flowing the same way.", href: "/explore/laniakea/" },
+  { e: 0, eq: "1 metre", kind: "you", name: "You", size: "about 1.7 m tall", line: "Where every journey on this site starts.", href: null },
+  { e: 7, eq: "10,000 km", kind: "earth", name: "Earth", size: "12,742 km across", line: "About 7.5 million of you, end to end, reach across it.", href: "/map/" },
+  { e: 13, eq: "67 AU", kind: "solar", name: "Solar System", size: "about 60 AU across, to Neptune's orbit", line: "Earth is now too small to draw: a dot inside a dot.", href: "/map/" },
+  { e: 16, eq: "1 light-year", kind: "proxima", name: "Proxima Centauri", size: "4.24 light-years from the Sun", line: "The nearest star. Its light left when you were a few years younger.", href: "/map/" },
+  { e: 21, eq: "100,000 light-years", kind: "milkyway", name: "The Milky Way", size: "about 100,000 light-years across", line: "A few hundred billion stars. The Sun is one of them.", href: "/scale/" },
+  { e: 24, eq: "100 million light-years", kind: "laniakea", name: "Laniakea", size: "about 520 million light-years across", line: "Our galaxy's home supercluster: 100,000 galaxies flowing the same way.", href: "/explore/laniakea/" },
 ];
 ---
 <Base title="Astronomy Web">
   <Hero />
 
+  <div class="pin">
   <section id="journey" class="journey" aria-labelledby="journey-h">
     <div class="wrap jhead">
       <h2 id="journey-h">Zoom out, one power of ten at a time</h2>
-      <p class="muted">Keep scrolling. Each step is the last one shrunk to a point.</p>
+      <p class="muted">Keep scrolling. Each step is the last one shrunk to a point. <b>10<sup>7</sup> m</b> means a 1 followed by seven zeros, in metres.</p>
     </div>
     <div class="jview">
       <ol class="track">
-        {steps.map((s, i) => (
+        {steps.map((s) => (
           <li class="step">
             <div class="orb" aria-hidden="true"><canvas data-kind={s.kind}></canvas></div>
-            <p class="exp">10<sup>{s.e}</sup> m</p>
+            <p class="exp"><span>10<sup>{s.e}</sup> m</span> <span class="eq">{s.eq}</span></p>
             <h3>{s.name}</h3>
             <p class="size dist">{s.size}</p>
             <p class="line">{s.line}</p>
@@ -43,6 +44,7 @@ const steps = [
     </div>
     <div class="wrap jbar" aria-hidden="true"><span class="fill"></span></div>
   </section>
+  </div>
 
   <section class="wrap">
     <div class="head">
@@ -86,64 +88,52 @@ const steps = [
 </Base>
 
 <script>
-  import gsap from "gsap";
-  import { ScrollTrigger } from "gsap/ScrollTrigger";
   import { paintAll } from "../lib/sky.js";
-  gsap.registerPlugin(ScrollTrigger);
+  import { startStrip } from "../components/journey-track.js";
 
-  // วาดวัตถุของแต่ละขั้น: ละเอียดเผื่อขยาย 2.4 เท่าตอนเลื่อน (ไม่แตก)
-  paintAll(document, 2.4);
-
-  // การเดินทางข้ามมาตราส่วน: เลื่อนลง = ภาพไปด้านข้าง (จอกว้าง + ไม่ลดการเคลื่อนไหว)
-  const mm = gsap.matchMedia();
-  mm.add("(min-width: 761px) and (prefers-reduced-motion: no-preference)", () => {
-    const sec = document.querySelector(".journey");
-    const track = sec.querySelector(".track");
-    // ระยะเลื่อน = ความยาวแถบ + ขอบขวา − ความกว้างจอ
-    const dist = () => track.scrollWidth + parseFloat(getComputedStyle(track).paddingLeft) - document.documentElement.clientWidth;
-
-    // scroll-linked: ease none + scrub 0.8 (ความหนักมาจากการตามช้ากว่านิ้วเล็กน้อย)
-    const move = gsap.to(track, {
-      x: () => -dist(),
-      ease: "none",
-      scrollTrigger: {
-        trigger: sec,
-        pin: true,
-        scrub: 0.8,
-        end: () => "+=" + dist(),
-        invalidateOnRefresh: true,
-      },
-    });
-    gsap.to(".jbar .fill", { scaleX: 1, ease: "none", scrollTrigger: { trigger: sec, start: "top top", end: () => "+=" + dist(), scrub: 0.8 } });
-
-    // แต่ละขั้น: กล้องถอยออก (ภาพย่อจากใหญ่ลงมาขนาดจริง)
-    for (const step of [...sec.querySelectorAll(".step")].slice(1)) {
-      const img = step.querySelector(".orb canvas");
-      gsap.fromTo(img, { scale: 2.4 }, {
-        scale: 1, ease: "none",
-        scrollTrigger: { trigger: step, containerAnimation: move, start: "left 100%", end: "left 70%", scrub: true },
-      });
-    }
-  });
+  // การเดินทางข้ามมาตราส่วน: แถบเลื่อนข้าง + ภาพ 2D ทันที; three.js โหลดเมื่อแถบเข้าใกล้จอ แล้วเปลี่ยนเป็น 3 มิติ
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // วาดภาพ 2D ละเอียดเผื่อขยาย 2.4 เท่าตอนเลื่อน (ไม่แตก)
+  startStrip(document.querySelector(".journey"), { reduced, paint: () => paintAll(document, 2.4) });
 </script>
 
 <style>
   /* ---- การเดินทางข้ามมาตราส่วน ---- */
+  .pin { position: relative; }
   .journey { padding-block: 5rem 3rem; overflow: hidden; }
-  .jhead { margin-bottom: 3rem; }
+  .jhead { margin-bottom: 3rem; position: relative; z-index: 2; }
   .jhead h2 { margin: 0 0 .5rem; max-width: 18em; }
-  .jhead p { margin: 0; }
+  .jhead p { margin: 0; max-width: 46em; }
+  .jhead b { color: var(--ink); font-weight: 500; }
   .jview { overflow: hidden; }
   .track {
     display: flex; gap: clamp(3rem, 6vw, 6rem);
     list-style: none; margin: 0; padding: 0 var(--gutter);
-    width: max-content;
+    width: max-content; will-change: transform;
   }
-  .step { width: min(360px, 80vw); display: grid; align-content: start; gap: .5rem; }
-  .orb { position: relative; width: 260px; aspect-ratio: 1; margin-bottom: 1.5rem; overflow: hidden; }
+  .step { width: min(360px, 80vw); display: grid; align-content: start; gap: .5rem; position: relative; }
+  .step > :not(.orb) { position: relative; z-index: 2; }
+  .orb { position: relative; width: 260px; aspect-ratio: 1; margin-bottom: 1.5rem; overflow: hidden; z-index: 1; }
   .orb canvas { width: 100%; height: 100%; display: block; }
-  .exp { margin: 0; font: 700 2.25rem/1 var(--font-head); color: var(--ink); }
+  /* แบบ 3 มิติ: ผืนภาพใหญ่กว่าช่อง 1.8 เท่า ขอบค่อย ๆ จางเป็นวงกลม → ไม่มีขอบเหลี่ยมให้เห็น */
+  .is-3d .jview, .is-3d .orb { overflow: visible; }
+  .orb :global(canvas.gl) {
+    position: absolute; left: -40%; top: -40%; width: 180%; height: 180%; max-width: none; pointer-events: none;
+    -webkit-mask-image: radial-gradient(closest-side, black 45%, transparent 98%);
+    mask-image: radial-gradient(closest-side, black 45%, transparent 98%);
+  }
+  /* ป้ายบนวัตถุ: วงแหวนเล็ก + ตัวหนังสือ (ไม่มีกล่อง) */
+  .orb :global(.mk) {
+    position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px;
+    font-size: 12.5px; color: var(--blue); white-space: nowrap; pointer-events: none; z-index: 2;
+    text-shadow: 0 0 4px var(--void), 0 0 8px var(--void); transition: opacity .3s;
+  }
+  .orb :global(.mk::before) { content: ""; width: 7px; height: 7px; border: 1.5px solid currentColor; border-radius: 50%; margin-left: -4px; }
+  .orb :global(.mk.dim) { color: color-mix(in srgb, var(--ink) 72%, transparent); }
+  .orb :global(.mk.dim::before) { display: none; }
+  .exp { margin: 0; font: 700 2.25rem/1 var(--font-head); color: var(--ink); display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
   .exp sup { font-size: .55em; }
+  .exp .eq { font: 500 .95rem/1 var(--font-body); color: var(--disc); }
   .step h3 { margin: .25rem 0 0; }
   .size { justify-self: start; margin: .25rem 0; }
   .line { margin: .25rem 0 .75rem; color: var(--dust); }
@@ -156,7 +146,7 @@ const steps = [
     .journey { padding-top: 3rem; }
     .track { flex-direction: column; width: auto; gap: 3rem; }
     .step { width: auto; }
-    .orb { width: min(260px, 70vw); }
+    .orb { width: min(240px, 64vw); }
     .jbar { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -165,9 +155,9 @@ const steps = [
     .jbar { display: none; }
   }
 
-  /* จอกว้าง: ตอนค้าง ทั้งส่วนต้องพอดีความสูงจอ (เผื่อเมนูด้านบน 72px) */
+  /* จอกว้าง: ส่วนนี้ค้างที่ขอบบน (sticky ใน .pin) และต้องพอดีความสูงจอ (เผื่อเมนูด้านบน 72px) */
   @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
-    .journey { height: 100svh; padding: calc(72px + clamp(1rem, 3svh, 2rem)) 0 clamp(1rem, 3svh, 2rem); display: flex; flex-direction: column; }
+    .journey { position: sticky; top: 0; height: 100svh; padding: calc(72px + clamp(1rem, 3svh, 2rem)) 0 clamp(1rem, 3svh, 2rem); display: flex; flex-direction: column; }
     .jhead { margin-bottom: clamp(1rem, 3svh, 2.5rem); }
     .jview { flex: 1; min-height: 0; }
     .orb { width: clamp(120px, 26svh, 260px); margin-bottom: clamp(.5rem, 2svh, 1.5rem); }

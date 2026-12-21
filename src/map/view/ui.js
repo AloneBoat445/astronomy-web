@@ -65,7 +65,7 @@ export function renderCard(info, { onClose, onReplay } = {}) {
     el(
       "header",
       { class: "m-ch" },
-      el("div", {}, el("p", { class: "m-type" }, info.type), el("h2", { class: "m-name" }, info.name)),
+      el("div", {}, el("p", { class: "m-type" }, info.type), el("h2", { class: "m-name", tabindex: "-1" }, info.name)),
       onClose ? el("button", { class: "m-x", type: "button", "aria-label": "Close card", onclick: onClose }, "×") : null,
     ),
     el("dl", { class: "m-rows" }, rows),
@@ -245,8 +245,15 @@ export function buildUi(root, h) {
   stage.append(hintSr);
 
   // แผงจุดหมาย + ค้นหา: เริ่มพับเป็นปุ่ม "Find a planet, star or galaxy" (ปุ่มลัด /)
+  // มือถือ: เลือกแล้วแผงพับ → โฟกัสไปปุ่ม Find ก่อน แล้วไปหัวการ์ดเมื่อการ์ดเปิด (ไม่หลุดไป body)
+  let focusCard = false;
+  const pickOnPhone = () => {
+    if (!narrow()) return;
+    focusCard = true;
+    setPanel(false, true);
+  };
   const list = destList((id) => {
-    if (narrow()) setPanel(false);
+    pickOnPhone();
     h.onSelect(id);
   });
   const search = el("input", {
@@ -281,6 +288,7 @@ export function buildUi(root, h) {
     find.setAttribute("aria-expanded", String(open));
     hud.classList.toggle("panel-open", open);
     if (open) {
+      focusCard = false;
       toGroup();
       if (focus) search.focus();
     } else if (focus) find.focus();
@@ -305,7 +313,7 @@ export function buildUi(root, h) {
     search.value = "";
     list.filter("");
     search.blur();
-    if (narrow()) setPanel(false);
+    pickOnPhone();
     h.onSelect(top.id);
   });
 
@@ -470,8 +478,14 @@ export function buildUi(root, h) {
       hud.classList.add("card-open");
       info.hidden = true;
       if (narrow()) setPanel(false);
+      if (focusCard) {
+        focusCard = false;
+        card.node.querySelector(".m-name")?.focus({ preventScroll: true });
+      }
     },
-    hideCard(showInfo = true) {
+    // keepFocus = กำลังไปจุดหมายที่จะเปิดการ์ด (select); อื่น ๆ = ล้างธงโฟกัสของมือถือ ไม่ให้ค้างไปแย่งโฟกัสทีหลัง
+    hideCard(showInfo = true, keepFocus = false) {
+      if (!keepFocus) focusCard = false;
       const old = card?.node;
       card = null;
       hud.classList.remove("card-open");

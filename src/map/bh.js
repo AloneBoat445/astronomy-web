@@ -40,6 +40,13 @@ export function bhStep(a, to, dt, reduced) {
 // ล้อ/บีบนิ้ว/ลาก เป็นของหลุมดำเมื่อเป้าคือหลุมดำ (กำลังออก = คืนให้ดาราจักร)
 export const bhOwns = (bh) => bh.to === 1;
 
+// canvas ที่สี่รับอินพุต + ป้ายหลุมดำแสดง: เฉพาะตอนเป็นเป้าและเห็นแล้ว (ออก = คืนดาราจักรทันที ไม่รอเฟดจบ)
+export const bhUi = (bh) => bh.to === 1 && bh.a > 0;
+
+// เข้าหลุมดำ (ทุกทาง): ระยะเป้า 2.4 AU เสมอ; a เดิมคงไว้ (กำลังเฟดออก = เฟดกลับจากตรงนั้น ภาพเลื่อนจากระยะเดิมเข้าหา 2.4)
+// now = เปิดเต็มทันที (ลิงก์ตรง)
+export const bhEnter = (bh, now = false) => ({ a: now ? 1 : bh.a, to: 1, dist: BH_START });
+
 // อินพุตหนึ่งครั้ง: ที่ขอบ 6 AU + ซูมออก = edge (ไม่ขยับ, ให้ edge.js นับ); อื่น ๆ = ซูมตาม k
 export function bhZoom(dist, dir, k) {
   if (atBhEdge(dist, dir)) return { dist, edge: true };
@@ -92,11 +99,13 @@ export function sStarPos(o, t, out) {
 export const BH_AZ0 = 0.55; // มุมเริ่ม
 export const BH_SPIN = 0.01; // หมุนช้า ๆ (เรเดียน/วินาที)
 export const BH_FOCAL = 2.2;
-const EL_MIN = 0.06, EL_MAX = 1.3;
+export const EL_MIN = -1.3, EL_MAX = 1.3; // มองจากด้านล่างจานได้ด้วย (cos el ≥ 0.27 → แกนจอไม่เสื่อม)
+// ช่วงที่ลากเพิ่ม/ลดมุมเงยได้ (เทียบ BH_EL) = ทั้งช่วงของ bhEl
+export const BH_AIM = [EL_MIN - BH_EL, EL_MAX - BH_EL];
 
 // มุมราบ = BH_AZ0 + BH_SPIN·t + off (off = ส่วนที่ลากเอง → uCam.x)
 export const bhAz = (t, off) => BH_AZ0 + t * BH_SPIN + off;
-// มุมเงย = BH_EL + dy บีบใน [0.06, 1.3] (→ uCam.y)
+// มุมเงย = BH_EL + dy บีบใน [−1.3, 1.3] (→ uCam.y)
 export const bhEl = (dy) => Math.min(EL_MAX, Math.max(EL_MIN, BH_EL + dy));
 
 const norm = (v) => {
