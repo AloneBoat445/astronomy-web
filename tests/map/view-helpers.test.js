@@ -388,6 +388,27 @@ describe("fitPoints", () => {
     expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(400 - 60 - 80, 0); // พอดีความสูงว่าง
     expect(px(pts[0], f).x + 400).toBeCloseTo(100 + 700 / 2, 4); // กลางแนวนอนของกรอบว่าง
   });
+  it("centre = true keeps the target mid-screen and shrinks to fit the free box", () => {
+    const pts = [{ x: 0, y: 1, z: 0 }, { x: 0, y: -3, z: 0 }, { x: 2, y: 0, z: 0 }];
+    const box = { l: 100, r: 0, t: 60, b: 80 };
+    const f = fitPoints(pts, dir, 90, 800, 400, box, undefined, true);
+    expect(f.x).toBe(0);
+    expect(f.y).toBe(0);
+    const s = pts.map((p) => px(p, f));
+    for (const p of s) {
+      expect(p.x + 400).toBeGreaterThanOrEqual(100 - 0.5);
+      expect(p.y + 200).toBeGreaterThanOrEqual(60 - 0.5);
+      expect(p.y + 200).toBeLessThanOrEqual(400 - 80 + 0.5);
+    }
+    // กลางจอ: ล่างสุดชิดกรอบล่าง (จุดล่างไกลกว่า) และไกลกว่าแบบเลื่อนภาพ
+    expect(Math.max(...s.map((p) => p.y + 200))).toBeCloseTo(320, 0);
+    expect(f.dist).toBeGreaterThan(fitPoints(pts, dir, 90, 800, 400, box).dist);
+  });
+  it("centre = true survives a box wider than half the screen", () => {
+    const f = fitPoints([{ x: -1, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }], dir, 90, 800, 400, { l: 500, r: 0, t: 0, b: 0 }, undefined, true);
+    expect(Number.isFinite(f.dist)).toBe(true);
+    expect(f.x).toBe(0);
+  });
   it("takes perspective into account (nearer points spread more)", () => {
     const flat = fitPoints([{ x: 0, y: 2, z: 0 }, { x: 0, y: -2, z: 0 }], dir, 90, 800, 400, none);
     const near = fitPoints([{ x: 0, y: 2, z: 1 }, { x: 0, y: -2, z: 1 }], dir, 90, 800, 400, none);

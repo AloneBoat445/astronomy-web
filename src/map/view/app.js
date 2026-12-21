@@ -338,7 +338,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     return overviewDist(galSc.extent(id), galSc.fov, w, h, ins, GAL_EL);
   };
   // ภาพรวม Milky Way (เป้า = ใจกลาง): ดิสก์ + เมฆแมเจลแลนอยู่ในกรอบที่แผง/แถบสเกล/แถบเวลาไม่บัง
-  // คืน { dist, x, y } — x, y = การเลื่อนภาพ (เมฆอยู่ใต้ดิสก์ → ภาพเลื่อนขึ้น); จำค่าตามขนาดจอ
+  // ใจกลางอยู่กลางจอเสมอ (centre): HUD บังด้านไหน = ถอยกล้องแทนการเลื่อนภาพ → x = y = 0; จำค่าตามขนาดจอ
   let ovFit = null, ovKey = "";
   const galOvFit = () => {
     const { w, h } = size();
@@ -349,7 +349,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       // ลองทุกกรอบที่ HUD ให้มา เลือกที่ภาพใหญ่สุด (ระยะกล้องน้อยสุด)
       for (const b of bs) {
         const box = { l: b.l + OV_PAD, r: b.r + OV_PAD, t: b.t + OV_PAD, b: b.b + OV_PAD };
-        const f = fitPoints(OV_PTS, dirFrom(GAL_AE.az, GAL_AE.el), galSc.fov, w, h, box, GAL_UP);
+        const f = fitPoints(OV_PTS, dirFrom(GAL_AE.az, GAL_AE.el), galSc.fov, w, h, box, GAL_UP, true);
         if (b === bs[0] || f.dist < ovFit.dist) ovFit = f;
       }
     }
@@ -384,7 +384,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   };
   let still = false; // ธงทดสอบ: หยุดหมุนเอง (ตั้งผ่าน __map.still เท่านั้น)
   const spinOn = () => !reduced && !warp && !still;
-  // ภาพรวม Milky Way ใช้การเลื่อนภาพของตัวเอง (จากการจัดกรอบ) แทนค่าจากแผง
+  // ภาพรวม Milky Way ใช้การเลื่อนภาพของตัวเอง (จัดกรอบกลางจอ = 0) แทนค่าจากแผง
   const galOvShift = () => layer === "galaxy" && cam === GALAXY_OV;
   // กล้องพักที่ภาพรวมระบบสุริยะ (ระยะ dOv) หรือไม่
   const atSolarOv = (dOv) =>
@@ -671,6 +671,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     get bh() { return { ...bh }; }, get hint() { return hintOn; }, get trail() { return trail.map((t) => t.id); },
     get zoom() { const c = act().controls; return { dist: act().pose().dist, min: c.minDistance, max: c.maxDistance }; },
     get pose() { const p = act().pose(); const u = act().camera.up; return { ...p, up: { x: u.x, y: u.y, z: u.z } }; },
+    // ใจกลางดาราจักรบนจอ (px ใน canvas) + ขนาด canvas
+    get core() { const p = galSc.project(GALAXY_OV); return { x: p.x, y: p.y, w: galSc.size?.w ?? cvs.galaxy.clientWidth, h: galSc.size?.h ?? cvs.galaxy.clientHeight }; },
     get bhEl() { return bhv && !bhDead ? bhv.el : null; },
     // มุมราบที่ลากเองในหลุมดำ (ไม่รวมการหมุนช้าตามเวลา); px ที่ลากแนวนอนครบหนึ่งรอบ (ชั้น/หลุมดำ)
     get bhYaw() { return bhv && !bhDead ? bhv.yaw : null; },
