@@ -3,7 +3,7 @@
 // dust = ความเข้มเลนฝุ่น, core = O-III เฉพาะใกล้ใจกลาง (0 = ทั่วทั้งเมฆ), seed = เลื่อนลาย noise
 export const NEBULA = {
   "carina-nebula": { r: 115, o3: 0.62, dust: 1.6, core: 0, seed: [3.1, 7.4, 1.9], squash: [1.0, 0.8, 1.05] },
-  "orion-nebula": { r: 12, o3: 0.35, dust: 0.8, core: 1, seed: [0, 0, 0], squash: [1.0, 1.25, 1.1] },
+  "orion-nebula": { r: 12, o3: 0.62, dust: 0.8, core: 1, seed: [0, 0, 0], squash: [1.0, 1.25, 1.1] },
 };
 
 export const PX_MIN = 4; // เล็กกว่านี้บนจอ = ไม่วาด volume (เหลือจุดเรืองเดิม)

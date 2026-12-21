@@ -35,7 +35,7 @@ const FRAG = NOISE + `
     vec3 col = vec3(0.); float trans = 1.;
     if (hit.y > 0.) {
       float t0 = max(hit.x, 0.), t1 = hit.y, dt = (t1 - t0) / float(steps);
-      float j = h3(vec3(gl_FragCoord.xy, 1.)) * dt;         // สุ่มจุดเริ่ม ลดลายแถบ
+      float j = h3(vec3(gl_FragCoord.xy * .731, 3.17)) * dt;         // สุ่มจุดเริ่ม ลดลายแถบ
       for (int i = 0; i < ${MAX_STEPS}; i++) {
         if (i >= steps) break;
         vec3 p = o + dir * (t0 + j + float(i) * dt);
@@ -44,7 +44,7 @@ const FRAG = NOISE + `
         float o3 = smoothstep(.4, .6, fbm(p * 1.8 + 11. + seed) + o3k - .5) * smoothstep(coreR, .15, length(p - s0));
         vec3 em = mix(vec3(1.0, .16, .26), vec3(.12, .78, .74), o3);           // H-alpha แดง / O-III เขียวฟ้า
         em = mix(em, vec3(1., .72, .55), smoothstep(1.2, 2.2, lit) * .35); em = pow(em, vec3(2.2)); // ใกล้ดาว = ขาวอุ่น
-        col += trans * em * d * lit * dt * 2.2;
+        col += trans * em * d * lit * dt * 1.5;
         trans *= exp(-(du * 9. + d * .6) * dt);
         if (trans < .02) break;
       }
@@ -72,7 +72,7 @@ export function createNebula(id, at, k, pr = 1) {
   const u = {
     ctr: { value: at.clone() }, rad: { value: k.r }, seed: { value: new THREE.Vector3(...k.seed) },
     sq: { value: new THREE.Vector3(...k.squash) }, s0: { value: S0 }, fade: { value: 0 },
-    o3k: { value: k.o3 }, dustK: { value: k.dust }, coreR: { value: k.core ? 0.6 : 1.4 }, steps: { value: MAX_STEPS },
+    o3k: { value: k.o3 }, dustK: { value: k.dust }, coreR: { value: k.core ? 0.8 : 1.4 }, steps: { value: MAX_STEPS },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: u, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide,
