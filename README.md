@@ -285,7 +285,7 @@ on a feature branch and reaches `main` through a pull request.
   The site's sense of scale and wonder is also inspired by *Project Hail Mary* (Andy Weir's novel,
   2021, and its film adaptation); no text, images or film frames from either are used.
 - **Fonts:** Archivo and IBM Plex Sans via Google Fonts (SIL Open Font License).
-- **Libraries:** Astro, three.js, Vitest, under their own licences. GSAP is installed, currently unused.
+- **Libraries:** Astro, three.js, Vitest, under their own licences.
 
 The full list is on the site at `/credits`.
 
