@@ -1,6 +1,6 @@
 // ส่วน UI แบบ HTML ทับฉาก 3D: แผงจุดหมาย + ค้นหา, การ์ด, แถบเวลา, ตัวบอกระยะตอน warp, แถบสเกล
 // ไม่มีคณิต — รับค่าที่คำนวณแล้วจากโมดูลล้วน
-import { ALL, searchDestinations } from "../search.js";
+import { ALL, FOUND, searchDestinations } from "../search.js";
 import { RATES, RATE_LABELS } from "../clock.js";
 import { fmtDate } from "../card.js";
 
@@ -200,15 +200,22 @@ export function destList(onPick) {
     return { node: el("div", { class: "m-group" }, el("h3", {}, title), ul), items };
   });
   const none = el("p", { class: "m-none", hidden: true }, "No matches");
-  const node = el("div", { class: "m-list" }, groups.map((g) => g.node), none);
+  // ดาวแคตตาล็อกที่มีชื่อ: แสดงเฉพาะตอนค้นหา (สูงสุด 12)
+  const catUl = el("ul", {});
+  const catG = el("div", { class: "m-group", hidden: true }, el("h3", {}, "Catalogue stars (HYG)"), catUl);
+  const node = el("div", { class: "m-list" }, groups.map((g) => g.node), catG, none);
 
   function filter(q) {
     const hits = searchDestinations(q, ALL);
     const set = new Set(hits.map((d) => d.id));
     for (const [id, b] of btns) b.parentElement.hidden = !set.has(id);
     for (const g of groups) g.node.hidden = !g.items.some((d) => set.has(d.id));
-    none.hidden = hits.length > 0;
-    return hits;
+    const more = q && q.trim() ? searchDestinations(q, FOUND).slice(0, 12) : [];
+    catUl.replaceChildren(...more.map((d) =>
+      el("li", {}, el("button", { type: "button", class: "m-item", "data-id": d.id, onclick: () => onPick(d.id) }, d.name))));
+    catG.hidden = !more.length;
+    none.hidden = hits.length + more.length > 0;
+    return [...hits, ...more];
   }
   function setSelected(id) {
     for (const [k, b] of btns) b.setAttribute("aria-current", k === id ? "true" : "false");
@@ -310,7 +317,7 @@ export function buildUi(root, h) {
   search.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    const top = searchDestinations(search.value, ALL)[0];
+    const top = searchDestinations(search.value, ALL)[0] ?? searchDestinations(search.value, FOUND)[0];
     if (!top) return;
     // ไปแล้วล้างช่องค้นหา ให้รายการกลับมาครบ
     search.value = "";
@@ -415,7 +422,7 @@ export function buildUi(root, h) {
   let cur = "solar", onTrue = false, bhOn = false;
   const TITLES = { solar: "Solar System", stars: "Nearby stars", galaxy: "Milky Way" };
   const NOTES = {
-    stars: "Sizes and orbits not to scale. Faint background stars are decorative.",
+    stars: "Sizes and orbits not to scale. Coloured points are real stars from the HYG catalogue; the faintest specks are decorative.",
     galaxy: "Distances and directions are real; the arms are an illustration.",
   };
   const setNote = () => {

@@ -1,6 +1,7 @@
 // ต่อทุกส่วนเข้าด้วยกัน: ตรวจ GPU, สามฉาก (ระบบสุริยะ + ดาวใกล้ + Milky Way), UI, warp ข้ามชั้น, นาฬิกา, ลิงก์ #/map/<id>, ลูปวาด
 import sbdb from "../../data/sbdb.json";
-import { findDestination, ALL, DESTINATIONS, STAR_DESTS, GALAXY_DESTS, SYSTEMS } from "../search.js";
+import { findDestination, ALL, DESTINATIONS, STAR_DESTS, GALAXY_DESTS, SYSTEMS, CAT, addCatalog } from "../search.js";
+import { CAT_URL, unpack, dedup, catDest, named, isCatId } from "../catalog.js";
 import { VISITORS } from "../data/visitors.js";
 import { ORDER, planCross, crossPoseAt, blendAt, canvasAlpha, convertPose, crossDone, realKm, srcKm } from "../layers.js";
 import { OVERVIEW, EDGE_LY } from "../stars.js";
@@ -93,8 +94,9 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   const mqMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let reduced = mqMotion.matches;
   let clock = createClock(new Date());
-  const find = (id) => findDestination(id, ALL);
-  const lay = (id) => layerOf(id, ALL);
+  const find = (id) => findDestination(id, ALL) ?? CAT.get(id) ?? null;
+  const lay = (id) => (isCatId(id) ? "stars" : layerOf(id, ALL));
+  const route = (h) => (isCatId(h) ? h : routeId(h, ALL));
 
   const ui = buildUi(root, {
     onSelect: select, onSkip: skip, onInfo: openCard, onClose: closeCard,
@@ -139,6 +141,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   if (S) { solar.setScale(S); ui.setTrue(true); }
 
   let sel = "sun"; // วัตถุของการ์ด
+  let catWant = null; // id ดาวแคตตาล็อกที่รอโหลด (จากลิงก์)
   let cam = "sun"; // วัตถุที่กล้องเล็ง ("sun"/"solar-system" ระยะภาพรวม, OVERVIEW = ภาพรวมชั้นดาว)
   let warp = null; // { cross, t, fromId, srcId, src, toId, from, to, fit, d0, d1, up0, up1 }
   let wantCard = false; // เปิดการ์ดเมื่อถึง
@@ -283,9 +286,27 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   const sid = (L, id) => (L === "solar" && id === "solar-system" ? "sun" : id);
   const posIn = (L, id) => scs[L].pos(sid(L, id));
 
+  // ---- ดาวแคตตาล็อก HYG: โหลดครั้งเดียวตอนเปิดชั้นดาวครั้งแรก ----
+  let catP = null;
+  function loadCat() {
+    catP ??= fetch(CAT_URL)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HYG ${res.status}`))))
+      .then((pack) => {
+        if (dead) return;
+        const dests = dedup(unpack(pack), SYSTEMS).map(catDest); // ไม่ซ้ำกับดาวรวมมา
+        addCatalog(dests, named(dests, pack));
+        starsSc.setCatalog(dests);
+        if (catWant && CAT.has(catWant)) select(catWant);
+        catWant = null;
+      })
+      .catch((err) => { if (DEBUG) console.warn("catalogue", err); });
+    return catP;
+  }
+
   // ---- แสดง/ซ่อนชั้น ----
   const vis = { solar: true, stars: true, galaxy: true };
   function setVis(L, on) {
+    if (on && L === "stars") loadCat();
     if (vis[L] === on) return;
     vis[L] = on;
     scs[L].setVisible(on);
@@ -312,6 +333,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       cvs[o].style.pointerEvents = "none";
     }
     cvs[L].style.pointerEvents = "";
+    if (L === "stars") loadCat();
     layer = L;
     ui.setLayer(L);
   }
@@ -630,7 +652,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   // ---- เริ่มต้นจากลิงก์ ----
   {
     const hid = parseHash(location.hash);
-    const r = routeId(hid, ALL);
+    let r = routeId(hid, ALL);
+    if (isCatId(hid)) { r = OVERVIEW; catWant = hid; } // ดาวแคตตาล็อก: เริ่มที่ภาพรวมชั้นดาว แล้วบินไปเมื่อโหลดเสร็จ
     const { w, h } = size();
     for (const L of LS) scs[L].resize(w, h);
     if (!r) {
@@ -638,7 +661,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     } else {
       sel = cam = r;
-      if (r !== hid) history.replaceState(null, "", hashFor(r)); // ดาวเคราะห์ที่หายไป → ดาวแม่/ภาพรวม
+      if (r !== hid && !catWant) history.replaceState(null, "", hashFor(r)); // ดาวเคราะห์ที่หายไป → ดาวแม่/ภาพรวม
     }
     const L = lay(cam);
     setLayer(L);
@@ -687,6 +710,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     get pose() { const p = act().pose(); const u = act().camera.up; return { ...p, up: { x: u.x, y: u.y, z: u.z } }; },
     // ใจกลางดาราจักรบนจอ (px ใน canvas) + ขนาด canvas
     proj(id) { const p = galSc.project(id); return { x: p.x, y: p.y, front: p.front }; }, // วัตถุชั้น galaxy บนจอ
+    sproj(id) { const p = starsSc.project(id); return { x: p.x, y: p.y, front: p.front }; }, // วัตถุชั้นดาวบนจอ (รวมดาวแคตตาล็อก)
     get core() { const p = galSc.project(GALAXY_OV); return { x: p.x, y: p.y, w: galSc.size?.w ?? cvs.galaxy.clientWidth, h: galSc.size?.h ?? cvs.galaxy.clientHeight }; },
     get bhEl() { return bhv && !bhDead ? bhv.el : null; },
     // มุมราบที่ลากเองในหลุมดำ (ไม่รวมการหมุนช้าตามเวลา); px ที่ลากแนวนอนครบหนึ่งรอบ (ชั้น/หลุมดำ)
@@ -774,7 +798,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     else if (ui.cardOpen && !(e.target instanceof HTMLInputElement)) closeCard();
   };
   const onHash = () => {
-    const r = routeId(parseHash(location.hash), ALL);
+    const r = route(parseHash(location.hash));
+    if (isCatId(r) && !CAT.has(r)) { catWant = r; loadCat(); return; } // รอโหลดแคตตาล็อก
     if (r && !OVS.has(r)) {
       select(r);
       return;

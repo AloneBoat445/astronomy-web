@@ -4,6 +4,7 @@ import { formatDistance } from "./units.js";
 import { distanceFromEarthKm, MOON_KM, TRUE_MIN } from "./bodies.js";
 import { AU_KM } from "./units.js";
 import { PLANETS } from "./data/planets.js";
+import { catRows } from "./catalog.js";
 
 export const JPL_POS = {
   label: "JPL: Approximate Positions of the Planets",
@@ -61,6 +62,9 @@ export const ORBIT_NOTE = "Position along the orbit is illustrative.";
 
 // การ์ดชั้นดาวใกล้: ระบบดาว / ดาวเคราะห์นอกระบบ / จุดกลับบ้าน
 function starCard(dest) {
+  if (dest.kind === "catalog") {
+    return { id: dest.id, name: dest.name, type: dest.type, rows: catRows(dest.cat), facts: [], sources: dest.sources, readMore: null, replay: false, note: null };
+  }
   const s = dest.system;
   const rows = [];
   let note = null;
