@@ -26,7 +26,10 @@ export function cardCloseMs(reduced) {
 export const GROUPS = [
   ["star", "Star"],
   ["planet", "Planets"],
-  ["moon", "Moon"],
+  ["dwarf", "Dwarf planets"],
+  ["moon", "Moons"],
+  ["asteroid", "Asteroids"],
+  ["comet", "Comets"],
   ["visitor", "Interstellar visitors"],
   ["stars", "Nearby stars"], // ทั้งชั้นดาวใกล้: ระบบเรียงตามระยะ ดาวเคราะห์ย่อหน้าใต้ดาวแม่
   ["galaxy", "Milky Way"], // ทั้งชั้น Milky Way ตามลำดับข้อมูล

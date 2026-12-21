@@ -1,7 +1,9 @@
 // ตำแหน่ง/ขนาดของวัตถุในชั้นระบบสุริยะ — คณิตล้วน หน่วย AU (heliocentric J2000 ecliptic)
 import { PLANETS } from "./data/planets.js";
 import { VISITORS } from "./data/visitors.js";
-import { planetPosition } from "./kepler.js";
+import { SMALL } from "./data/smallbodies.js";
+import { MOONS } from "./data/moons.js";
+import { planetPosition, smallPosition } from "./kepler.js";
 import { visitorPosition } from "./hyperbolic.js";
 import { AU_KM } from "./units.js";
 
@@ -15,6 +17,10 @@ const DAY = 864e5;
 const J2000 = Date.UTC(2000, 0, 1, 12);
 const planet = (id) => PLANETS.find((p) => p.id === id);
 const visitor = (id) => VISITORS.find((v) => v.id === id);
+const small = (id) => SMALL.find((s) => s.id === id);
+export const satOf = (id) => MOONS.find((m) => m.id === id);
+const SAT_FLOOR = 0.0015; // รัศมีวาดต่ำสุดของวัตถุเล็ก/บริวาร (AU) ให้เห็นได้ (ไม่ใช่สเกลจริง)
+const TRUE_MIN = 2e-7; // รัศมีวาดต่ำสุดที่สเกลจริง (AU) กันเล็กจนกล้องตัดทิ้ง
 
 export const SUN_FIT = 0.17; // เพดานรัศมีดวงอาทิตย์โหมดพอดีตา (AU, ในวงโคจรพุธ)
 export const EARTH_KM = 6378;
@@ -35,32 +41,61 @@ export const trueRadius = (km) => km / AU_KM;
 export const radiusAt = (km, s) => logMix(Math.min(SUN_FIT, fitRadius(km)), trueRadius(km), s);
 
 // รัศมีวาดของจุดหมาย (วัตถุไม่มีขนาด = VISITOR_R → จุดเล็กมาก)
-export const drawRadius = (dest, s = 0) =>
-  dest.radiusKm ? radiusAt(dest.radiusKm, s) : logMix(VISITOR_R, MARK_R, s);
+// บริวาร: พอดีตา = ใหญ่กว่าจริงเล็กน้อยตามส่วนของดาวแม่ (ไม่ต่ำกว่า SAT_FLOOR); วัตถุเล็ก = ไม่ต่ำกว่า SAT_FLOOR
+export function drawRadius(dest, s = 0) {
+  if (!dest.radiusKm) return logMix(VISITOR_R, MARK_R, s);
+  const tr = Math.max(trueRadius(dest.radiusKm), TRUE_MIN);
+  const sat = satOf(dest.id);
+  if (sat) {
+    const pr = radiusAt(planet(sat.parent)?.radiusKm ?? parentKm(sat.parent), 0);
+    const fit = Math.max(fitRadius(dest.radiusKm), SAT_FLOOR, 0.1 * pr * Math.pow(dest.radiusKm / 2000, 0.3));
+    return logMix(Math.min(fit, 0.5 * pr), tr, s);
+  }
+  if (small(dest.id)) return logMix(Math.max(fitRadius(dest.radiusKm), SAT_FLOOR), tr, s);
+  return radiusAt(dest.radiusKm, s);
+}
+
+// รัศมี (km) ของดาวแม่ที่ไม่ใช่ดาวเคราะห์ (พลูโต) จาก destinations ผ่านตัวแปรตั้งต้น
+const PARENT_KM = { pluto: 1188.5 }; // NASA: เส้นผ่านศูนย์กลางเส้นศูนย์สูตร 2,377 km
+const parentKm = (id) => PARENT_KM[id];
+
+// ระยะวาดบริวาร–ดาวแม่ (AU): พอดีตา = (1.6 + 0.8√(a/Rp)) เท่ารัศมีวาดของดาวแม่; จริง = a
+export function satDrawDist(id, s = 0) {
+  const m = satOf(id);
+  const rp = planet(m.parent)?.radiusKm ?? parentKm(m.parent);
+  const fit = radiusAt(rp, 0) * (1.6 + 0.8 * Math.sqrt(m.aKm / rp));
+  return logMix(fit, m.aKm / AU_KM, s);
+}
 
 // ระยะวาดโลก–ดวงจันทร์: พอดีตา 7 เท่ารัศมีโลก, จริง 384,400 km
 export const moonDrawDist = (s = 0) => logMix(7 * radiusAt(EARTH_KM, 0), MOON_KM / AU_KM, s);
 
 // ระยะกล้องตอนถึงที่หมายแบบสเกลจริง
+// ดาวหางมีแสงฟุ้ง/หาง → ถอยกล้องไกลกว่า (หัวยังเป็นจุดเล็กสว่าง)
+const arriveK = (dest) => (dest.kind === "comet" ? 24 : 8);
+
 function trueArrival(dest) {
   if (dest.id === "moon") return 8 * trueRadius(MOON_R_KM);
   if (dest.id === "sun") return 8 * trueRadius(dest.radiusKm);
-  return 8 * drawRadius(dest, 1);
+  return arriveK(dest) * drawRadius(dest, 1);
 }
 
 // ระยะกล้องตอนถึงที่หมาย: พอดีตา = 8 เท่ารัศมีวาด (ดวงอาทิตย์ 2 AU)
 // โลก: 2.4 เท่าระยะดวงจันทร์ทุกสเกล (เห็นโลก+ดวงจันทร์เสมอ)
-export const arrivalDist = (dest, s = 0) =>
-  dest.id === "earth"
-    ? 2.4 * moonDrawDist(s)
-    : logMix(dest.id === "sun" ? SUN_ARRIVE : 8 * drawRadius(dest, 0), trueArrival(dest), s);
+export function arrivalDist(dest, s = 0) {
+  if (dest.id === "earth") return 2.4 * moonDrawDist(s);
+  if (dest.id === "pluto") return Math.max(3 * satDrawDist("charon", s), 8 * drawRadius(dest, s)); // เห็นชารอนด้วย
+  if (satOf(dest.id)) return Math.max(2.6 * satDrawDist(dest.id, s), 12 * drawRadius(dest, s)); // เห็นดาวแม่ข้าง ๆ
+  return logMix(dest.id === "sun" ? SUN_ARRIVE : arriveK(dest) * drawRadius(dest, 0), trueArrival(dest), s);
+}
 
 // ขอบเขตซูม [ใกล้สุด, ไกลสุด] = 0.5×–4× ระยะถึง; ดวงอาทิตย์ถอยได้ถึงภาพรวม ov
 // โลก: ระยะถึงรวมดวงจันทร์ → ให้ซูมเข้าได้ถึง 4 เท่ารัศมี (เห็นทวีปที่สเกลจริง)
 export function zoomLimits(dest, s, ov) {
   const a = arrivalDist(dest, s);
   if (dest.id === "sun") return [0.5 * a, Math.max(4 * a, ov * 1.15)];
-  if (dest.id === "earth") return [Math.min(0.5 * a, 4 * drawRadius(dest, s)), 4 * a];
+  if (dest.id === "earth" || dest.id === "pluto") return [Math.min(0.5 * a, 4 * drawRadius(dest, s)), 4 * a];
+  if (satOf(dest.id)) return [Math.min(0.5 * a, 2.5 * drawRadius(dest, s)), 4 * a]; // ซูมชิดบริวารได้
   return [0.5 * a, 4 * a];
 }
 
@@ -84,6 +119,16 @@ export function moonOffset(date, r) {
   return { x: r * Math.cos(L), y: r * Math.sin(L), z: 0 };
 }
 
+// เวกเตอร์จากดาวแม่ไปบริวาร ยาว r: วงกลมบนระนาบ ecliptic, มุม = node + w + M ที่ epoch (2000-01-01.5) เดินตามคาบ P
+// i > 90° = สวนทิศ (Triton)
+export function satOffset(m, date, r) {
+  const d = (date.getTime() - J2000) / DAY;
+  const dir = m.i > 90 ? -1 : 1;
+  const deg = (((m.node + m.w + m.M + dir * 360 * (d / m.P)) % 360) + 360) % 360;
+  const L = deg * RAD;
+  return { x: r * Math.cos(L), y: r * Math.sin(L), z: 0 };
+}
+
 // ตำแหน่งจริง (AU) ของ id ณ วันที่ — ไม่รู้จัก = null
 export function bodyPos(id, date) {
   if (id === "sun") return { x: 0, y: 0, z: 0 };
@@ -92,6 +137,13 @@ export function bodyPos(id, date) {
     const o = moonOffset(date, MOON_KM / AU_KM);
     return { x: e.x + o.x, y: e.y + o.y, z: e.z + o.z };
   }
+  const m = satOf(id);
+  if (m) {
+    const c = bodyPos(m.parent, date), o = satOffset(m, date, m.aKm / AU_KM);
+    return { x: c.x + o.x, y: c.y + o.y, z: c.z + o.z };
+  }
+  const sb = small(id);
+  if (sb) return smallPosition(sb, date);
   const p = planet(id);
   if (p) return planetPosition(p.el, date);
   const v = visitor(id);

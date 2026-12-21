@@ -83,7 +83,7 @@ describe("bodies", () => {
   });
   it("gives positions for every destination and null for unknown ids", () => {
     for (const d of DESTINATIONS) expect(bodyPos(d.id, D)).not.toBeNull();
-    expect(bodyPos("pluto", D)).toBeNull();
+    expect(bodyPos("planet-nine", D)).toBeNull();
     expect(bodyPos("sun", D)).toEqual({ x: 0, y: 0, z: 0 });
   });
   it("distance from Earth: Sun ~1 AU, Earth 0, Moon average", () => {
@@ -92,7 +92,7 @@ describe("bodies", () => {
     expect(s).toBeLessThan(1.02);
     expect(distanceFromEarthKm("earth", D)).toBe(0);
     expect(distanceFromEarthKm("moon", D)).toBe(MOON_KM);
-    expect(Number.isNaN(distanceFromEarthKm("pluto", D))).toBe(true);
+    expect(Number.isNaN(distanceFromEarthKm("planet-nine", D))).toBe(true);
   });
   it("orbit loop has n points at the orbit's radius", () => {
     const mars = PLANETS.find((p) => p.id === "mars");
@@ -201,7 +201,7 @@ describe("route", () => {
     expect(routeId("stars-overview", ALL)).toBe("stars-overview");
     expect(routeId("proxima-cen-z", ALL)).toBe("proxima-centauri"); // ดาวเคราะห์หายไป → ดาวแม่
     expect(routeId("does-not-exist-b", ALL)).toBe("stars-overview");
-    expect(routeId("pluto", ALL)).toBeNull(); // แบบเฟส 1: ภาพรวมระบบสุริยะ
+    expect(routeId("planet-nine", ALL)).toBeNull(); // แบบเฟส 1: ภาพรวมระบบสุริยะ
     expect(routeId(null, ALL)).toBeNull();
     expect(routeId("", ALL)).toBeNull();
   });
@@ -212,7 +212,7 @@ describe("route", () => {
     expect(layerOf("stars-overview", ALL)).toBe("stars");
     expect(layerOf("sirius", ALL)).toBe("stars");
     expect(layerOf("proxima-cen-b", ALL)).toBe("stars");
-    expect(layerOf("pluto", ALL)).toBe("solar");
+    expect(layerOf("planet-nine", ALL)).toBe("solar");
   });
 });
 
@@ -233,12 +233,12 @@ describe("layerGroup", () => {
 describe("listGroups", () => {
   const g = listGroups(ALL);
   it("adds Nearby stars after Interstellar visitors, then the Milky Way", () => {
-    expect(g.map((x) => x.title)).toEqual(["Star", "Planets", "Moon", "Interstellar visitors", "Nearby stars", "Milky Way"]);
-    const solar = g.slice(0, 4).flatMap((x) => x.items.map((i) => i.id));
+    expect(g.map((x) => x.title)).toEqual(["Star", "Planets", "Dwarf planets", "Moons", "Asteroids", "Comets", "Interstellar visitors", "Nearby stars", "Milky Way"]);
+    const solar = g.slice(0, 7).flatMap((x) => x.items.map((i) => i.id));
     expect(solar.sort()).toEqual(DESTINATIONS.map((d) => d.id).sort());
   });
   it("lists systems by distance with their planets indented under them", () => {
-    const n = g[4].items;
+    const n = g[7].items;
     expect(n.map((i) => i.id)).toEqual(STAR_DESTS.map((d) => d.id));
     expect(n[0]).toMatchObject({ id: "solar-system", sub: false });
     const sys = STAR_DESTS.filter((d) => d.kind !== "exoplanet");
@@ -255,7 +255,7 @@ describe("listGroups", () => {
     });
   });
   it("lists the six Milky Way destinations in data order, by layer not kind", () => {
-    const n = g[5].items;
+    const n = g[8].items;
     expect(n.map((i) => i.id)).toEqual(galaxyDestinations().map((d) => d.id));
     expect(n.map((i) => i.id)).toEqual(["sgr-a-star", "orion-arm", "carina-nebula", "omega-centauri", "lmc", "smc"]);
     expect(n.every((i) => i.sub === false)).toBe(true);
@@ -344,7 +344,7 @@ describe("fallbackId", () => {
     expect(fallbackId("proxima-cen-z")).toBe("proxima-centauri");
     expect(fallbackId("does-not-exist-b")).toBe("sun");
     expect(fallbackId("stars-overview")).toBe("sun");
-    expect(fallbackId("pluto")).toBe("sun");
+    expect(fallbackId("planet-nine")).toBe("sun");
     expect(fallbackId(null)).toBe("sun");
     expect(fallbackId("solar-system")).toBe("solar-system");
   });
