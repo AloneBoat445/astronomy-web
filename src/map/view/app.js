@@ -5,7 +5,7 @@ import { VISITORS } from "../data/visitors.js";
 import { ORDER, planCross, crossPoseAt, blendAt, canvasAlpha, convertPose, crossDone, realKm, srcKm } from "../layers.js";
 import { OVERVIEW, EDGE_LY } from "../stars.js";
 import { GALAXY_OV, CENTRE } from "../galaxy.js";
-import { galView, ovPoints, galBasis, GAL_SIDE } from "../galaxy-geom.js";
+import { galView, ovPoints, ovLimits, galBasis, GAL_SIDE } from "../galaxy-geom.js";
 import { overviewR } from "../sysdraw.js";
 import { createClock, tick, setRate, toNow, replay } from "../clock.js";
 // "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
@@ -31,8 +31,9 @@ const GAL_TILT = 30;
 const GAL_AE = azEl(galView(GAL_TILT, GAL_SIDE));
 const GAL_EL = 90 - GAL_TILT; // องศาเหนือระนาบดิสก์ สำหรับจัดกรอบ
 const OVS = new Set([OVERVIEW, GALAXY_OV]); // id ภาพรวมของชั้น (ไม่มีการ์ด)
-// ภาพรวม Milky Way ต้องเห็น: ขอบดิสก์ + เมฆแมเจลแลน (พิกัดโลกเทียบใจกลาง)
-const OV_PTS = ovPoints(GALAXY_DESTS).map(toWorld);
+// ภาพรวม Milky Way จัดกรอบแค่ขอบดิสก์; ซูมออกสุดต้องเห็นเมฆแมเจลแลนด้วย (พิกัดโลกเทียบใจกลาง)
+const OV_PTS = ovPoints([]).map(toWorld);
+const OV_ALL = ovPoints(GALAXY_DESTS).map(toWorld);
 const OV_PAD = 24; // px เผื่อป้ายชื่อรอบกรอบ
 // แกนขึ้นของกล้อง: ชั้น galaxy = ขั้วเหนือดาราจักร (ขอบจอบน), ชั้นอื่น = ขั้วเหนือ ecliptic
 const GAL_UP = toWorld(galBasis()[2]);
@@ -337,8 +338,9 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     const { w, h } = size();
     return overviewDist(galSc.extent(id), galSc.fov, w, h, ins, GAL_EL);
   };
-  // ภาพรวม Milky Way (เป้า = ใจกลาง): ดิสก์ + เมฆแมเจลแลนอยู่ในกรอบที่แผง/แถบสเกล/แถบเวลาไม่บัง
+  // ภาพรวม Milky Way (เป้า = ใจกลาง): ดิสก์อยู่ในกรอบที่แผง/แถบสเกล/แถบเวลาไม่บัง
   // ใจกลางอยู่กลางจอเสมอ (centre): HUD บังด้านไหน = ถอยกล้องแทนการเลื่อนภาพ → x = y = 0; จำค่าตามขนาดจอ
+  // all = ระยะที่เห็นเมฆแมเจลแลนด้วย (ขอบซูมออก)
   let ovFit = null, ovKey = "";
   const galOvFit = () => {
     const { w, h } = size();
@@ -349,7 +351,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       // ลองทุกกรอบที่ HUD ให้มา เลือกที่ภาพใหญ่สุด (ระยะกล้องน้อยสุด)
       for (const b of bs) {
         const box = { l: b.l + OV_PAD, r: b.r + OV_PAD, t: b.t + OV_PAD, b: b.b + OV_PAD };
-        const f = fitPoints(OV_PTS, dirFrom(GAL_AE.az, GAL_AE.el), galSc.fov, w, h, box, GAL_UP, true);
+        const fit = (pts) => fitPoints(pts, dirFrom(GAL_AE.az, GAL_AE.el), galSc.fov, w, h, box, GAL_UP, true);
+        const f = { ...fit(OV_PTS), all: fit(OV_ALL).dist };
         if (b === bs[0] || f.dist < ovFit.dist) ovFit = f;
       }
     }
@@ -369,7 +372,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   }
   // ขอบเขตซูม (กฎชั้นสุริยะอยู่ใน bodies.js)
   function limits(id) {
-    if (id === GALAXY_OV) return [0.02 * galOv(), 2.5 * galOv()]; // 2.5× = เห็นเมฆแมเจลแลนนอกดิสก์
+    if (id === GALAXY_OV) return ovLimits(galOv(), galOvFit().all); // ซูมออกสุด = เห็นเมฆแมเจลแลนนอกดิสก์
     if (lay(id) === "stars" || lay(id) === "galaxy") {
       if (id === OVERVIEW) return [0.02 * starsOv(), starsEdge()];
       const a = arriveDist(id);
@@ -672,6 +675,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     get zoom() { const c = act().controls; return { dist: act().pose().dist, min: c.minDistance, max: c.maxDistance }; },
     get pose() { const p = act().pose(); const u = act().camera.up; return { ...p, up: { x: u.x, y: u.y, z: u.z } }; },
     // ใจกลางดาราจักรบนจอ (px ใน canvas) + ขนาด canvas
+    proj(id) { const p = galSc.project(id); return { x: p.x, y: p.y, front: p.front }; }, // วัตถุชั้น galaxy บนจอ
     get core() { const p = galSc.project(GALAXY_OV); return { x: p.x, y: p.y, w: galSc.size?.w ?? cvs.galaxy.clientWidth, h: galSc.size?.h ?? cvs.galaxy.clientHeight }; },
     get bhEl() { return bhv && !bhDead ? bhv.el : null; },
     // มุมราบที่ลากเองในหลุมดำ (ไม่รวมการหมุนช้าตามเวลา); px ที่ลากแนวนอนครบหนึ่งรอบ (ชั้น/หลุมดำ)

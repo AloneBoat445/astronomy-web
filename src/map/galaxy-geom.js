@@ -88,6 +88,12 @@ export function ovPoints(dests, n = 24) {
   return out;
 }
 
+// ขอบซูมของภาพรวม Milky Way: disc = ระยะพอดีดิสก์, all = ระยะพอดีดิสก์ + เมฆแมเจลแลน
+// ใน = 2% (ซูมทะลุเข้าชั้นดาว), นอก = 2.5× หรือไกลพอให้เห็นเมฆทั้งหมด
+export function ovLimits(disc, all) {
+  return [0.02 * disc, Math.max(2.5 * disc, all)];
+}
+
 // กลุ่มเมฆดาว n จุดรอบ c (ปีแสง): เกาส์ 3 แกน sd = radius / 2
 export function cloudPoints(n, seed, c, radius) {
   const gauss = gaussOf(rng(seed));
