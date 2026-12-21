@@ -14,6 +14,8 @@ import { mapTier } from "../../lib/quality.js";
 import { rng } from "../rng.js";
 import { glowTex } from "./mesh.js";
 import { createRig } from "./rig.js";
+import { createNebula } from "./nebula-view.js";
+import { NEBULA } from "../nebula.js";
 
 const U = DISC_LY / 10; // 1 หน่วย mockup (รัศมีดิสก์ = 10) = 5,000 ly
 const BLUE = 0x8fb0db; // --blue ใน MASTER.md: ดวงอาทิตย์ "you are here" + จุดที่เลือก
@@ -23,6 +25,7 @@ const CLOUD_N = { lmc: 5000, smc: 2400 }; // จำนวนดาวในเ�
 // รัศมีที่ควรเห็นในกรอบเมื่อไปถึง (ly); ไม่มีในตาราง = 5,000 ly รอบจุด; ภาพรวมเผื่อ 10% ไม่ให้ขอบดิสก์ชนแถบเวลา
 const FRAME = { [GALAXY_OV]: DISC_LY * 1.1, "sgr-a-star": 10000, lmc: CLOUD_R.lmc * 1.5, smc: CLOUD_R.smc * 1.5 };
 const FRAME_DEF = 5000;
+const NEB_FRAME = 1.4; // เนบิวลา: กรอบเมื่อไปถึง = รัศมีเมฆ × ค่านี้
 const TOP = mapTier({ width: Infinity, cores: Infinity }); // ไม่ส่ง tier มา = ระดับสูงสุด
 const BLOOM = [0.6, 0.5, 0.32]; // strength, radius, threshold (mockup)
 const STAR_PX = 3; // ขนาดดาวบนจอสูงสุด (px CSS) — ซูมใกล้แล้วไม่กลายเป็นก้อน
@@ -215,6 +218,16 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   }
   at.set(GALAXY_OV, C0.clone());
 
+  // 9) เนบิวลาสามมิติ (ray march) — วาดเมื่อใหญ่พอบนจอเท่านั้น
+  const nebs = [];
+  for (const d of dests) {
+    const k = NEBULA[d.id];
+    if (!k) continue;
+    const n = createNebula(d.id, at.get(d.id), k, pr);
+    scene.add(n.mesh, n.stars);
+    nebs.push(n);
+  }
+
   // จุดขนาดคงที่บนจอ (จุดหมาย/ดวงอาทิตย์) — เหมือนเดิม
   function marker(pts, hex, px, order) {
     const pos = new Float32Array(pts.length * 3), col = new Float32Array(pts.length * 3), c = new THREE.Color(hex);
@@ -312,6 +325,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   function render() {
     if (!shown) return;
     nearDim();
+    for (const n of nebs) n.update(camera, rig.h, T);
     if (T.bloom && comp) comp.render();
     else renderer.render(scene, camera);
   }
@@ -324,11 +338,12 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   const setOpacity = (a) => { canvas.style.opacity = String(Math.min(1, Math.max(0, a))); };
 
   // รัศมี (ly) ที่ควรเห็นในกรอบเมื่อไปถึง id
-  const extent = (id) => (at.has(id) ? FRAME[id] ?? FRAME_DEF : 0);
+  const extent = (id) => (!at.has(id) ? 0 : NEBULA[id] ? NEBULA[id].r * NEB_FRAME : FRAME[id] ?? FRAME_DEF);
 
   function dispose() {
     controls.dispose();
     for (const x of disposables) x.dispose?.();
+    for (const n of nebs) n.dispose();
     for (const g of discGeo) g.dispose();
     if (comp) { bloom.dispose(); out.dispose(); comp.dispose(); } // คืน render target ของ bloom
     renderer.dispose();

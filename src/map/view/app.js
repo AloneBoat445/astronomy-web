@@ -13,6 +13,7 @@ import { createClock, tick, setRate, toNow, replay } from "../clock.js";
 import { isSoftwareGpu, mapTier, stepDownMap, frameAvg, canMeasure } from "../../lib/quality.js?map";
 import { formatDistance, formatIn, LY_KM } from "../units.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
+import { NEBULA, nebulaLimits } from "../nebula.js";
 import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld, warpView } from "../frame.js";
 import { createEdge, climbTo, trailStep, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
 import { BH_START, BH_HINT, bhPhase, bhStep, bhOwns, bhUi, bhEnter, bhZoom, bhKOf, bhShadowPx } from "../bh.js";
@@ -399,6 +400,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     if (lay(id) === "stars" || lay(id) === "galaxy") {
       if (id === OVERVIEW) return [0.02 * starsOv(), starsEdge()];
       const a = arriveDist(id);
+      if (NEBULA[id]) return nebulaLimits(NEBULA[id].r, a); // เนบิวลา: ซูมเข้าไปในเมฆได้
       return [0.5 * a, 4 * a];
     }
     return zoomLimits(find(sid("solar", id)), S, overview());
