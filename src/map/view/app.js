@@ -13,7 +13,7 @@ import { isSoftwareGpu, mapTier, stepDownMap, frameAvg, canMeasure } from "../..
 import { formatDistance, formatIn, LY_KM } from "../units.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
 import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld, warpView } from "../frame.js";
-import { createEdge, climbTo, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
+import { createEdge, climbTo, trailStep, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
 import { BH_START, BH_HINT, bhPhase, bhStep, bhOwns, bhUi, bhEnter, bhZoom, bhKOf, bhShadowPx } from "../bh.js";
 import { cardInfo, distRow } from "../card.js";
 import { viewSpan, bhSpan, spanText, SPAN_UNIT } from "../where.js";
@@ -142,6 +142,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   let wantCard = false; // เปิดการ์ดเมื่อถึง
   // ซูมทะลุ: นับก้าวที่ขอบ + คำใบ้ (ซ่อนเองหลังไม่มีอินพุต 1.5 วิ)
   const edge = createEdge();
+  // รอยที่ปีนออกมา [{id, layer}] (ล่าสุดท้ายสุด): ซูมเข้าที่ภาพรวม = ย้อนทางเดิม; เลือก/ค้นหา/แถบสเกล = ล้าง
+  let trail = [];
   let hintOn = false, hintT = 0;
   function hint(text) {
     clearTimeout(hintT);
@@ -450,6 +452,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   // ข้ามชั้นได้: เริ่มจากท่าปัจจุบันของชั้นที่ใช้งาน (กดใหม่กลางทาง = แผนใหม่จากตรงนั้น)
   function goTo(id, dist, fit = false, ov = false) {
     glide = null;
+    trail = []; // ซูมทะลุตั้งรอยใหม่เองหลังเรียก
     edge.reset();
     hint(null);
     bh.to = 0; // ไปที่อื่น/สเกล = ออกจากหลุมดำ (เฟดออกพร้อม warp)
@@ -478,6 +481,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   function select(id) {
     const d = find(id);
     if (!d) return;
+    trail = [];
     sel = d.id;
     history.replaceState(null, "", hashFor(d.id));
     ui.setSelected(sel);
@@ -564,7 +568,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     ui.setReadout(null);
     lastWhere = 0; // ตัวบอกระยะตอนพักขึ้นทันทีเฟรมนี้
     ui.setFade(0);
-    if (w.to === "galaxy" && w.toId === SGR) bhIn(); // พักที่ Sagittarius A* แล้วค่อยเฟดเข้าหลุมดำ
+    if (w.to === "galaxy" && w.toId === SGR && !w.back) bhIn(); // พักที่ Sagittarius A* แล้วค่อยเฟดเข้าหลุมดำ (ย้อนรอย = รอซูมเข้าอีกที)
     if (wantCard) {
       wantCard = false;
       openCard();
@@ -664,7 +668,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   if (DEBUG) window.__map = {
     get tier() { return { ...tier }; }, get steps() { return mSteps; },
     get layer() { return layer; }, get cam() { return cam; }, get warp() { return !!warp; },
-    get bh() { return { ...bh }; }, get hint() { return hintOn; },
+    get bh() { return { ...bh }; }, get hint() { return hintOn; }, get trail() { return trail.map((t) => t.id); },
     get zoom() { const c = act().controls; return { dist: act().pose().dist, min: c.minDistance, max: c.maxDistance }; },
     get pose() { const p = act().pose(); const u = act().camera.up; return { ...p, up: { x: u.x, y: u.y, z: u.z } }; },
     get bhEl() { return bhv && !bhDead ? bhv.el : null; },
@@ -775,6 +779,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   // แถบสเกล / ซูมทะลุ → ภาพรวมของชั้น L (ลิงก์ตามไปด้วย; ระบบสุริยะ = ไม่มี #)
   function goLayer(L) {
     const r = L === "solar" ? null : OV_OF[L];
+    trail = [];
     if (warp && sameStop(warp.toId, r ?? "sun")) return; // กดซ้ำระหว่างทาง (sun = solar-system): ไม่เริ่มใหม่
     history.replaceState(null, "", r ? hashFor(r) : location.pathname + location.search);
     goOv(r);
@@ -786,7 +791,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   function edgeTo(dir) {
     const c = act().controls;
     if (warp || !c.enabled) return null;
-    const to = climbTo(layer, cam, dir, act().pose().dist, c.minDistance, c.maxDistance);
+    const to = climbTo(layer, cam, dir, act().pose().dist, c.minDistance, c.maxDistance, trail[trail.length - 1]);
     // หลุมดำใช้ไม่ได้ (ไม่มี WebGL / บริบทหลุด): ไม่เสนอให้ปีนเข้า (ไม่มีคำใบ้ ไม่นับก้าว)
     return to?.kind === "bh" && !bhGet() ? null : to;
   }
@@ -799,10 +804,15 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     }
     const r = edge.push(dir, now);
     if (r === "go") {
-      // goTo ซ่อนคำใบ้เอง; overview = ภาพรวมของชั้นนี้ (goLayer ทำให้เหมือนแถบสเกล)
+      const next = trailStep(trail, layer, cam, dir, to); // คิดก่อนย้าย (ใช้ชั้น/เป้าเดิม)
+      // goTo ซ่อนคำใบ้เอง; overview = ภาพรวมของชั้นนี้ (goLayer ทำให้เหมือนแถบสเกล); back = ย้อนไปวัตถุเดิม
       if (to.kind === "bh") { hint(null); bhIn(); }
-      else goLayer(to.to);
-    } else if (r === "hint" || hintOn) hint(hintText(layer, dir, to.kind)); // ยังซูมต่อ: คงคำใบ้ไว้
+      else if (to.kind === "back") {
+        select(to.to);
+        if (warp) warp.back = true;
+      } else goLayer(to.to);
+      trail = next; // goTo/select ล้างรอย → ตั้งใหม่หลังสุด
+    } else if (r === "hint" || hintOn) hint(hintText(layer, dir, to.kind, find(to.to)?.name)); // ยังซูมต่อ: คงคำใบ้ไว้
   }
   // เวลาที่เกิดอินพุตจริง (ไม่ใช่ตอนจัดการ): เฟรมหนักตอน warp ไม่ทำให้ดูเหมือนผู้ใช้หยุดซูม
   const stamp = (e) => (e.timeStamp > 0 ? e.timeStamp : performance.now());
@@ -818,7 +828,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       return;
     }
     const r = edge.push(dir, now);
-    if (r === "go") { bh.to = 0; hint(null); } // ออก: อยู่ที่กรอบ Sagittarius A* ในดาราจักร
+    if (r === "go") { bh.to = 0; hint(null); trail = trailStep(trail, "galaxy", "bh", "out"); } // ออก: อยู่ที่กรอบ Sagittarius A* ในดาราจักร (จดรอยไว้ซูมกลับ)
     else if (r === "hint" || hintOn) hint(BH_HINT);
   }
   // ล้อในหลุมดำ: ไม่ถึงขอบ = ซูมตาม Δ; ที่ขอบ = สะสม Δ เป็นก้าว (wheelStep) เหมือนขอบชั้น

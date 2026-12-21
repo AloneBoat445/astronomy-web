@@ -66,14 +66,26 @@ const SGR = "sgr-a-star"; // ซูมเข้าสุดที่นี่ (�
 // ปีนทีละขั้น ที่ขอบของทิศนั้นเท่านั้น (ไม่ถึงขอบ/ไปไม่ได้ = null):
 // ออก: ภาพรวม → ชั้นนอก, วัตถุอื่น → ภาพรวมของชั้นตัวเอง
 // เข้า: ภาพรวม → ชั้นใน, Sagittarius A* → หลุมดำ, วัตถุอื่น = null
-export function climbTo(layer, cam, dir, dist, min, max) {
+// back = ขั้นบนสุดของรอย {id, layer}: ภาพรวมที่ปีนออกมาจากวัตถุในชั้นเดียวกัน → ซูมเข้า = กลับวัตถุนั้น
+export function climbTo(layer, cam, dir, dist, min, max, back = null) {
   if (!atLimit(dist, min, max, dir)) return null;
   if (isOverview(layer, cam)) {
+    if (dir === "in" && back?.layer === layer && !isOverview(layer, back.id)) return { kind: "back", to: back.id };
     const to = nextLayer(layer, dir);
     return to ? { kind: "layer", to } : null;
   }
   if (dir === "out") return OV_OF[layer] != null ? { kind: "overview", to: layer } : null;
   return layer === "galaxy" && cam === SGR ? { kind: "bh" } : null;
+}
+
+// รอยที่ปีนออกมา (ใหม่ทุกครั้ง ไม่แก้ของเดิม): ออก = จดจุดที่จากมา, เข้าตามรอย = ลบขั้นบนสุด, เข้าทางอื่น = ล้าง
+export function trailStep(trail, layer, cam, dir, to) {
+  if (dir === "out") return [...trail, { id: cam, layer }];
+  const top = trail[trail.length - 1];
+  const ok = top && (to.kind === "back" ? top.id === to.to
+    : to.kind === "bh" ? top.id === "bh"
+    : top.layer === to.to && isOverview(to.to, top.id));
+  return ok ? trail.slice(0, -1) : [];
 }
 
 const HINT = {
@@ -87,7 +99,9 @@ const HINT = {
   "bh|in": "Keep zooming in to fall into the black hole",
 };
 // kind (จาก climbTo): overview = ปีนไปภาพรวม, bh = เข้าหลุมดำ, อื่น ๆ/ไม่ใส่ = ข้ามชั้นแบบเดิม
-export function hintText(layer, dir, kind) {
+// back: name = ชื่อวัตถุที่จะกลับไป
+export function hintText(layer, dir, kind, name) {
+  if (kind === "back") return `Keep zooming to go back to ${name}`;
   const key = kind === "overview" ? `${layer}|up` : kind === "bh" ? "bh|in" : `${layer}|${dir}`;
   return HINT[key] ?? null;
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createEdge, nextLayer, atLimit, hintText, wheelStep, pinchStep, OV_OF, isOverview, crossTo, sameStop, climbTo } from "../../src/map/edge.js";
+import { createEdge, nextLayer, atLimit, hintText, wheelStep, pinchStep, OV_OF, isOverview, crossTo, sameStop, climbTo, trailStep } from "../../src/map/edge.js";
 import { GALAXY_OV } from "../../src/map/galaxy.js";
 
 describe("createEdge (brief)", () => {
@@ -271,5 +271,68 @@ describe("createEdge lock after a climb", () => {
     const e = createEdge();
     e.push("in", 0); e.push("in", 50); e.push("in", 100); // go
     expect(e.push("in", 1400)).toBe("hint");
+  });
+});
+
+// ซูมกลับทางเดิม: back = ขั้นบนสุดของรอยที่ปีนออกมา
+describe("climbTo (back the way you came)", () => {
+  const sgr = { id: "sgr-a-star", layer: "galaxy" };
+  const earth = { id: "earth", layer: "solar" };
+  it("the Milky Way overview zooms back in to Sagittarius A*", () => {
+    expect(climbTo("galaxy", GALAXY_OV, "in", 0.5, 0.5, 4, sgr)).toEqual({ kind: "back", to: "sgr-a-star" });
+  });
+  it("the Solar System overview zooms back in to Earth", () => {
+    expect(climbTo("solar", "sun", "in", 1, 1, 10, earth)).toEqual({ kind: "back", to: "earth" });
+    expect(climbTo("solar", "solar-system", "in", 1, 1, 10, earth)).toEqual({ kind: "back", to: "earth" });
+  });
+  it("not at the limit = null even with a trail", () => {
+    expect(climbTo("galaxy", GALAXY_OV, "in", 2, 0.5, 4, sgr)).toBe(null);
+  });
+  it("a trail from the inner layer keeps the layer crossing", () => {
+    expect(climbTo("galaxy", GALAXY_OV, "in", 0.5, 0.5, 4, { id: "stars-overview", layer: "stars" })).toEqual({ kind: "layer", to: "stars" });
+  });
+  it("a trail from another layer's object is ignored", () => {
+    expect(climbTo("galaxy", GALAXY_OV, "in", 0.5, 0.5, 4, earth)).toEqual({ kind: "layer", to: "stars" });
+  });
+  it("zooming out and non-overviews ignore the trail", () => {
+    expect(climbTo("galaxy", GALAXY_OV, "out", 4, 0.5, 4, sgr)).toBe(null);
+    expect(climbTo("galaxy", "sgr-a-star", "in", 0.5, 0.5, 4, { id: "bh", layer: "galaxy" })).toEqual({ kind: "bh" });
+    expect(climbTo("galaxy", "lmc", "in", 0.5, 0.5, 4, sgr)).toBe(null);
+  });
+  it("no trail = today's behaviour", () => {
+    expect(climbTo("galaxy", GALAXY_OV, "in", 0.5, 0.5, 4)).toEqual({ kind: "layer", to: "stars" });
+    expect(climbTo("solar", "sun", "in", 1, 1, 10, null)).toBe(null);
+  });
+});
+
+describe("trailStep", () => {
+  const sgr = { id: "sgr-a-star", layer: "galaxy" };
+  const bh = { id: "bh", layer: "galaxy" };
+  it("climbing out pushes where you were", () => {
+    expect(trailStep([bh], "galaxy", "sgr-a-star", "out", { kind: "overview", to: "galaxy" })).toEqual([bh, sgr]);
+    expect(trailStep([{ id: "earth", layer: "solar" }], "solar", "sun", "out", { kind: "layer", to: "stars" }))
+      .toEqual([{ id: "earth", layer: "solar" }, { id: "sun", layer: "solar" }]);
+  });
+  it("going back pops the rung", () => {
+    expect(trailStep([bh, sgr], "galaxy", GALAXY_OV, "in", { kind: "back", to: "sgr-a-star" })).toEqual([bh]);
+    expect(trailStep([bh], "galaxy", "sgr-a-star", "in", { kind: "bh" })).toEqual([]);
+    const sov = { id: "stars-overview", layer: "stars" };
+    expect(trailStep([sgr, sov], "galaxy", GALAXY_OV, "in", { kind: "layer", to: "stars" })).toEqual([sgr]);
+    expect(trailStep([{ id: "solar-system", layer: "solar" }], "stars", "stars-overview", "in", { kind: "layer", to: "solar" })).toEqual([]);
+  });
+  it("an in-crossing that does not retrace clears the trail", () => {
+    expect(trailStep([sgr], "galaxy", GALAXY_OV, "in", { kind: "layer", to: "stars" })).toEqual([]);
+    expect(trailStep([], "galaxy", "sgr-a-star", "in", { kind: "bh" })).toEqual([]);
+  });
+  it("does not change the old array", () => {
+    const t = [bh];
+    trailStep(t, "galaxy", "sgr-a-star", "out", { kind: "overview", to: "galaxy" });
+    expect(t).toEqual([bh]);
+  });
+});
+
+describe("hintText (back)", () => {
+  it("names where zooming in goes back to", () => {
+    expect(hintText("galaxy", "in", "back", "Sagittarius A*")).toBe("Keep zooming to go back to Sagittarius A*");
   });
 });
