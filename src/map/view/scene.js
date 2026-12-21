@@ -1,4 +1,4 @@
-// ฉาก Three.js ของชั้นระบบสุริยะ: กล้อง แสง ดาวแบบ low-poly วงโคจร เส้นทางวัตถุระหว่างดาว การคลิกเลือก
+// ฉาก Three.js ของชั้นระบบสุริยะ: กล้อง แสง ดาวเคราะห์ shader สีจริง วงโคจร เส้นทางวัตถุระหว่างดาว การคลิกเลือก
 // ตำแหน่งทั้งหมดมาจากโมดูลคณิต (bodies / hyperbolic) แล้วแปลงด้วย toWorld ที่เดียว
 import * as THREE from "three";
 import { PLANETS } from "../data/planets.js";
@@ -10,9 +10,10 @@ import { visitorPath } from "../hyperbolic.js";
 import { bodyPos, drawRadius, moonOffset, moonDrawDist, orbitPoints, satDrawDist, satOffset } from "../bodies.js";
 import { smallOrbit } from "../kepler.js";
 import { toWorld } from "../frame.js";
-import { surfaceColor, cloudAlpha, ringColor, RING, CLOUD } from "../surface.js";
+import { surfaceColor } from "../surface.js";
 import { rng } from "../rng.js";
 import { faceColors, glowTex } from "./mesh.js";
+import { KINDS, SEGS, planetMat, ringMesh, loadEarth } from "./planet-mat.js";
 import { lodPlan } from "../lod.js";
 import { createRig } from "./rig.js";
 
@@ -45,21 +46,6 @@ function paint(geo, id) {
     c.setHex(surfaceColor(id, p));
     for (let k = 0; k < 3; k++) arr.set([c.r, c.g, c.b], f * 9 + k * 3);
   });
-  geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
-  return geo;
-}
-
-// ระบายสีวงแหวนต่อหน้าตามระยะจากศูนย์กลาง (หน่วยรัศมีดาว R)
-function paintRing(geo, R) {
-  const pos = geo.attributes.position;
-  const c = new THREE.Color();
-  const arr = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i += 3) {
-    const x = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3;
-    const y = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
-    c.setHex(ringColor(Math.hypot(x, y) / R, i / 3));
-    for (let k = 0; k < 3; k++) arr.set([c.r, c.g, c.b], (i + k) * 3);
-  }
   geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
   return geo;
 }
@@ -108,7 +94,7 @@ export function createScene(canvas, { date }) {
   // วัตถุทั้งหมด: id → { obj, r, kind, mesh }
   const bodies = new Map();
   const meshes = [];
-  let clouds = null; // เปลือกเมฆโลก { geo, dirs }
+  const time = { value: 0 }; // เวลาร่วมของ shader ดาวเคราะห์ (เมฆ/กระแสเลื่อนช้า ๆ)
   const dotTex = keep(glowTex("rgba(255,255,255,1)", "rgba(255,255,255,0)"));
 
   for (const d of DESTINATIONS) {
@@ -152,8 +138,22 @@ export function createScene(canvas, { date }) {
       );
       glow.scale.setScalar(r * 3.2);
       g.add(glow);
+    } else if (d.id in KINDS) {
+      // ดาวเคราะห์: ทรงกลมเรียบ + shader สีตามภาพถ่าย (โปรแกรมเดียว แยกด้วย kind)
+      const mat = keep(planetMat(d.id, time));
+      mesh = new THREE.Mesh(keep(new THREE.SphereGeometry(r, ...SEGS)), mat);
+      if (d.id === "earth") loadEarth(mat, (texs) => keep(...texs));
+      if (d.id === "saturn") {
+        // วงแหวนชิ้นเดียว: แถบละเอียด ช่องแคสสินี เงาดาว
+        const ring = ringMesh(r);
+        keep(ring.geometry, ring.material);
+        ring.rotation.x = -Math.PI / 2 + 0.47; // เอียง ~27°
+        g.add(ring);
+        mesh.rotation.x = 0.47; // แกนดาวเอียงเท่าวงแหวน
+      }
+      if (d.id === "uranus") mesh.rotation.z = 1.7; // แกนนอนตะแคง
     } else {
-      // low-poly 3 ระดับ: ใกล้กล้องละเอียด ไกลหยาบ (lod.js) ใช้วัสดุร่วมกัน
+      // ดาวแคระ/ดวงจันทร์: low-poly 3 ระดับ ใกล้กล้องละเอียด ไกลหยาบ (lod.js) ใช้วัสดุร่วมกัน
       const mat = keep(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 }));
       mesh = new THREE.LOD();
       for (const { detail, dist } of lodPlan(d.id, r)) {
@@ -161,49 +161,12 @@ export function createScene(canvas, { date }) {
         lvl.userData.id = d.id;
         mesh.addLevel(lvl, dist);
       }
-      if (d.id === "earth") {
-        // เปลือกเมฆโปร่งแสง (ลูกของโลก → หมุน/ย่อขยายตาม) อัปเดตแค่ค่า alpha
-        const cg = keep(new THREE.IcosahedronGeometry(r * 1.02, 10)); // เมฆละเอียดใกล้เคียงพื้นผิว
-        const dirs = faceDirs(cg);
-        const ct = new THREE.Color(CLOUD.tint);
-        const ca = new Float32Array(dirs.length * 12);
-        for (let i = 0; i < ca.length; i += 4) ca.set([ct.r, ct.g, ct.b, 1], i);
-        cg.setAttribute("color", new THREE.BufferAttribute(ca, 4));
-        clouds = { geo: cg, dirs, t: 0, wait: 0 };
-        setClouds(0);
-        mesh.add(new THREE.Mesh(cg, keep(new THREE.MeshStandardMaterial({
-          vertexColors: true, flatShading: true, roughness: 1, transparent: true, depthWrite: false,
-        }))));
-      }
-      if (d.id === "saturn") {
-        // วงแหวน 2 ชิ้น เว้นช่องว่างตรงกลาง
-        const rm = keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.7, depthWrite: false }));
-        for (const [a, b] of [[RING.inner, RING.gapIn], [RING.gapOut, RING.outer]]) {
-          const rg0 = new THREE.RingGeometry(r * a, r * b, 64, 2);
-          const rg = keep(paintRing(rg0.toNonIndexed(), r));
-          rg0.dispose();
-          const ring = new THREE.Mesh(rg, rm);
-          ring.rotation.x = -Math.PI / 2 + 0.47; // เอียง ~27°
-          g.add(ring);
-        }
-        mesh.rotation.x = 0.47; // แกนดาวเอียงเท่าวงแหวน
-      }
     }
     mesh.userData.id = d.id;
     g.add(mesh);
     scene.add(obj);
     meshes.push(mesh);
     bodies.set(d.id, { obj, g, mesh, r, r0: r, k0: g.scale.clone(), dest: d, kind: d.kind, lod0: mesh.isLOD ? mesh.levels.map((l) => l.distance) : null });
-  }
-
-  // อัปเดต alpha ของเมฆตามเวลา t (วินาที)
-  function setClouds(t) {
-    const a = clouds.geo.attributes.color;
-    clouds.dirs.forEach((p, f) => {
-      const v = cloudAlpha(p, t) * CLOUD.alpha;
-      for (let k = 0; k < 3; k++) a.array[(f * 3 + k) * 4 + 3] = v;
-    });
-    a.needsUpdate = true;
   }
 
   // จุดขนาดคงที่บนจอ ให้เห็นดาวเคราะห์ตอนมองไกล
@@ -394,10 +357,7 @@ export function createScene(canvas, { date }) {
   // หมุนรอบตัวเองช้า ๆ (แอปไม่เรียกเมื่อลดการเคลื่อนไหว)
   function spin(dt) {
     for (const b of bodies.values()) if (b.kind !== "star") b.mesh.rotation.y += dt * 0.25;
-    // เมฆเคลื่อนช้า ๆ: คำนวณใหม่ทุก ~0.5 วินาที
-    clouds.t += dt;
-    clouds.wait += dt;
-    if (clouds.wait >= 0.5) { clouds.wait = 0; setClouds(clouds.t); }
+    time.value += dt; // เมฆโลก/ศุกร์ กระแสพฤหัส เลื่อนช้า ๆ
   }
 
   let shown = true;
