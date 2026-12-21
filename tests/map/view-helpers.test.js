@@ -260,7 +260,7 @@ describe("listGroups", () => {
     expect(n.map((i) => i.id)).toEqual(["sgr-a-star", "orion-arm", "carina-nebula", "omega-centauri", "lmc", "smc"]);
     expect(n.every((i) => i.sub === false)).toBe(true);
     // จุดหมาย galaxy ไม่หลุดไปอยู่กลุ่มอื่น
-    const rest = g.slice(0, 5).flatMap((x) => x.items.map((i) => i.id));
+    const rest = g.slice(0, 8).flatMap((x) => x.items.map((i) => i.id));
     for (const d of GALAXY_DESTS) expect(rest).not.toContain(d.id);
   });
 });

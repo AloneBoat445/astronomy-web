@@ -1,7 +1,8 @@
 // ข้อมูลบนการ์ด — คณิตล้วน (ไม่ยุ่ง DOM)
 // ทุกตัวเลขที่โชว์ต้องมีที่มาใน sources
 import { formatDistance } from "./units.js";
-import { distanceFromEarthKm, MOON_KM } from "./bodies.js";
+import { distanceFromEarthKm, MOON_KM, TRUE_MIN } from "./bodies.js";
+import { AU_KM } from "./units.js";
 import { PLANETS } from "./data/planets.js";
 
 export const JPL_POS = {
@@ -118,6 +119,7 @@ function galaxyCard(dest) {
 }
 
 const SMALL_KINDS = new Set(["dwarf", "asteroid", "comet"]);
+const tinyAtTrue = (d) => d.radiusKm / AU_KM < TRUE_MIN; // ถูกบังคับขนาดต่ำสุดตอนสเกลจริง
 const parentName = (id) => PLANETS.find((p) => p.id === id)?.name ?? (id === "pluto" ? "Pluto" : id);
 
 // หมายเหตุใต้การ์ด: ดวงจันทร์/บริวารต้องตรงกับที่วาด; วัตถุเล็กวาดใหญ่กว่าจริงในโหมดพอดีตา
@@ -127,10 +129,13 @@ function noteFor(dest, trueScale) {
   }
   if (dest.kind === "moon" && dest.parent) {
     return trueScale
-      ? "Shown at its real size and distance. Its position along the orbit is illustrative."
+      ? `${tinyAtTrue(dest) ? "Shown at its real distance, but at a minimum size because it is tiny." : "Shown at its real size and distance."} Its position along the orbit is illustrative.`
       : `Drawn much closer to ${parentName(dest.parent)} than it really is (not to scale). Its position along the orbit is illustrative.`;
   }
-  if (SMALL_KINDS.has(dest.kind)) return trueScale ? null : "Drawn larger than its real size so it can be seen (not to scale).";
+  if (SMALL_KINDS.has(dest.kind)) {
+    if (!trueScale) return "Drawn larger than its real size so it can be seen (not to scale).";
+    return tinyAtTrue(dest) ? "Too small to see at true scale, so it is drawn at a minimum size." : null;
+  }
   return null;
 }
 

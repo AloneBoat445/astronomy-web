@@ -20,7 +20,7 @@ const visitor = (id) => VISITORS.find((v) => v.id === id);
 const small = (id) => SMALL.find((s) => s.id === id);
 export const satOf = (id) => MOONS.find((m) => m.id === id);
 const SAT_FLOOR = 0.0015; // รัศมีวาดต่ำสุดของวัตถุเล็ก/บริวาร (AU) ให้เห็นได้ (ไม่ใช่สเกลจริง)
-const TRUE_MIN = 2e-7; // รัศมีวาดต่ำสุดที่สเกลจริง (AU) กันเล็กจนกล้องตัดทิ้ง
+export const TRUE_MIN = 2e-7; // รัศมีวาดต่ำสุดที่สเกลจริง (AU) กันเล็กจนกล้องตัดทิ้ง
 
 export const SUN_FIT = 0.17; // เพดานรัศมีดวงอาทิตย์โหมดพอดีตา (AU, ในวงโคจรพุธ)
 export const EARTH_KM = 6378;

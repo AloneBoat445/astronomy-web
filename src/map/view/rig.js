@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { clipFor } from "../layers.js";
+import { pickDot } from "../frame.js";
 
 const FOV = 50;
 const HFOV_MIN = (36 * Math.PI) / 180;
@@ -115,18 +116,11 @@ export function createRig(canvas, renderer, layer, onClip, { axis, maxPolar, upI
 
   // คลิกเลือก: raycast ก่อน ถ้าไม่โดนใช้จุดที่ใกล้ที่สุดบนจอ (ภายใน 14 px)
   const ray = new THREE.Raycaster();
-  function pick(x, y, meshes, ids, proj) {
+  function pick(x, y, meshes, ids, proj, parents) {
     ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, -(y / H) * 2 + 1), camera);
     const hit = ray.intersectObjects(meshes, false)[0];
     if (hit) return hit.object.userData.id;
-    let best = null, bd = Infinity;
-    for (const id of ids) {
-      const s = proj(id);
-      if (!s.front) continue;
-      const d = Math.hypot(s.x - x, s.y - y) - s.r;
-      if (d < PICK_PX && d < bd) { bd = d; best = id; }
-    }
-    return best;
+    return pickDot(ids.map((id) => ({ id, ...proj(id) })), x, y, PICK_PX, parents);
   }
 
   return {

@@ -176,7 +176,7 @@ export const DESTINATIONS = [
     sources: [nasa("Comet 1P/Halley", "https://science.nasa.gov/solar-system/comets/1p-halley/"), sbdb("1P/Halley", "1P")],
   },
   {
-    id: "67p", name: "67P/Churyumov–Gerasimenko", aliases: ["67p", "churyumov-gerasimenko", "churyumov", "gerasimenko", "rosetta comet", "comet 67p"],
+    id: "67p", name: "67P/Churyumov–Gerasimenko", label: "67P", aliases: ["67p", "churyumov-gerasimenko", "churyumov", "gerasimenko", "rosetta comet", "comet 67p"],
     layer: "solar", kind: "comet", type: "Periodic comet", radiusKm: 1.7,
     facts: [
       "It was discovered on Oct. 22, 1969.",

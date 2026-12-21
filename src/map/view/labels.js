@@ -9,7 +9,7 @@ export function createLabels(layer, dests, onPick, diag = false) {
     const node = el(
       "button",
       { type: "button", class: `m-label k-${d.kind}${d.you ? " you" : ""}`, tabindex: "-1", "data-id": d.id, onclick: () => onPick(d.id) },
-      d.name,
+      d.label ?? d.name,
     );
     layer.append(node);
     // แขนกังหัน (ไม่มีวงแหวน) อยู่ห่างจุดกว่า: ไม่ชิดป้าย "You are here" ที่จุดเกือบเดียวกัน

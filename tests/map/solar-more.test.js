@@ -7,6 +7,8 @@ import {
   bodyPos, drawRadius, arrivalDist, zoomLimits, satDrawDist, satOffset, distanceFromEarthKm,
 } from "../../src/map/bodies.js";
 import { cardInfo } from "../../src/map/card.js";
+import { pickDot } from "../../src/map/frame.js";
+import { labelPriority } from "../../src/map/declutter.js";
 import { AU_KM } from "../../src/map/units.js";
 
 const NEW = [
@@ -232,5 +234,38 @@ describe("search and card", () => {
     expect(be.rows.find((r) => r.key === "radius").value).not.toBe("0 km");
     const ha = cardInfo(findDestination("halley"), date, null, false);
     expect(ha.rows.find((r) => r.key === "dist").value).toMatch(/km|AU|million/);
+  });
+});
+
+describe("fix pass", () => {
+  it("true-scale note does not claim real size for bodies inflated by the minimum radius", () => {
+    const D0 = new Date("2026-12-21T00:00:00Z");
+    for (const id of ["phobos", "deimos", "bennu"]) {
+      const n = cardInfo(findDestination(id), D0, null, true).note;
+      expect(n, id).not.toMatch(/real size and distance/);
+      expect(n, id).toMatch(/minimum size/);
+    }
+    expect(cardInfo(findDestination("europa"), D0, null, true).note).toMatch(/real size and distance/);
+    expect(cardInfo(findDestination("pluto"), D0, null, true).note).toBeNull();
+  });
+  it("67P has a short label, full name kept", () => {
+    const d = findDestination("67p");
+    expect(d.label).toBe("67P");
+    expect(d.name).toMatch(/Churyumov/);
+  });
+  it("small bodies rank below planets and moons in label priority", () => {
+    const f = (k) => labelPriority(k);
+    for (const k of ["dwarf", "asteroid", "comet"]) { expect(f(k)).toBeGreaterThan(f("planet")); expect(f(k)).toBeGreaterThan(f("moon")); }
+  });
+  it("pickDot prefers the parent planet when the click is within its reach, not a moon dot", () => {
+    const items = [
+      { id: "jupiter", x: 100, y: 100, r: 4, front: true },
+      { id: "io", x: 112, y: 100, r: 1, front: true },
+    ];
+    const parents = new Map([["io", "jupiter"]]);
+    expect(pickDot(items, 111, 100, 14, parents)).toBe("jupiter"); // ใกล้ Io กว่า แต่เลือกแม่
+    expect(pickDot(items, 112, 100, 14)).toBe("io"); // ไม่มี parents = พฤติกรรมเดิม
+    expect(pickDot(items, 112.5, 100, 14, parents)).toBe("io"); // คลิกในจุดบริวารเอง
+    expect(pickDot(items, 300, 300, 14, parents)).toBeNull();
   });
 });

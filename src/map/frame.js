@@ -189,3 +189,19 @@ export function warpView(d0, d1, u0, u1, k) {
   const dir = { x: up.x * u + e.x * c + f.x * s, y: up.y * u + e.y * c + f.y * s, z: up.z * u + e.z * c + f.z * s };
   return { dir, up };
 }
+
+// เลือกจุดจากคลิกบนจอ: items = [{ id, x, y, r, front }]; ใกล้สุดภายใน px (วัดจากขอบจุด)
+// บริวาร (parents: id → ดาวแม่) ที่ดาวแม่ก็อยู่ในระยะคลิก → เลือกดาวแม่ ยกเว้นคลิกอยู่ในจุดบริวารเอง
+export function pickDot(items, x, y, px, parents = new Map()) {
+  const dist = new Map();
+  for (const s of items) {
+    if (!s.front) continue;
+    const d = Math.hypot(s.x - x, s.y - y) - s.r;
+    if (d < px) dist.set(s.id, d);
+  }
+  let best = null, bd = Infinity;
+  for (const [id, d] of dist) if (d < bd) { bd = d; best = id; }
+  const par = best && parents.get(best);
+  if (par && dist.has(par) && bd >= 0) return par;
+  return best;
+}

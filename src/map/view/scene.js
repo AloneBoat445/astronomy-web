@@ -16,6 +16,8 @@ import { faceColors, glowTex } from "./mesh.js";
 import { lodPlan } from "../lod.js";
 import { createRig } from "./rig.js";
 
+const SMALL_OP = 0.12; // วงโคจรวัตถุเล็กจางกว่าดาวเคราะห์ (ไม่ตัดภาพรวม) — เลือกแล้วเข้มขึ้น
+const SMALL_KINDS = new Set(["dwarf", "asteroid", "comet"]);
 const YEAR = 365.25 * 864e5;
 const SUN_GOLD = 0xffc46b;
 const PATH_BLUE = 0x38bdf8;
@@ -252,7 +254,7 @@ export function createScene(canvas, { date }) {
     const pts = smallOrbit(o, 256).map((q) => v3(toWorld(q)));
     const line = new THREE.LineLoop(
       keep(new THREE.BufferGeometry().setFromPoints(pts)),
-      keep(new THREE.LineBasicMaterial({ color: o.color, transparent: true, opacity: 0.3 })),
+      keep(new THREE.LineBasicMaterial({ color: o.color, transparent: true, opacity: SMALL_OP })),
     );
     scene.add(line);
     orbits.set(o.id, line);
@@ -376,12 +378,15 @@ export function createScene(canvas, { date }) {
   }
 
   // คลิกเลือก: raycast ก่อน ถ้าไม่โดนใช้จุดที่ใกล้ที่สุดบนจอ (ภายใน 14 px)
-  const pick = (x, y) => rig.pick(x, y, meshes, ids, project);
+  const parents = new Map(DESTINATIONS.filter((d) => d.kind === "moon" && d.parent).map((d) => [d.id, d.parent]));
+  const pick = (x, y) => rig.pick(x, y, meshes, ids, project, parents);
 
   // เน้นวงโคจรของที่เลือก
   function setSelected(id) {
     for (const [k, line] of orbits) {
-      const base = bodies.get(k)?.kind === "moon" ? 0.25 : bodies.get(k)?.kind === "visitor" ? 0.45 : 0.32;
+      const kind = bodies.get(k)?.kind;
+      if (SMALL_KINDS.has(kind)) { line.material.opacity = k === id ? 0.3 : SMALL_OP; continue; }
+      const base = kind === "moon" ? 0.25 : kind === "visitor" ? 0.45 : 0.32;
       line.material.opacity = k === id ? Math.min(1, base * 2.4) : base;
     }
   }
