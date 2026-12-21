@@ -141,6 +141,23 @@ function saturn(p, seed) {
   return lerp(rgb(0xc9ad7a), rgb(0xeedfb8), smooth(-0.6, 0.6, b));
 }
 
+// วัตถุเล็ก/บริวาร: [สีฐาน, ชนิด] — rocky = เทาน้ำตาลมีหลุม, icy = ฟ้าขาวเรียบ (ภาพประกอบ ไม่ใช่ภาพจริง)
+const MINOR = {
+  ceres: [0x8c8378, "rocky"], vesta: [0x9a9188, "rocky"], bennu: [0x6f6a66, "rocky"],
+  pluto: [0xb79f86, "rocky"], makemake: [0xc9a586, "rocky"],
+  eris: [0xd6e3ee, "icy"], haumea: [0xe4ecf2, "icy"], halley: [0xcfe8ff, "icy"], "67p": [0xcfe8ff, "icy"],
+  charon: [0x9d9a98, "rocky"], phobos: [0x7d746c, "rocky"], deimos: [0x8a8178, "rocky"],
+  io: [0xd9c46a, "rocky"], europa: [0xe2ddd0, "icy"], ganymede: [0x8f867c, "rocky"], callisto: [0x6e655d, "rocky"],
+  titan: [0xd8a65a, "rocky"], enceladus: [0xf3f8fc, "icy"], triton: [0xeadfd8, "icy"],
+};
+
+// น้ำแข็ง: ฟ้าขาว มีลายจาง ๆ ไม่มีหลุมเข้ม
+function icy(p, seed, base) {
+  const c = shade(base, 0.92 + 0.16 * fbm(p, 4, 3, seed));
+  const crack = noise3(p.x * 9, p.y * 9, p.z * 9, seed + 5);
+  return crack > 0.7 ? lerp(c, rgb(0xa9c4dc), 0.35) : c;
+}
+
 // สีหลักต่อดาว (ไม่ใช่ภาพจริง → ไม่ติดลิขสิทธิ์)
 export function surfaceColor(id, p, seed = 1) {
   const n = fbm(p, 3, 2, seed + 3); // ความต่างเล็กน้อยทั่วผิว
@@ -156,7 +173,11 @@ export function surfaceColor(id, p, seed = 1) {
     case "uranus": c = shade(rgb(0x93d4dc), 0.95 + 0.1 * n); break;
     case "neptune": c = lerp(rgb(0x2f4fb0), rgb(0x4a6fd0), smooth(-0.5, 0.5, Math.sin(lat(p) * 6 + n))); break;
     case "sun": c = lerp(rgb(0xffb24a), rgb(0xffd98a), n); break;
-    default: c = shade(rgb(0x9aa0a6), 0.9 + 0.2 * n);
+    default: {
+      const m = MINOR[id];
+      if (m) c = m[1] === "icy" ? icy(p, seed, rgb(m[0])) : rocky(p, seed, rgb(m[0]), false);
+      else c = shade(rgb(0x9aa0a6), 0.9 + 0.2 * n);
+    }
   }
   return pack(c);
 }

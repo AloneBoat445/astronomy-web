@@ -6,7 +6,7 @@ import { VISITORS } from "../../src/map/data/visitors.js";
 describe("search", () => {
   it("finds by id and returns null for unknown ids", () => {
     expect(findDestination("mars").name).toBe("Mars");
-    expect(findDestination("pluto")).toBeNull();
+    expect(findDestination("planet-nine")).toBeNull();
     expect(findDestination("")).toBeNull();
   });
   it("matches names and aliases, ignoring case and accents", () => {

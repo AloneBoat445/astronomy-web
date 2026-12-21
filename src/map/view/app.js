@@ -24,6 +24,7 @@ import { renderFallback } from "./fallback.js";
 
 const EL = (25 * Math.PI) / 180; // มุมกล้องเหนือระนาบ ecliptic
 const AZ0 = 0.6; // มุมเริ่มต้นรอบแกน
+const LIT_KINDS = new Set(["planet", "dwarf", "asteroid", "comet"]); // ถึงแล้วมองจากฝั่งกลางวัน
 const SYS_R = 31; // AU: วงโคจรเนปจูน + เผื่อ (ภาพรวม)
 const REPLAY_DIST = 4; // AU: ระยะกล้องจากดวงอาทิตย์ตอนรีเพลย์
 // ชั้น Milky Way: มองเอียง 30° จากขั้วดาราจักร (= 60° เหนือระนาบดิสก์) ทุกจุดหมายในชั้น
@@ -416,14 +417,19 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   }
 
   // ---- warp ----
-  // มุม az ที่ถึงโลกแล้วเห็นดวงจันทร์อยู่ข้าง ๆ
-  function earthAz() {
-    const e = solar.pos("earth"), m = solar.pos("moon");
+  // มุม az ที่ถึงโลก/พลูโตแล้วเห็นบริวาร (ดวงจันทร์/ชารอน) อยู่ข้าง ๆ
+  function hostAz(hostId, satId) {
+    const e = solar.pos(hostId), m = solar.pos(satId);
     const { w, h } = size();
     const off = { x: m.x - e.x, y: m.y - e.y, z: m.z - e.z };
     const el = Math.hypot(e.x, e.z) || 1;
-    const sun = { x: -e.x / el, z: -e.z / el }; // ทิศโลก→ดวงอาทิตย์
-    return moonSideAz(off, arrivalDist(find("earth"), S), w / h, solar.fov, EL, sun);
+    const sun = { x: -e.x / el, z: -e.z / el }; // ทิศโฮสต์→ดวงอาทิตย์
+    return moonSideAz(off, arrivalDist(find(hostId), S), w / h, solar.fov, EL, sun);
+  }
+  // บริวารของดาวเคราะห์: ดาวแม่อยู่ด้านข้างจอ (ทิศกล้องตั้งฉากกับแนวบริวาร→ดาวแม่)
+  function satAz(id, az) {
+    const p = solar.pos(id), c = solar.pos(find(id).parent);
+    return sideAz({ x: c.x - p.x, y: c.y - p.y, z: c.z - p.z }, az, 85);
   }
   // ดาวเคราะห์นอกระบบ: ดาวแม่อยู่ด้านข้างในกรอบ ค่อนมาฝั่งที่ถูกแสง (กรอบ extent = วงโคจร + ดาว)
   // ระบบดาว: วงโคจรขนานระนาบ ecliptic → มุมเงยปกติเห็นระนาบวงทุก az (คง az เดิม ไม่หมุนเปล่า ๆ)
@@ -436,8 +442,11 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   // มุม az ตอนถึง: โลก = เห็นดวงจันทร์, ดาวเคราะห์อื่น = ฝั่งกลางวัน
   function arriveAz(id, az) {
     if (lay(id) === "stars") return starAz(id, az);
-    if (id === "earth") return earthAz();
-    return find(id)?.kind === "planet" ? litAz(solar.pos(id), az) : az;
+    if (id === "earth") return hostAz("earth", "moon");
+    if (id === "pluto") return hostAz("pluto", "charon");
+    const d = find(id);
+    if (d?.kind === "moon" && d.parent && id !== "moon") return satAz(id, az);
+    return LIT_KINDS.has(d?.kind) ? litAz(solar.pos(id), az) : az;
   }
   // มุมกล้องตอนถึง {az, el}: ชั้น galaxy = มุมคงที่จากขั้วดาราจักร; ชั้นอื่น = el ปกติ, az ตามกฎของวัตถุ (fit) หรือคงเดิม
   function endAe(id, az, fit) {
