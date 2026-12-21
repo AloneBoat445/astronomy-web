@@ -4,6 +4,7 @@ import { el } from "./ui.js";
 
 // dests = จุดหมายของชั้นนี้ (หนึ่งชุดป้ายต่อหนึ่งชั้น); diag = ลองวางป้ายมุมทแยงด้วย
 export function createLabels(layer, dests, onPick, diag = false) {
+  const parents = new Map(dests.filter((d) => d.kind === "moon" && d.parent).map((d) => [d.id, d.parent]));
   const items = dests.map((d) => {
     const node = el(
       "button",
@@ -33,14 +34,16 @@ export function createLabels(layer, dests, onPick, diag = false) {
         const d = Math.max(p.r, 3) + 1;
         return { x: p.x - d, y: p.y - d, w: 2 * d, h: 2 * d };
       });
-    // ดวงจันทร์ชิดโลกบนจอ (มองจากไกล) → ไม่ต้องมีป้ายแยก
+    // บริวารชิดดาวแม่บนจอ (มองจากไกล) → ไม่ต้องมีป้ายแยก
     const at = (id) => ps[items.findIndex((it) => it.id === id)];
-    const e = at("earth"), m = at("moon");
-    const moonNear = e && m && Math.hypot(e.x - m.x, e.y - m.y) < 24;
+    const near = (id) => {
+      const par = parents.get(id), a = par && at(par), b = at(id);
+      return !!(a && b && Math.hypot(a.x - b.x, a.y - b.y) < 24);
+    };
     const boxes = items.map((it, i) => {
       const p = ps[i];
       const show = p.front && p.x > -40 && p.x < W + 40 && p.y > -40 && p.y < H + 40 &&
-        !(it.id === "moon" && moonNear && selId !== "moon");
+        !(parents.has(it.id) && selId !== it.id && near(it.id));
       return { id: it.id, spots: labelSpots(p.x, p.y, p.r, it.w, it.h, it.gap, diag), w: it.w, h: it.h, pri: it.pri, show };
     });
     const vis = declutter(boxes, selId, W, H, hud.length ? [...blocks, ...hud] : blocks);
