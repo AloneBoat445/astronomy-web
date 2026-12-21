@@ -1,0 +1,152 @@
+// ดาวจากแคตตาล็อก HYG v4.2 — คณิต/ข้อมูลล้วน (ไม่ใช้ Three, ไม่ยุ่ง DOM)
+// ไฟล์ข้อมูล public/data/hyg-stars.json ใช้สัญญาอนุญาต CC BY-SA 4.0 แยกจากเว็บ
+import { raDecToXyz, starColor, starType, EDGE_LY } from "./stars.js";
+
+export const PC_LY = 3.261563777; // 1 พาร์เซก = ปีแสง
+export const HYG_SRC = { label: "HYG Database v4.2 (CC BY-SA 4.0), astronexus", url: "https://codeberg.org/astronexus/hyg" };
+export const HYG_LABEL = "HYG Database v4.2 (CC BY-SA 4.0)";
+export const CAT_URL = "/data/hyg-stars.json";
+export const FIELDS = ["id", "x", "y", "z", "mag", "ci", "name", "hip", "spect", "con"];
+
+// ตัวย่อ Bayer ของ HYG → อักษรกรีก
+const GREEK = {
+  Alp: "α", Bet: "β", Gam: "γ", Del: "δ", Eps: "ε", Zet: "ζ", Eta: "η", The: "θ", Iot: "ι", Kap: "κ", Lam: "λ", Mu: "μ",
+  Nu: "ν", Xi: "ξ", Omi: "ο", Pi: "π", Rho: "ρ", Sig: "σ", Tau: "τ", Ups: "υ", Phi: "φ", Chi: "χ", Psi: "ψ", Ome: "ω",
+};
+const greek = (b) => {
+  const m = /^([A-Z][a-z]{1,2})(-?\d*)$/.exec(b);
+  return m && GREEK[m[1]] ? GREEK[m[1]] + (m[2] ? m[2].replace("-", "") : "") : b;
+};
+
+const fnum = (v) => (v === "" || v == null ? null : Number.isFinite(+v) ? +v : null);
+
+// ชื่อที่แสดง: ชื่อเฉพาะ → Bayer/Flamsteed + กลุ่มดาว → Gliese → HIP → HD → HYG
+export function nameOf(r) {
+  if (r.proper) return r.proper;
+  if (r.bayer && r.con) return `${greek(r.bayer)} ${r.con}`;
+  if (r.flam && r.con) return `${r.flam} ${r.con}`;
+  if (r.gl) return r.gl.replace(/^Gl\s*/, "Gliese ").replace(/^GJ\s*/, "GJ ");
+  if (r.hip) return `HIP ${r.hip}`;
+  if (r.hd) return `HD ${r.hd}`;
+  return `HYG ${r.id}`;
+}
+
+// แถว CSV → ดาวในชั้น (ปีแสง, กรอบ ecliptic เดียวกับ stars.js)
+export function rowStar(r) {
+  const dpc = fnum(r.dist);
+  const ra = fnum(r.ra), dec = fnum(r.dec);
+  if (dpc == null || ra == null || dec == null) return null;
+  const d = dpc * PC_LY;
+  return { id: +r.id, hip: fnum(r.hip), d, pos: raDecToXyz(ra * 15, dec, d), mag: fnum(r.mag), ci: fnum(r.ci),
+    name: nameOf(r), proper: !!r.proper, spect: r.spect || "", con: r.con || "" };
+}
+
+// เลือก: ไม่เอา Sol, dist ≥ 100000 pc (parallax เสีย), ไกลกว่าขอบชั้น
+export function pickRows(rows, edgeLy = EDGE_LY) {
+  const out = [];
+  for (const r of rows) {
+    if (r.id === "0" || r.proper === "Sol") continue;
+    const dpc = fnum(r.dist);
+    if (!(dpc > 0) || dpc >= 100000 || dpc * PC_LY > edgeLy) continue;
+    const s = rowStar(r);
+    if (s) out.push(s);
+  }
+  return out.sort((a, b) => a.d - b.d);
+}
+
+const r3 = (v) => Math.round(v * 1000) / 1000;
+const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
+
+// ดาว → ไฟล์ข้อมูลกะทัดรัด (ตำแหน่ง ly ปัด 0.001, ตารางชื่อแยก)
+export function packCatalog(stars) {
+  const names = [], at = new Map();
+  const ni = (n) => (at.has(n) ? at.get(n) : (at.set(n, names.length), names.push(n), names.length - 1));
+  return {
+    source: "HYG Database v4.2 by astronexus — https://codeberg.org/astronexus/hyg",
+    license: "CC BY-SA 4.0 — https://creativecommons.org/licenses/by-sa/4.0/ (this file only; derived from HYG v4.2: subset within 100 ly, converted to light-years in the map's ecliptic frame)",
+    fields: FIELDS,
+    names,
+    named: stars.filter((s) => s.proper).map((s) => s.id), // ดาวที่มีชื่อเฉพาะ (ค้นหาได้)
+    stars: stars.map((s) => [s.id, r3(s.pos.x), r3(s.pos.y), r3(s.pos.z), r2(s.mag), r2(s.ci), ni(s.name), s.hip, s.spect, s.con]),
+  };
+}
+
+// ไฟล์ → ดาว
+export function unpack(pack) {
+  return (pack?.stars ?? []).map(([id, x, y, z, mag, ci, n, hip, spect, con]) => ({
+    id, hip, pos: { x, y, z }, d: Math.hypot(x, y, z), mag, ci, name: pack.names[n] ?? `HYG ${id}`, spect, con,
+  }));
+}
+
+// ดัชนีสี B−V → อุณหภูมิ (Ballesteros 2012) → สี (ใช้ starColor ตัวเดียวกับดาวรวมมา)
+export const ciTemp = (ci) => 4600 * (1 / (0.92 * ci + 1.7) + 1 / (0.92 * ci + 0.62));
+export function ciColor(ci, spect = null) {
+  if (typeof ci !== "number" || !Number.isFinite(ci)) return starColor(null, spect);
+  return starColor(ciTemp(Math.min(2.2, Math.max(-0.4, ci))));
+}
+
+// ขนาดจุด (px) จากความสว่างปรากฏ: สว่างกว่า = ใหญ่กว่า
+export function magSize(mag) {
+  const m = typeof mag === "number" && Number.isFinite(mag) ? mag : 10;
+  return Math.min(7, Math.max(1.6, 6.2 - 0.42 * m));
+}
+
+// ตัดดาวซ้ำกับระบบที่รวมมาแล้ว: HIP ตรงกับ alias หรืออยู่ห่างไม่ถึง 0.5% ของระยะ
+export function dedup(stars, systems) {
+  const hips = new Set();
+  const pts = [];
+  for (const s of systems ?? []) {
+    for (const a of [s.name, ...(s.aliases ?? [])]) {
+      const m = /^HIP\s*(\d+)/i.exec(a ?? "");
+      if (m) hips.add(+m[1]);
+    }
+    if (s.pos && !s.anchor && !s.edge) pts.push(s.pos);
+  }
+  return stars.filter((c) => {
+    if (c.hip && hips.has(c.hip)) return false;
+    const tol = Math.max(0.05, 0.005 * c.d);
+    return !pts.some((p) => Math.hypot(p.x - c.pos.x, p.y - c.pos.y, p.z - c.pos.z) < tol);
+  });
+}
+
+export const catId = (id) => `hyg-${id}`;
+export const isCatId = (id) => /^hyg-\d+$/.test(String(id ?? ""));
+
+// ดาว → จุดหมาย (ชั้น stars)
+export function catDest(c) {
+  return {
+    id: catId(c.id), name: c.name, aliases: c.hip ? [`HIP ${c.hip}`] : [], layer: "stars", kind: "catalog",
+    type: c.spect ? starType(c.spect) : "Star", facts: [], sources: [HYG_SRC], cat: c,
+    pos: c.pos, distanceLy: c.d,
+  };
+}
+
+// ดาวที่มีชื่อเฉพาะ (เข้ารายการค้นหา)
+export const named = (dests, pack) => {
+  const ids = new Set(pack?.named ?? []);
+  return dests.filter((d) => ids.has(d.cat.id));
+};
+
+// จุดใกล้สุดบนจอภายใน px (ไม่นับที่อยู่หลังกล้อง); pts = [{ i, x, y, front }]
+export function nearestPx(pts, x, y, px = 10) {
+  let best = -1, bd = px * px;
+  for (const p of pts) {
+    if (!p.front) continue;
+    const d = (p.x - x) ** 2 + (p.y - y) ** 2;
+    if (d <= bd) { bd = d; best = p.i; }
+  }
+  return best;
+}
+
+// แถวการ์ดของดาวแคตตาล็อก
+export function catRows(c) {
+  const nf = (v) => v.toLocaleString("en-US", { maximumFractionDigits: v >= 100 ? 0 : 2 });
+  const rows = [
+    { key: "dist", label: "Distance from Earth", value: `${nf(c.d)} light-years` },
+    { key: "spec", label: "Spectral type", value: c.spect || "unknown" },
+    { key: "mag", label: "Apparent magnitude", value: c.mag == null ? "unknown" : c.mag.toFixed(2) },
+    { key: "con", label: "Constellation", value: c.con || "unknown" },
+    { key: "src", label: "Source", value: HYG_LABEL },
+  ];
+  return rows;
+}

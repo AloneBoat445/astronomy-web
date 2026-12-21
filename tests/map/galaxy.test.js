@@ -36,10 +36,10 @@ describe("galaxy destinations", () => {
   const D = galaxyDestinations();
   const byId = Object.fromEntries(D.map((x) => [x.id, x]));
 
-  it("has the six destinations at their distances", () => {
+  it("has the seven destinations at their distances", () => {
     const d = Object.fromEntries(D.map((x) => [x.id, x.distanceLy]));
-    expect(d).toMatchObject({ "sgr-a-star": 26700, "carina-nebula": 7700, "omega-centauri": 17700, lmc: 162000, smc: 204000 });
-    expect(D.map((x) => x.id).sort()).toEqual(["carina-nebula", "lmc", "omega-centauri", "orion-arm", "sgr-a-star", "smc"]);
+    expect(d).toMatchObject({ "sgr-a-star": 26700, "carina-nebula": 7700, "omega-centauri": 17700, "orion-nebula": 1350, lmc: 162000, smc: 204000 });
+    expect(D.map((x) => x.id).sort()).toEqual(["carina-nebula", "lmc", "omega-centauri", "orion-arm", "orion-nebula", "sgr-a-star", "smc"]);
   });
   it("every destination has the galaxy shape", () => {
     for (const x of D) {

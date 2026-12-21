@@ -257,7 +257,7 @@ export function srcKm(pose, layer) {
 export function realKm(dest, date) {
   if (!dest || dest.kind === "anchor") return O();
   if (dest.layer === "stars" || dest.layer === "galaxy") {
-    const s = dest.layer === "stars" ? dest.system : dest;
+    const s = dest.layer === "stars" ? dest.system ?? dest : dest; // ดาวแคตตาล็อกมี pos/distanceLy เอง
     const p = s.pos, r = Math.hypot(p.x, p.y, p.z);
     const k = r > 0 ? (s.distanceLy * LY_KM) / r : 0;
     return { x: p.x * k, y: p.y * k, z: p.z * k };

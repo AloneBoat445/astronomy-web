@@ -1,7 +1,10 @@
 // ข้อมูลบนการ์ด — คณิตล้วน (ไม่ยุ่ง DOM)
 // ทุกตัวเลขที่โชว์ต้องมีที่มาใน sources
 import { formatDistance } from "./units.js";
-import { distanceFromEarthKm, MOON_KM } from "./bodies.js";
+import { distanceFromEarthKm, MOON_KM, TRUE_MIN } from "./bodies.js";
+import { AU_KM } from "./units.js";
+import { PLANETS } from "./data/planets.js";
+import { catRows } from "./catalog.js";
 
 export const JPL_POS = {
   label: "JPL: Approximate Positions of the Planets",
@@ -59,6 +62,9 @@ export const ORBIT_NOTE = "Position along the orbit is illustrative.";
 
 // การ์ดชั้นดาวใกล้: ระบบดาว / ดาวเคราะห์นอกระบบ / จุดกลับบ้าน
 function starCard(dest) {
+  if (dest.kind === "catalog") {
+    return { id: dest.id, name: dest.name, type: dest.type, rows: catRows(dest.cat), facts: [], sources: dest.sources, readMore: null, replay: false, note: null };
+  }
   const s = dest.system;
   const rows = [];
   let note = null;
@@ -116,12 +122,33 @@ function galaxyCard(dest) {
   };
 }
 
+const SMALL_KINDS = new Set(["dwarf", "asteroid", "comet"]);
+const tinyAtTrue = (d) => d.radiusKm / AU_KM < TRUE_MIN; // ถูกบังคับขนาดต่ำสุดตอนสเกลจริง
+const parentName = (id) => PLANETS.find((p) => p.id === id)?.name ?? (id === "pluto" ? "Pluto" : id);
+
+// หมายเหตุใต้การ์ด: ดวงจันทร์/บริวารต้องตรงกับที่วาด; วัตถุเล็กวาดใหญ่กว่าจริงในโหมดพอดีตา
+function noteFor(dest, trueScale) {
+  if (dest.id === "moon") {
+    return trueScale ? "Shown at its real size and distance." : "Drawn much closer to Earth than it really is (not to scale).";
+  }
+  if (dest.kind === "moon" && dest.parent) {
+    return trueScale
+      ? `${tinyAtTrue(dest) ? "Shown at its real distance, but at a minimum size because it is tiny." : "Shown at its real size and distance."} Its position along the orbit is illustrative.`
+      : `Drawn much closer to ${parentName(dest.parent)} than it really is (not to scale). Its position along the orbit is illustrative.`;
+  }
+  if (SMALL_KINDS.has(dest.kind)) {
+    if (!trueScale) return "Drawn larger than its real size so it can be seen (not to scale).";
+    return tinyAtTrue(dest) ? "Too small to see at true scale, so it is drawn at a minimum size." : null;
+  }
+  return null;
+}
+
 // trueScale = โหมดสเกลจริง (ข้อความดวงจันทร์ต้องตรงกับที่วาด)
 export function cardInfo(dest, date, sbdb = null, trueScale = false) {
   if (dest.layer === "stars") return starCard(dest);
   if (dest.layer === "galaxy") return galaxyCard(dest);
   const rows = [distRow(dest, date)];
-  if (dest.radiusKm) rows.push({ key: "radius", label: "Radius", value: `${nf(dest.radiusKm)} km` });
+  if (dest.radiusKm) rows.push({ key: "radius", label: "Radius", value: `${fx(dest.radiusKm)} km` });
   const live = liveRow(dest, sbdb);
   if (live) rows.push(live);
 
@@ -129,7 +156,7 @@ export function cardInfo(dest, date, sbdb = null, trueScale = false) {
   const src = [...dest.sources];
   const calc = dest.id !== "earth" && dest.id !== "moon"; // ระยะคำนวณจากวงโคจร
   if (calc) src.push(JPL_POS); // ตำแหน่งโลก (และดาวเคราะห์)
-  if (calc && dest.kind === "visitor") src.push(JPL_SBDB); // ธาตุวงโคจรของวัตถุ
+  if (calc && (dest.kind === "visitor" || SMALL_KINDS.has(dest.kind))) src.push(JPL_SBDB); // ธาตุวงโคจรของวัตถุ
   if (live && !live.pending) src.push(JPL_SBDB);
   const seen = new Set();
   const sources = src.filter((s) => (seen.has(s.url) ? false : seen.add(s.url)));
@@ -143,8 +170,6 @@ export function cardInfo(dest, date, sbdb = null, trueScale = false) {
     sources,
     readMore: dest.articleSlug ? `/explore/${dest.articleSlug}/` : null,
     replay: dest.kind === "visitor",
-    note: dest.id !== "moon" ? null
-      : trueScale ? "Shown at its real size and distance."
-      : "Drawn much closer to Earth than it really is (not to scale).",
+    note: noteFor(dest, trueScale),
   };
 }

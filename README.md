@@ -274,7 +274,10 @@ on a feature branch and reaches `main` through a pull request.
 - **Data:** NASA Open APIs (APOD, NeoWs; when an APOD picture has a copyright owner, the site shows
   only the owner's name and a link to NASA's page, not the picture itself), NASA/JPL Solar System Dynamics, the NASA Exoplanet Archive
   (Caltech/IPAC; this research has made use of the NASA Exoplanet Archive), Launch Library 2 by
-  The Space Devs.
+  The Space Devs. Nearby-star catalogue on the map: [HYG Database v4.2](https://codeberg.org/astronexus/hyg)
+  by astronexus (CC BY-SA 4.0). The derived file `public/data/hyg-stars.json` (built by
+  `tools/catalog/build-stars.mjs`, notice in `public/data/HYG-LICENSE.txt`) is licensed under
+  CC BY-SA 4.0, separately from the rest of this site.
 - **Images and animations:** original illustrations made for this site, simplified and not to scale.
   Earth image: NASA Visible Earth, Blue Marble (public domain), via the three-globe package's example images.
   Ocean mask for the Earth's sun glint (`public/textures/water.png`): via the three-globe package's example
@@ -285,7 +288,7 @@ on a feature branch and reaches `main` through a pull request.
   The site's sense of scale and wonder is also inspired by *Project Hail Mary* (Andy Weir's novel,
   2021, and its film adaptation); no text, images or film frames from either are used.
 - **Fonts:** Archivo and IBM Plex Sans via Google Fonts (SIL Open Font License).
-- **Libraries:** Astro, three.js, Vitest, under their own licences. GSAP is installed, currently unused.
+- **Libraries:** Astro, three.js, Vitest, under their own licences.
 
 The full list is on the site at `/credits`.
 

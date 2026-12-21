@@ -1,19 +1,21 @@
 // ต่อทุกส่วนเข้าด้วยกัน: ตรวจ GPU, สามฉาก (ระบบสุริยะ + ดาวใกล้ + Milky Way), UI, warp ข้ามชั้น, นาฬิกา, ลิงก์ #/map/<id>, ลูปวาด
 import sbdb from "../../data/sbdb.json";
-import { findDestination, ALL, DESTINATIONS, STAR_DESTS, GALAXY_DESTS, SYSTEMS } from "../search.js";
+import { findDestination, ALL, DESTINATIONS, STAR_DESTS, GALAXY_DESTS, SYSTEMS, CAT, addCatalog } from "../search.js";
+import { CAT_URL, unpack, dedup, catDest, named, isCatId } from "../catalog.js";
 import { VISITORS } from "../data/visitors.js";
 import { ORDER, planCross, crossPoseAt, blendAt, canvasAlpha, convertPose, crossDone, realKm, srcKm } from "../layers.js";
 import { OVERVIEW, EDGE_LY } from "../stars.js";
 import { GALAXY_OV, CENTRE } from "../galaxy.js";
-import { galView, ovPoints, galBasis, GAL_SIDE } from "../galaxy-geom.js";
+import { galView, ovPoints, ovLimits, galBasis, GAL_SIDE } from "../galaxy-geom.js";
 import { overviewR } from "../sysdraw.js";
 import { createClock, tick, setRate, toNow, replay } from "../clock.js";
 // "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
 import { isSoftwareGpu, mapTier, stepDownMap, frameAvg, canMeasure } from "../../lib/quality.js?map";
 import { formatDistance, formatIn, LY_KM } from "../units.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
+import { NEBULA, nebulaLimits } from "../nebula.js";
 import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, toWorld, warpView } from "../frame.js";
-import { createEdge, climbTo, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
+import { createEdge, climbTo, trailStep, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
 import { BH_START, BH_HINT, bhPhase, bhStep, bhOwns, bhUi, bhEnter, bhZoom, bhKOf, bhShadowPx } from "../bh.js";
 import { cardInfo, distRow } from "../card.js";
 import { viewSpan, bhSpan, spanText, SPAN_UNIT } from "../where.js";
@@ -24,6 +26,7 @@ import { renderFallback } from "./fallback.js";
 
 const EL = (25 * Math.PI) / 180; // มุมกล้องเหนือระนาบ ecliptic
 const AZ0 = 0.6; // มุมเริ่มต้นรอบแกน
+const LIT_KINDS = new Set(["planet", "dwarf", "asteroid", "comet"]); // ถึงแล้วมองจากฝั่งกลางวัน
 const SYS_R = 31; // AU: วงโคจรเนปจูน + เผื่อ (ภาพรวม)
 const REPLAY_DIST = 4; // AU: ระยะกล้องจากดวงอาทิตย์ตอนรีเพลย์
 // ชั้น Milky Way: มองเอียง 30° จากขั้วดาราจักร (= 60° เหนือระนาบดิสก์) ทุกจุดหมายในชั้น
@@ -31,8 +34,9 @@ const GAL_TILT = 30;
 const GAL_AE = azEl(galView(GAL_TILT, GAL_SIDE));
 const GAL_EL = 90 - GAL_TILT; // องศาเหนือระนาบดิสก์ สำหรับจัดกรอบ
 const OVS = new Set([OVERVIEW, GALAXY_OV]); // id ภาพรวมของชั้น (ไม่มีการ์ด)
-// ภาพรวม Milky Way ต้องเห็น: ขอบดิสก์ + เมฆแมเจลแลน (พิกัดโลกเทียบใจกลาง)
-const OV_PTS = ovPoints(GALAXY_DESTS).map(toWorld);
+// ภาพรวม Milky Way จัดกรอบแค่ขอบดิสก์; ซูมออกสุดต้องเห็นเมฆแมเจลแลนด้วย (พิกัดโลกเทียบใจกลาง)
+const OV_PTS = ovPoints([]).map(toWorld);
+const OV_ALL = ovPoints(GALAXY_DESTS).map(toWorld);
 const OV_PAD = 24; // px เผื่อป้ายชื่อรอบกรอบ
 // แกนขึ้นของกล้อง: ชั้น galaxy = ขั้วเหนือดาราจักร (ขอบจอบน), ชั้นอื่น = ขั้วเหนือ ecliptic
 const GAL_UP = toWorld(galBasis()[2]);
@@ -91,8 +95,9 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   const mqMotion = matchMedia("(prefers-reduced-motion: reduce)");
   let reduced = mqMotion.matches;
   let clock = createClock(new Date());
-  const find = (id) => findDestination(id, ALL);
-  const lay = (id) => layerOf(id, ALL);
+  const find = (id) => findDestination(id, ALL) ?? CAT.get(id) ?? null;
+  const lay = (id) => (isCatId(id) ? "stars" : layerOf(id, ALL));
+  const route = (h) => (isCatId(h) ? h : routeId(h, ALL));
 
   const ui = buildUi(root, {
     onSelect: select, onSkip: skip, onInfo: openCard, onClose: closeCard,
@@ -137,11 +142,14 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   if (S) { solar.setScale(S); ui.setTrue(true); }
 
   let sel = "sun"; // วัตถุของการ์ด
+  let catWant = null; // id ดาวแคตตาล็อกที่รอโหลด (จากลิงก์)
   let cam = "sun"; // วัตถุที่กล้องเล็ง ("sun"/"solar-system" ระยะภาพรวม, OVERVIEW = ภาพรวมชั้นดาว)
   let warp = null; // { cross, t, fromId, srcId, src, toId, from, to, fit, d0, d1, up0, up1 }
   let wantCard = false; // เปิดการ์ดเมื่อถึง
   // ซูมทะลุ: นับก้าวที่ขอบ + คำใบ้ (ซ่อนเองหลังไม่มีอินพุต 1.5 วิ)
   const edge = createEdge();
+  // รอยที่ปีนออกมา [{id, layer}] (ล่าสุดท้ายสุด): ซูมเข้าที่ภาพรวม = ย้อนทางเดิม; เลือก/ค้นหา/แถบสเกล = ล้าง
+  let trail = [];
   let hintOn = false, hintT = 0;
   function hint(text) {
     clearTimeout(hintT);
@@ -279,9 +287,27 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   const sid = (L, id) => (L === "solar" && id === "solar-system" ? "sun" : id);
   const posIn = (L, id) => scs[L].pos(sid(L, id));
 
+  // ---- ดาวแคตตาล็อก HYG: โหลดครั้งเดียวตอนเปิดชั้นดาวครั้งแรก ----
+  let catP = null;
+  function loadCat() {
+    catP ??= fetch(CAT_URL)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HYG ${res.status}`))))
+      .then((pack) => {
+        if (dead) return;
+        const dests = dedup(unpack(pack), SYSTEMS).map(catDest); // ไม่ซ้ำกับดาวรวมมา
+        addCatalog(dests, named(dests, pack));
+        starsSc.setCatalog(dests);
+        if (catWant && CAT.has(catWant)) select(catWant);
+        catWant = null;
+      })
+      .catch((err) => { if (DEBUG) console.warn("catalogue", err); });
+    return catP;
+  }
+
   // ---- แสดง/ซ่อนชั้น ----
   const vis = { solar: true, stars: true, galaxy: true };
   function setVis(L, on) {
+    if (on && L === "stars") loadCat();
     if (vis[L] === on) return;
     vis[L] = on;
     scs[L].setVisible(on);
@@ -308,6 +334,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       cvs[o].style.pointerEvents = "none";
     }
     cvs[L].style.pointerEvents = "";
+    if (L === "stars") loadCat();
     layer = L;
     ui.setLayer(L);
   }
@@ -335,8 +362,9 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     const { w, h } = size();
     return overviewDist(galSc.extent(id), galSc.fov, w, h, ins, GAL_EL);
   };
-  // ภาพรวม Milky Way (เป้า = ใจกลาง): ดิสก์ + เมฆแมเจลแลนอยู่ในกรอบที่แผง/แถบสเกล/แถบเวลาไม่บัง
-  // คืน { dist, x, y } — x, y = การเลื่อนภาพ (เมฆอยู่ใต้ดิสก์ → ภาพเลื่อนขึ้น); จำค่าตามขนาดจอ
+  // ภาพรวม Milky Way (เป้า = ใจกลาง): ดิสก์อยู่ในกรอบที่แผง/แถบสเกล/แถบเวลาไม่บัง
+  // ใจกลางอยู่กลางจอเสมอ (centre): HUD บังด้านไหน = ถอยกล้องแทนการเลื่อนภาพ → x = y = 0; จำค่าตามขนาดจอ
+  // all = ระยะที่เห็นเมฆแมเจลแลนด้วย (ขอบซูมออก)
   let ovFit = null, ovKey = "";
   const galOvFit = () => {
     const { w, h } = size();
@@ -347,7 +375,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       // ลองทุกกรอบที่ HUD ให้มา เลือกที่ภาพใหญ่สุด (ระยะกล้องน้อยสุด)
       for (const b of bs) {
         const box = { l: b.l + OV_PAD, r: b.r + OV_PAD, t: b.t + OV_PAD, b: b.b + OV_PAD };
-        const f = fitPoints(OV_PTS, dirFrom(GAL_AE.az, GAL_AE.el), galSc.fov, w, h, box, GAL_UP);
+        const fit = (pts) => fitPoints(pts, dirFrom(GAL_AE.az, GAL_AE.el), galSc.fov, w, h, box, GAL_UP, true);
+        const f = { ...fit(OV_PTS), all: fit(OV_ALL).dist };
         if (b === bs[0] || f.dist < ovFit.dist) ovFit = f;
       }
     }
@@ -367,10 +396,11 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   }
   // ขอบเขตซูม (กฎชั้นสุริยะอยู่ใน bodies.js)
   function limits(id) {
-    if (id === GALAXY_OV) return [0.02 * galOv(), 2.5 * galOv()]; // 2.5× = เห็นเมฆแมเจลแลนนอกดิสก์
+    if (id === GALAXY_OV) return ovLimits(galOv(), galOvFit().all); // ซูมออกสุด = เห็นเมฆแมเจลแลนนอกดิสก์
     if (lay(id) === "stars" || lay(id) === "galaxy") {
       if (id === OVERVIEW) return [0.02 * starsOv(), starsEdge()];
       const a = arriveDist(id);
+      if (NEBULA[id]) return nebulaLimits(NEBULA[id].r, a); // เนบิวลา: ซูมเข้าไปในเมฆได้
       return [0.5 * a, 4 * a];
     }
     return zoomLimits(find(sid("solar", id)), S, overview());
@@ -382,7 +412,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   };
   let still = false; // ธงทดสอบ: หยุดหมุนเอง (ตั้งผ่าน __map.still เท่านั้น)
   const spinOn = () => !reduced && !warp && !still;
-  // ภาพรวม Milky Way ใช้การเลื่อนภาพของตัวเอง (จากการจัดกรอบ) แทนค่าจากแผง
+  // ภาพรวม Milky Way ใช้การเลื่อนภาพของตัวเอง (จัดกรอบกลางจอ = 0) แทนค่าจากแผง
   const galOvShift = () => layer === "galaxy" && cam === GALAXY_OV;
   // กล้องพักที่ภาพรวมระบบสุริยะ (ระยะ dOv) หรือไม่
   const atSolarOv = (dOv) =>
@@ -411,14 +441,19 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   }
 
   // ---- warp ----
-  // มุม az ที่ถึงโลกแล้วเห็นดวงจันทร์อยู่ข้าง ๆ
-  function earthAz() {
-    const e = solar.pos("earth"), m = solar.pos("moon");
+  // มุม az ที่ถึงโลก/พลูโตแล้วเห็นบริวาร (ดวงจันทร์/ชารอน) อยู่ข้าง ๆ
+  function hostAz(hostId, satId) {
+    const e = solar.pos(hostId), m = solar.pos(satId);
     const { w, h } = size();
     const off = { x: m.x - e.x, y: m.y - e.y, z: m.z - e.z };
     const el = Math.hypot(e.x, e.z) || 1;
-    const sun = { x: -e.x / el, z: -e.z / el }; // ทิศโลก→ดวงอาทิตย์
-    return moonSideAz(off, arrivalDist(find("earth"), S), w / h, solar.fov, EL, sun);
+    const sun = { x: -e.x / el, z: -e.z / el }; // ทิศโฮสต์→ดวงอาทิตย์
+    return moonSideAz(off, arrivalDist(find(hostId), S), w / h, solar.fov, EL, sun);
+  }
+  // บริวารของดาวเคราะห์: ดาวแม่อยู่ด้านข้างจอ (ทิศกล้องตั้งฉากกับแนวบริวาร→ดาวแม่)
+  function satAz(id, az) {
+    const p = solar.pos(id), c = solar.pos(find(id).parent);
+    return sideAz({ x: c.x - p.x, y: c.y - p.y, z: c.z - p.z }, az, 85);
   }
   // ดาวเคราะห์นอกระบบ: ดาวแม่อยู่ด้านข้างในกรอบ ค่อนมาฝั่งที่ถูกแสง (กรอบ extent = วงโคจร + ดาว)
   // ระบบดาว: วงโคจรขนานระนาบ ecliptic → มุมเงยปกติเห็นระนาบวงทุก az (คง az เดิม ไม่หมุนเปล่า ๆ)
@@ -431,8 +466,11 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   // มุม az ตอนถึง: โลก = เห็นดวงจันทร์, ดาวเคราะห์อื่น = ฝั่งกลางวัน
   function arriveAz(id, az) {
     if (lay(id) === "stars") return starAz(id, az);
-    if (id === "earth") return earthAz();
-    return find(id)?.kind === "planet" ? litAz(solar.pos(id), az) : az;
+    if (id === "earth") return hostAz("earth", "moon");
+    if (id === "pluto") return hostAz("pluto", "charon");
+    const d = find(id);
+    if (d?.kind === "moon" && d.parent && id !== "moon") return satAz(id, az);
+    return LIT_KINDS.has(d?.kind) ? litAz(solar.pos(id), az) : az;
   }
   // มุมกล้องตอนถึง {az, el}: ชั้น galaxy = มุมคงที่จากขั้วดาราจักร; ชั้นอื่น = el ปกติ, az ตามกฎของวัตถุ (fit) หรือคงเดิม
   function endAe(id, az, fit) {
@@ -450,6 +488,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   // ข้ามชั้นได้: เริ่มจากท่าปัจจุบันของชั้นที่ใช้งาน (กดใหม่กลางทาง = แผนใหม่จากตรงนั้น)
   function goTo(id, dist, fit = false, ov = false) {
     glide = null;
+    trail = []; // ซูมทะลุตั้งรอยใหม่เองหลังเรียก
     edge.reset();
     hint(null);
     bh.to = 0; // ไปที่อื่น/สเกล = ออกจากหลุมดำ (เฟดออกพร้อม warp)
@@ -475,9 +514,11 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     }
   }
 
-  function select(id) {
+  // card = false: ไปถึงโดยไม่เปิดการ์ด (ย้อนรอยด้วยการซูม) — ปุ่มข้อมูลยังเปิดเองได้
+  function select(id, card = true) {
     const d = find(id);
     if (!d) return;
+    trail = [];
     sel = d.id;
     history.replaceState(null, "", hashFor(d.id));
     ui.setSelected(sel);
@@ -487,8 +528,9 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       openCard();
       return;
     }
-    ui.hideCard(false, true); // การ์ดจะเปิดตอนถึง: คงการย้ายโฟกัสของมือถือไว้
-    wantCard = true;
+    if (card) ui.hideCard(false, true); // การ์ดจะเปิดตอนถึง: คงการย้ายโฟกัสของมือถือไว้
+    else ui.hideCard(true);
+    wantCard = card;
     goTo(d.id, arriveDist(d.id), true);
   }
 
@@ -564,7 +606,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     ui.setReadout(null);
     lastWhere = 0; // ตัวบอกระยะตอนพักขึ้นทันทีเฟรมนี้
     ui.setFade(0);
-    if (w.to === "galaxy" && w.toId === SGR) bhIn(); // พักที่ Sagittarius A* แล้วค่อยเฟดเข้าหลุมดำ
+    if (w.to === "galaxy" && w.toId === SGR && !w.back) bhIn(); // พักที่ Sagittarius A* แล้วค่อยเฟดเข้าหลุมดำ (ย้อนรอย = รอซูมเข้าอีกที)
     if (wantCard) {
       wantCard = false;
       openCard();
@@ -612,7 +654,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   // ---- เริ่มต้นจากลิงก์ ----
   {
     const hid = parseHash(location.hash);
-    const r = routeId(hid, ALL);
+    let r = routeId(hid, ALL);
+    if (isCatId(hid)) { r = OVERVIEW; catWant = hid; } // ดาวแคตตาล็อก: เริ่มที่ภาพรวมชั้นดาว แล้วบินไปเมื่อโหลดเสร็จ
     const { w, h } = size();
     for (const L of LS) scs[L].resize(w, h);
     if (!r) {
@@ -620,7 +663,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       if (location.hash) history.replaceState(null, "", location.pathname + location.search);
     } else {
       sel = cam = r;
-      if (r !== hid) history.replaceState(null, "", hashFor(r)); // ดาวเคราะห์ที่หายไป → ดาวแม่/ภาพรวม
+      if (r !== hid && !catWant) history.replaceState(null, "", hashFor(r)); // ดาวเคราะห์ที่หายไป → ดาวแม่/ภาพรวม
     }
     const L = lay(cam);
     setLayer(L);
@@ -664,9 +707,13 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   if (DEBUG) window.__map = {
     get tier() { return { ...tier }; }, get steps() { return mSteps; },
     get layer() { return layer; }, get cam() { return cam; }, get warp() { return !!warp; },
-    get bh() { return { ...bh }; }, get hint() { return hintOn; },
+    get bh() { return { ...bh }; }, get hint() { return hintOn; }, get trail() { return trail.map((t) => t.id); },
     get zoom() { const c = act().controls; return { dist: act().pose().dist, min: c.minDistance, max: c.maxDistance }; },
     get pose() { const p = act().pose(); const u = act().camera.up; return { ...p, up: { x: u.x, y: u.y, z: u.z } }; },
+    // ใจกลางดาราจักรบนจอ (px ใน canvas) + ขนาด canvas
+    proj(id) { const p = galSc.project(id); return { x: p.x, y: p.y, front: p.front }; }, // วัตถุชั้น galaxy บนจอ
+    sproj(id) { const p = starsSc.project(id); return { x: p.x, y: p.y, front: p.front }; }, // วัตถุชั้นดาวบนจอ (รวมดาวแคตตาล็อก)
+    get core() { const p = galSc.project(GALAXY_OV); return { x: p.x, y: p.y, w: galSc.size?.w ?? cvs.galaxy.clientWidth, h: galSc.size?.h ?? cvs.galaxy.clientHeight }; },
     get bhEl() { return bhv && !bhDead ? bhv.el : null; },
     // มุมราบที่ลากเองในหลุมดำ (ไม่รวมการหมุนช้าตามเวลา); px ที่ลากแนวนอนครบหนึ่งรอบ (ชั้น/หลุมดำ)
     get bhYaw() { return bhv && !bhDead ? bhv.yaw : null; },
@@ -753,7 +800,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     else if (ui.cardOpen && !(e.target instanceof HTMLInputElement)) closeCard();
   };
   const onHash = () => {
-    const r = routeId(parseHash(location.hash), ALL);
+    const r = route(parseHash(location.hash));
+    if (isCatId(r) && !CAT.has(r)) { catWant = r; loadCat(); return; } // รอโหลดแคตตาล็อก
     if (r && !OVS.has(r)) {
       select(r);
       return;
@@ -775,6 +823,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   // แถบสเกล / ซูมทะลุ → ภาพรวมของชั้น L (ลิงก์ตามไปด้วย; ระบบสุริยะ = ไม่มี #)
   function goLayer(L) {
     const r = L === "solar" ? null : OV_OF[L];
+    trail = [];
     if (warp && sameStop(warp.toId, r ?? "sun")) return; // กดซ้ำระหว่างทาง (sun = solar-system): ไม่เริ่มใหม่
     history.replaceState(null, "", r ? hashFor(r) : location.pathname + location.search);
     goOv(r);
@@ -786,7 +835,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   function edgeTo(dir) {
     const c = act().controls;
     if (warp || !c.enabled) return null;
-    const to = climbTo(layer, cam, dir, act().pose().dist, c.minDistance, c.maxDistance);
+    const to = climbTo(layer, cam, dir, act().pose().dist, c.minDistance, c.maxDistance, trail[trail.length - 1], (id) => !!find(id));
     // หลุมดำใช้ไม่ได้ (ไม่มี WebGL / บริบทหลุด): ไม่เสนอให้ปีนเข้า (ไม่มีคำใบ้ ไม่นับก้าว)
     return to?.kind === "bh" && !bhGet() ? null : to;
   }
@@ -799,10 +848,15 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     }
     const r = edge.push(dir, now);
     if (r === "go") {
-      // goTo ซ่อนคำใบ้เอง; overview = ภาพรวมของชั้นนี้ (goLayer ทำให้เหมือนแถบสเกล)
+      const next = trailStep(trail, layer, cam, dir, to); // คิดก่อนย้าย (ใช้ชั้น/เป้าเดิม)
+      // goTo ซ่อนคำใบ้เอง; overview = ภาพรวมของชั้นนี้ (goLayer ทำให้เหมือนแถบสเกล); back = ย้อนไปวัตถุเดิม
       if (to.kind === "bh") { hint(null); bhIn(); }
-      else goLayer(to.to);
-    } else if (r === "hint" || hintOn) hint(hintText(layer, dir, to.kind)); // ยังซูมต่อ: คงคำใบ้ไว้
+      else if (to.kind === "back") {
+        select(to.to, false); // ย้อนรอย = ไม่เปิดการ์ด (เหมือนตอนปีนออก)
+        if (warp) warp.back = true;
+      } else goLayer(to.to);
+      trail = next; // goTo/select ล้างรอย → ตั้งใหม่หลังสุด
+    } else if (r === "hint" || hintOn) hint(hintText(layer, dir, to.kind, find(to.to)?.name)); // ยังซูมต่อ: คงคำใบ้ไว้
   }
   // เวลาที่เกิดอินพุตจริง (ไม่ใช่ตอนจัดการ): เฟรมหนักตอน warp ไม่ทำให้ดูเหมือนผู้ใช้หยุดซูม
   const stamp = (e) => (e.timeStamp > 0 ? e.timeStamp : performance.now());
@@ -818,7 +872,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       return;
     }
     const r = edge.push(dir, now);
-    if (r === "go") { bh.to = 0; hint(null); } // ออก: อยู่ที่กรอบ Sagittarius A* ในดาราจักร
+    if (r === "go") { bh.to = 0; hint(null); trail = trailStep(trail, "galaxy", "bh", "out"); } // ออก: อยู่ที่กรอบ Sagittarius A* ในดาราจักร (จดรอยไว้ซูมกลับ)
     else if (r === "hint" || hintOn) hint(BH_HINT);
   }
   // ล้อในหลุมดำ: ไม่ถึงขอบ = ซูมตาม Δ; ที่ขอบ = สะสม Δ เป็นก้าว (wheelStep) เหมือนขอบชั้น

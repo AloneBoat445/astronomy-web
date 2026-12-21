@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView, GAL_SIDE, GAL_MAX_POLAR, ovPoints, edgeFade, innerDim, richDisc, dustLanes, haze, toLinear } from "../../src/map/galaxy-geom.js";
-import { toWorld } from "../../src/map/frame.js";
+import { DISC_LY, SUN_R, sunArmRotation, galBasis, fromDisc, galaxyDisc, cloudPoints, galView, GAL_SIDE, GAL_MAX_POLAR, ovPoints, ovLimits, edgeFade, innerDim, richDisc, dustLanes, haze, toLinear } from "../../src/map/galaxy-geom.js";
+import { toWorld, fitPoints, dirFrom, azEl } from "../../src/map/frame.js";
 import { armAngle } from "../../src/lib/sky.js";
 import { CENTRE, galToXyz } from "../../src/map/galaxy.js";
 import { GALAXY_DESTS } from "../../src/map/search.js";
@@ -288,5 +288,31 @@ describe("toLinear (sRGB → linear ให้ตรงกับ THREE.Color ข�
     const b = toLinear(a);
     expect(b).not.toBe(a);
     expect(a[0]).toBe(0.5);
+  });
+});
+
+// ภาพรวม Milky Way: จัดกรอบแค่ดิสก์ (กลางจอ) ส่วนเมฆแมเจลแลนเห็นเมื่อซูมออกถึงขอบ
+describe("ovLimits", () => {
+  it("min is the in-crossing point (2% of the overview); max is at least 2.5×", () => {
+    expect(ovLimits(100, 50)).toEqual([2, 250]);
+  });
+  it("max always backs off far enough to fit the clouds too", () => {
+    const [, mx] = ovLimits(100, 400);
+    expect(mx).toBeGreaterThanOrEqual(400);
+  });
+  it("on real screens the disc fit is closer than the clouds fit, and the max still shows the clouds", () => {
+    const ae = azEl(galView(30, GAL_SIDE));
+    const dir = dirFrom(ae.az, ae.el), up = toWorld(galBasis()[2]);
+    const disc = ovPoints([]).map(toWorld), all = ovPoints(GALAXY_DESTS).map(toWorld);
+    // กรอบตามแผง/แถบสเกลโดยประมาณ (px) + ขอบ 24
+    for (const [w, h, fov, box] of [
+      [1280, 748, 50, { l: 24, r: 24, t: 80, b: 170 }],
+      [390, 748, 64, { l: 24, r: 24, t: 80, b: 200 }],
+    ]) {
+      const d = fitPoints(disc, dir, fov, w, h, box, up, true).dist;
+      const a = fitPoints(all, dir, fov, w, h, box, up, true).dist;
+      expect(d).toBeLessThan(a);
+      expect(ovLimits(d, a)[1]).toBeGreaterThanOrEqual(a);
+    }
   });
 });

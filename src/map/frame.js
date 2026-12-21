@@ -96,7 +96,8 @@ export const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 // ระยะกล้อง + การเลื่อนภาพ (px) ให้ทุกจุดอยู่ในกรอบว่างพอดี (คิดมุมมองแบบ perspective)
 // pts = พิกัดโลกเทียบเป้า, dir = ทิศเป้า→กล้อง (กล้อง lookAt ด้วยแกนขึ้น up, ปกติ = ขึ้นของโลก), fovDeg = มุมมองแนวตั้ง
 // box = ขอบที่ห้ามวาง {l, r, t, b} px; คืน { dist, x, y } — x, y แบบ setShift (บวก = ภาพเลื่อนขวา/ลง)
-export function fitPoints(pts, dir, fovDeg, w, h, box, up = { x: 0, y: 1, z: 0 }) {
+// centre = เป้าอยู่กลางจอเสมอ (ไม่เลื่อนภาพ): ถอยกล้องจนทุกจุดอยู่ในกรอบว่าง → x = y = 0
+export function fitPoints(pts, dir, fovDeg, w, h, box, up = { x: 0, y: 1, z: 0 }, centre = false) {
   const f = { x: -dir.x, y: -dir.y, z: -dir.z };
   const rr = { x: f.y * up.z - f.z * up.y, y: f.z * up.x - f.x * up.z, z: f.x * up.y - f.y * up.x }; // f × ขึ้น
   const rl = Math.hypot(rr.x, rr.y, rr.z) || 1;
@@ -115,8 +116,12 @@ export function fitPoints(pts, dir, fovDeg, w, h, box, up = { x: 0, y: 1, z: 0 }
     }
     return { x0, x1, y0, y1 };
   };
+  // ครึ่งกรอบว่างแต่ละด้านจากกลางจอ (อย่างน้อย 1 px กันค้นไม่จบ)
+  const hl = Math.max(1, w / 2 - box.l), hr = Math.max(1, w / 2 - box.r);
+  const ht = Math.max(1, h / 2 - box.t), hb = Math.max(1, h / 2 - box.b);
   const fits = (D) => {
     const s = span(D);
+    if (centre) return s.x0 >= -hl && s.x1 <= hr && s.y0 >= -ht && s.y1 <= hb;
     return s.x1 - s.x0 <= fw && s.y1 - s.y0 <= fh;
   };
   // ค้นแบบแบ่งครึ่ง (log) ระหว่างจุดที่ใกล้สุดที่ยังอยู่หน้ากล้อง กับระยะที่พอดีแน่
@@ -128,6 +133,7 @@ export function fitPoints(pts, dir, fovDeg, w, h, box, up = { x: 0, y: 1, z: 0 }
     if (fits(m)) hi = m;
     else lo = m;
   }
+  if (centre) return { dist: hi, x: 0, y: 0 };
   const s = span(hi);
   return {
     dist: hi,
@@ -188,4 +194,20 @@ export function warpView(d0, d1, u0, u1, k) {
   const c = Math.cos(a) * Math.sin(p), s = Math.sin(a) * Math.sin(p), u = Math.cos(p);
   const dir = { x: up.x * u + e.x * c + f.x * s, y: up.y * u + e.y * c + f.y * s, z: up.z * u + e.z * c + f.z * s };
   return { dir, up };
+}
+
+// เลือกจุดจากคลิกบนจอ: items = [{ id, x, y, r, front }]; ใกล้สุดภายใน px (วัดจากขอบจุด)
+// บริวาร (parents: id → ดาวแม่) ที่ดาวแม่ก็อยู่ในระยะคลิก → เลือกดาวแม่ ยกเว้นคลิกอยู่ในจุดบริวารเอง
+export function pickDot(items, x, y, px, parents = new Map()) {
+  const dist = new Map();
+  for (const s of items) {
+    if (!s.front) continue;
+    const d = Math.hypot(s.x - x, s.y - y) - s.r;
+    if (d < px) dist.set(s.id, d);
+  }
+  let best = null, bd = Infinity;
+  for (const [id, d] of dist) if (d < bd) { bd = d; best = id; }
+  const par = best && parents.get(best);
+  if (par && dist.has(par) && bd >= 0) return par;
+  return best;
 }

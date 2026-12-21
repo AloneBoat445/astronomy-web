@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map mockup: real nebula and planet colours</title>
+<style>
+  :root{--void:#07080b;--plate:#101217;--edge:#262a33;--ink:#ece6da;--dust:#9a9488;--disc:#e3a15c;--on-disc:#1a1206;--blue:#8fb0db}
+  *{box-sizing:border-box} html,body{margin:0;height:100%;background:var(--void);color:var(--ink);font:400 15px/1.5 system-ui,sans-serif;overflow:hidden}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  .bar{position:fixed;left:50%;top:16px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:rgba(16,18,23,.92);border:1px solid var(--edge);border-radius:999px;z-index:5}
+  .bar button{font:inherit;color:inherit;background:transparent;border:1px solid var(--edge);border-radius:999px;padding:6px 14px;cursor:pointer}
+  .bar button[aria-pressed="true"]{background:var(--disc);color:var(--on-disc);border-color:var(--disc)}
+  .note{position:fixed;left:16px;bottom:14px;max-width:34em;color:var(--dust);font-size:13px;z-index:5}
+  .lbl{position:fixed;transform:translate(-50%,0);font-size:13px;color:var(--ink);text-shadow:0 0 4px var(--void),0 0 8px var(--void);pointer-events:none;z-index:4;white-space:nowrap}
+  #fps{position:fixed;right:14px;bottom:12px;font-size:12px;color:var(--dust);z-index:5}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar"><button id="tN" aria-pressed="true">Orion Nebula</button><button id="tP" aria-pressed="false">Planets</button></div>
+<p class="note" id="note">Drag to turn. Scroll or pinch to fly in. The nebula is a real 3D cloud: glowing hydrogen (red) and oxygen (teal), dark dust lanes, and the young Trapezium stars lighting it from inside.</p>
+<div id="labels"></div>
+<span id="fps"></span>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const cvs = document.getElementById("c");
+const renderer = new THREE.WebGLRenderer({ canvas: cvs, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+// สีพื้นชดเชยการแปลงสีซ้ำของชุดแสงฟุ้ง → ได้ --void พอดี
+renderer.setClearColor(new THREE.Color().setRGB(0.00016, 0.00021, 0.00042, THREE.LinearSRGBColorSpace), 1);
+const NOISE = `
+  float h3(vec3 p){ p = fract(p*0.3183099+.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+  float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+    return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+               mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+  float fbm(vec3 p){ float s=0., a=.5; for(int i=0;i<5;i++){ s+=a*n3(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=.5; } return s; }
+`;
+
+// ===================== เนบิวลา: เมฆสามมิติ (ray march ในทรงกลม) =====================
+const neb = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(50, 1, 0.01, 100) };
+neb.cam.position.set(0, 0.4, 3.2);
+const nebMat = new THREE.ShaderMaterial({
+  uniforms: { camPos: { value: new THREE.Vector3() }, invVP: { value: new THREE.Matrix4() }, t: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+  fragmentShader: NOISE + `
+    uniform vec3 camPos; uniform mat4 invVP; uniform float t; varying vec2 vUv;
+    // ดาวกลุ่ม Trapezium ที่ส่องแสงจากข้างใน
+    const vec3 S0 = vec3(0.05, 0.02, 0.0);
+    float dens(vec3 p){
+      float r = length(p * vec3(1., 1.25, 1.1));
+      float shell = smoothstep(1.0, 0.25, r);                       // ขอบนอกจางเป็นศูนย์
+      float cav = smoothstep(0.05, 0.38, length(p - S0));           // โพรงที่ลมดาวเป่าออก
+      float n = fbm(p * 2.4 + vec3(0., t*.01, 0.));
+      float wisps = pow(fbm(p * 5.5 + n * 1.6), 2.0);
+      return max(0., (n * 1.1 + wisps * .9 - .62)) * shell * (0.25 + .75*cav) * 3.2;
+    }
+    float dust(vec3 p){ float d = fbm(p * 3.2 + vec3(4.1, 2.2, 7.7)); return smoothstep(.55, .72, d) * smoothstep(1., .3, length(p)); }
+    vec2 hitSphere(vec3 o, vec3 d){ float b = dot(o, d), c = dot(o, o) - 1.0, h = b*b - c; if (h < 0.) return vec2(-1.); h = sqrt(h); return vec2(-b - h, -b + h); }
+    void main(){
+      vec4 ndc = vec4(vUv * 2. - 1., 1., 1.); vec4 w = invVP * ndc; vec3 dir = normalize(w.xyz / w.w - camPos);
+      vec2 hit = hitSphere(camPos, dir);
+      vec3 col = vec3(0.); float trans = 1.;
+      if (hit.y > 0.) {
+        float t0 = max(hit.x, 0.), t1 = hit.y, dt = (t1 - t0) / 72.;
+        float j = h3(vec3(gl_FragCoord.xy, t)) * dt;              // สุ่มจุดเริ่ม ลดลายแถบ
+        for (int i = 0; i < 72; i++) {
+          vec3 p = camPos + dir * (t0 + j + float(i) * dt);
+          float d = dens(p), du = dust(p);
+          float lit = min(2.2, 0.9 / (0.12 + 5.0 * dot(p - S0, p - S0)));     // ใกล้ดาวยิ่งสว่าง
+          float o3 = smoothstep(.4, .6, fbm(p * 1.8 + 11.)) * smoothstep(1.1, .15, length(p - S0));
+          vec3 em = mix(vec3(1.0, .16, .26), vec3(.12, .78, .74), o3);                 // H-alpha แดง / O-III เขียวฟ้า
+          em = mix(em, vec3(1., .72, .55), smoothstep(1.2, 2.2, lit) * .35); em = pow(em, vec3(2.2));               // ใกล้ดาว = ขาวอุ่น
+          col += trans * em * d * lit * dt * 2.2;
+          trans *= exp(-(du * 9. + d * .6) * dt);
+          if (trans < .02) break;
+        }
+      }
+      gl_FragColor = vec4(col, 1.);
+    }`,
+  depthWrite: false, depthTest: false,
+});
+neb.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), nebMat));
+// ดาวพื้นหลัง + ดาวใน Trapezium (จุดสว่าง ให้แสงฟุ้งจับ)
+const dotTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), r = g.createRadialGradient(32,32,0,32,32,32);
+  r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.25, "rgba(255,255,255,.6)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0,0,64,64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+{ const pos = [], col = [];
+  for (let i = 0; i < 2500; i++) { const u = rnd()*2-1, a = rnd()*6.283, r = 20; pos.push(Math.sqrt(1-u*u)*Math.cos(a)*r, u*r, Math.sqrt(1-u*u)*Math.sin(a)*r); const b = .2+rnd()*.5; col.push(b,b,b*1.05); }
+  for (let i = 0; i < 4; i++) { pos.push(.05 + (rnd()-.5)*.06, .02 + (rnd()-.5)*.06, (rnd()-.5)*.06); col.push(.9,.9,1.1); }
+  for (let i = 0; i < 120; i++) { const r = Math.pow(rnd(), .5) * .9, u = rnd()*2-1, a = rnd()*6.283; pos.push(Math.sqrt(1-u*u)*Math.cos(a)*r, u*r*.8, Math.sqrt(1-u*u)*Math.sin(a)*r); const b = .4+rnd()*.6; col.push(b,b*.95,b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  neb.scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 3, map: dotTex, vertexColors: true, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, sizeAttenuation: false }))); }
+
+// ===================== ดาวเคราะห์: shader สีจริงตามภาพถ่าย =====================
+const pl = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(40, 1, 0.1, 200) };
+pl.cam.position.set(0, 2.6, 21);
+const SUN = new THREE.Vector3(-1, .35, .6).normalize();
+const planetFrag = NOISE + `
+  uniform int kind; uniform vec3 L; uniform float t; varying vec3 vP; varying vec3 vN; varying vec3 vW;
+  vec3 lin(vec3 c){ return pow(c, vec3(2.2)); }
+  void main(){
+    vec3 p = normalize(vP); float lat = p.y; vec3 c;
+    if (kind == 0) {        // ดาวพุธ: เทาน้ำตาล หลุมอุกกาบาต
+      float n = fbm(p*6.), cr = smoothstep(.62,.7, fbm(p*14.+3.));
+      c = mix(vec3(.42,.39,.36), vec3(.62,.58,.53), n) - cr*.12;
+    } else if (kind == 1) { // ศุกร์: เมฆหนาสีครีมเหลือง ลายวนจาง ๆ
+      float n = fbm(vec3(p.x*2., p.y*6. + fbm(p*3.)*1.5, p.z*2.) + t*.01);
+      c = mix(vec3(.86,.74,.5), vec3(.97,.9,.72), n);
+    } else if (kind == 2) { // ดาวอังคาร: สนิมส้มแดง พื้นมืด ขั้วน้ำแข็ง
+      float n = fbm(p*4.), dark = smoothstep(.5,.65, fbm(p*2.2+5.));
+      c = mix(vec3(.74,.36,.2), vec3(.85,.52,.3), n); c = mix(c, vec3(.36,.2,.14), dark*.75);
+      c = mix(c, vec3(.95,.94,.92), smoothstep(.86,.92, abs(lat) + n*.05));
+    } else if (kind == 3) { // พฤหัสบดี: แถบครีม-น้ำตาล บิดเป็นกระแส + จุดแดงใหญ่
+      float warp = fbm(vec3(p.x*3., lat*10., p.z*3.) + t*.02) * .35;
+      float y = lat + warp*.22; float b = sin(y*19.) * .6 + sin(y*41. + 1.3) * .4;
+      c = mix(vec3(.94,.88,.78), vec3(.68,.47,.33), smoothstep(-.1,.7,b));
+      c = mix(c, vec3(.84,.7,.55), smoothstep(.5,1., abs(lat))*.6);
+      vec3 grs = vec3(.2, -.38, .9); float g = length((p - normalize(grs)) * vec3(1., 2.2, 1.));
+      c = mix(c, vec3(.76,.36,.22), smoothstep(.2,.1, g));
+    } else if (kind == 4) { // เสาร์: แถบทองอ่อนนุ่ม ๆ
+      float b = sin(lat*18. + fbm(p*4.)*.8);
+      c = mix(vec3(.9,.8,.58), vec3(.78,.64,.42), smoothstep(-.3,.7,b));
+      c = mix(c, vec3(.72,.66,.55), smoothstep(.7,1., abs(lat)));
+    } else if (kind == 5) { // ยูเรนัส: ฟ้าอมเขียวซีด เกือบเรียบ
+      c = mix(vec3(.6,.84,.88), vec3(.7,.9,.92), smoothstep(.3,1.,lat)*.6 + fbm(p*3.)*.1);
+    } else {                // เนปจูน: น้ำเงินเข้ม จุดมืด ริ้วเมฆขาว
+      float n = fbm(vec3(p.x*2., lat*8., p.z*2.));
+      c = mix(vec3(.18,.32,.78), vec3(.3,.46,.9), n);
+      float spot = length((p - normalize(vec3(.4,-.3,.85))) * vec3(1.,1.8,1.)); c = mix(c, vec3(.1,.16,.42), smoothstep(.17,.1,spot));
+      c += vec3(.9) * smoothstep(.72,.8, fbm(vec3(p.x*6., lat*30., p.z*6.))) * .5;
+    }
+    vec3 N = normalize(vN); float diff = max(dot(N, L), 0.);
+    float limb = pow(max(dot(N, normalize(cameraPosition - vW)), 0.), .35);
+    vec3 col = lin(c) * (0.02 + 0.8 * diff) * (.55 + .45*limb);
+    // ชั้นบรรยากาศเรืองที่ขอบ (ศุกร์ ยูเรนัส เนปจูน)
+    float rim = pow(1. - max(dot(N, normalize(cameraPosition - vW)), 0.), 3.) * smoothstep(-.2,.5,dot(N,L));
+    if (kind == 1) col += lin(vec3(.95,.85,.6)) * rim * .25;
+    if (kind >= 5) col += lin(vec3(.55,.8,1.)) * rim * .3;
+    gl_FragColor = vec4(col, 1.);
+  }`;
+const planetVert = `varying vec3 vP; varying vec3 vN; varying vec3 vW; void main(){ vP = position; vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
+const LIST = [["Mercury",0,.38],["Venus",1,.95],["Mars",2,.53],["Jupiter",3,2.2],["Saturn",4,1.85],["Uranus",5,1.2],["Neptune",6,1.15]];
+const planets = []; let x = -11;
+LIST.forEach(([name, kind, r], i) => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 96, 64), new THREE.ShaderMaterial({ uniforms: { kind: { value: kind }, L: { value: SUN }, t: { value: 0 } }, vertexShader: planetVert, fragmentShader: planetFrag }));
+  x += r + (i ? .9 : 0); m.position.x = x; x += r; m.rotation.z = kind === 5 ? 1.7 : .3; pl.scene.add(m);
+  if (kind === 4) { // วงแหวนเสาร์: แถบละเอียด ช่องแคสสินี เงาดาวบนวงแหวน
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r*1.25, r*2.3, 160, 1), new THREE.ShaderMaterial({
+      transparent: true, side: THREE.DoubleSide, depthWrite: false, uniforms: { r0: { value: r*1.25 }, r1: { value: r*2.3 }, L: { value: SUN }, ctr: { value: m.position }, R: { value: r } },
+      vertexShader: `varying vec3 vL; varying vec3 vW; void main(){ vL = position; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+      fragmentShader: NOISE + `uniform float r0, r1, R; uniform vec3 L, ctr; varying vec3 vL; varying vec3 vW;
+        void main(){ float k = (length(vL.xy) - r0) / (r1 - r0);
+          float a = .35 + .5*n3(vec3(k*90.,0.,0.)) ; a *= smoothstep(0.,.05,k) * smoothstep(1.,.92,k);
+          a *= 1. - smoothstep(.56,.58,k) * smoothstep(.64,.62,k) * .92;      // ช่องแคสสินี
+          vec3 c = mix(vec3(.78,.7,.55), vec3(.95,.88,.72), n3(vec3(k*40.,1.,0.)));
+          vec3 d = vW - ctr; float s = dot(d, -L); float perp = length(d + L*s); float sh = (s > 0. && perp < R) ? .15 : 1.;
+          gl_FragColor = vec4(pow(c, vec3(2.2)) * sh, a); }` }));
+    ring.rotation.x = Math.PI/2; m.add(ring);
+  }
+  planets.push({ m, name, r });
+});
+pl.cam.lookAt(0, 0, 0);
+
+// ===================== ตัวควบคุม =====================
+const composer = new EffectComposer(renderer), rp = new RenderPass(neb.scene, neb.cam);
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), .7, .3, .55);
+composer.addPass(rp); composer.addPass(bloom); composer.addPass(new OutputPass());
+let mode = "neb", ctl;
+function use(m) {
+  mode = m; const s = m === "neb" ? neb : pl;
+  ctl?.dispose(); ctl = new OrbitControls(s.cam, cvs); ctl.enableDamping = true; ctl.enablePan = false;
+  if (m === "neb") { ctl.minDistance = .15; ctl.maxDistance = 6; ctl.zoomSpeed = .8; } else { ctl.minDistance = 4; ctl.maxDistance = 40; }
+  rp.scene = s.scene; rp.camera = s.cam; bloom.threshold = m === "neb" ? .55 : .9; bloom.strength = m === "neb" ? .7 : .35;
+  document.getElementById("tN").setAttribute("aria-pressed", m === "neb"); document.getElementById("tP").setAttribute("aria-pressed", m !== "neb");
+  document.getElementById("note").textContent = m === "neb"
+    ? "Drag to turn. Scroll or pinch to fly in. The nebula is a real 3D cloud: glowing hydrogen (red) and oxygen (teal), dark dust lanes, and the young Trapezium stars lighting it from inside."
+    : "Planet colours drawn from photos: Jupiter's bands and Great Red Spot, Saturn's rings with the Cassini gap and the planet's shadow, Mars' dark plains and ice cap, Neptune's dark spot.";
+  document.getElementById("labels").innerHTML = m === "neb" ? "" : planets.map((p) => `<span class="lbl">${p.name}</span>`).join("");
+}
+document.getElementById("tN").onclick = () => use("neb");
+document.getElementById("tP").onclick = () => use("pl");
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); for (const s of [neb, pl]) { s.cam.aspect = w / h; s.cam.updateProjectionMatrix(); } }
+addEventListener("resize", resize); resize(); use("neb");
+let fr = 0, lt = performance.now();
+renderer.setAnimationLoop((now) => {
+  const t = now / 1000; ctl.update();
+  if (mode === "neb") {
+    neb.cam.updateMatrixWorld(); nebMat.uniforms.camPos.value.copy(neb.cam.position); nebMat.uniforms.t.value = t;
+    nebMat.uniforms.invVP.value.multiplyMatrices(neb.cam.matrixWorld, neb.cam.projectionMatrixInverse);
+  } else {
+    planets.forEach((p, i) => { p.m.rotation.y = -0.4 + t * (.03 + i * .006); p.m.material.uniforms.t.value = t; });
+    const els = document.querySelectorAll(".lbl"), v = new THREE.Vector3();
+    planets.forEach((p, i) => { v.copy(p.m.position); v.y -= p.r * 1.25; v.project(pl.cam); els[i].style.left = (v.x*.5+.5)*innerWidth + "px"; els[i].style.top = (-v.y*.5+.5)*innerHeight + 6 + "px"; });
+  }
+  composer.render();
+  fr++; if (now - lt > 500) { document.getElementById("fps").textContent = Math.round(fr * 1000 / (now - lt)) + " fps"; fr = 0; lt = now; }
+});
+</script>
+</body>
+</html>
