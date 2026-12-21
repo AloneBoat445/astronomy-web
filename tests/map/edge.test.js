@@ -336,3 +336,46 @@ describe("hintText (back)", () => {
     expect(hintText("galaxy", "in", "back", "Sagittarius A*")).toBe("Keep zooming to go back to Sagittarius A*");
   });
 });
+
+describe("climbTo (trail guards)", () => {
+  it("a black-hole entry is never a back target", () => {
+    expect(climbTo("galaxy", GALAXY_OV, "in", 0.5, 0.5, 4, { id: "bh", layer: "galaxy" })).toEqual({ kind: "layer", to: "stars" });
+  });
+  it("an unknown back target is ignored (known = false) → today's behaviour", () => {
+    const known = (id) => id !== "gone";
+    expect(climbTo("galaxy", GALAXY_OV, "in", 0.5, 0.5, 4, { id: "gone", layer: "galaxy" }, known)).toEqual({ kind: "layer", to: "stars" });
+    expect(climbTo("solar", "sun", "in", 1, 1, 10, { id: "gone", layer: "solar" }, known)).toBe(null);
+    expect(climbTo("galaxy", GALAXY_OV, "in", 0.5, 0.5, 4, { id: "lmc", layer: "galaxy" }, known)).toEqual({ kind: "back", to: "lmc" });
+  });
+});
+
+// ลำดับเต็ม: ออก, ออก, เข้า, เข้า → กลับที่เดิม (climbTo + trailStep)
+describe("trail round trips", () => {
+  const LIM = { min: 1, max: 10 };
+  // ย้ายสถานะตามผลของ climbTo (ที่ขอบเสมอ)
+  function step(s, dir) {
+    if (s.bh) { // ในหลุมดำ: ออก = ไปกรอบ Sagittarius A*
+      expect(dir).toBe("out");
+      return { ...s, bh: false, trail: trailStep(s.trail, "galaxy", "bh", "out") };
+    }
+    const d = dir === "out" ? LIM.max : LIM.min;
+    const to = climbTo(s.layer, s.cam, dir, d, LIM.min, LIM.max, s.trail[s.trail.length - 1], () => true);
+    expect(to).not.toBe(null);
+    const trail = trailStep(s.trail, s.layer, s.cam, dir, to);
+    if (to.kind === "bh") return { ...s, bh: true, trail };
+    if (to.kind === "back") return { ...s, cam: to.to, trail };
+    if (to.kind === "overview") return { ...s, cam: OV_OF[s.layer], trail };
+    return { layer: to.to, cam: OV_OF[to.to], bh: false, trail };
+  }
+  const run = (s, dirs) => dirs.reduce((a, d) => { const n = step(a.s, d); return { s: n, seen: [...a.seen, n.bh ? "bh" : n.cam] }; }, { s, seen: [] });
+  it("Earth: out, out, in, in → Earth", () => {
+    const r = run({ layer: "solar", cam: "earth", bh: false, trail: [] }, ["out", "out", "in", "in"]);
+    expect(r.seen).toEqual(["sun", "stars-overview", "sun", "earth"]);
+    expect(r.s.trail).toEqual([]);
+  });
+  it("Sagittarius A*: out of the black hole, out, in, in → black hole", () => {
+    const r = run({ layer: "galaxy", cam: "sgr-a-star", bh: true, trail: [] }, ["out", "out", "in", "in"]);
+    expect(r.seen).toEqual(["sgr-a-star", GALAXY_OV, "sgr-a-star", "bh"]);
+    expect(r.s.trail).toEqual([]);
+  });
+});

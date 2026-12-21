@@ -490,7 +490,8 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     }
   }
 
-  function select(id) {
+  // card = false: ไปถึงโดยไม่เปิดการ์ด (ย้อนรอยด้วยการซูม) — ปุ่มข้อมูลยังเปิดเองได้
+  function select(id, card = true) {
     const d = find(id);
     if (!d) return;
     trail = [];
@@ -503,8 +504,9 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       openCard();
       return;
     }
-    ui.hideCard(false, true); // การ์ดจะเปิดตอนถึง: คงการย้ายโฟกัสของมือถือไว้
-    wantCard = true;
+    if (card) ui.hideCard(false, true); // การ์ดจะเปิดตอนถึง: คงการย้ายโฟกัสของมือถือไว้
+    else ui.hideCard(true);
+    wantCard = card;
     goTo(d.id, arriveDist(d.id), true);
   }
 
@@ -806,7 +808,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   function edgeTo(dir) {
     const c = act().controls;
     if (warp || !c.enabled) return null;
-    const to = climbTo(layer, cam, dir, act().pose().dist, c.minDistance, c.maxDistance, trail[trail.length - 1]);
+    const to = climbTo(layer, cam, dir, act().pose().dist, c.minDistance, c.maxDistance, trail[trail.length - 1], (id) => !!find(id));
     // หลุมดำใช้ไม่ได้ (ไม่มี WebGL / บริบทหลุด): ไม่เสนอให้ปีนเข้า (ไม่มีคำใบ้ ไม่นับก้าว)
     return to?.kind === "bh" && !bhGet() ? null : to;
   }
@@ -823,7 +825,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
       // goTo ซ่อนคำใบ้เอง; overview = ภาพรวมของชั้นนี้ (goLayer ทำให้เหมือนแถบสเกล); back = ย้อนไปวัตถุเดิม
       if (to.kind === "bh") { hint(null); bhIn(); }
       else if (to.kind === "back") {
-        select(to.to);
+        select(to.to, false); // ย้อนรอย = ไม่เปิดการ์ด (เหมือนตอนปีนออก)
         if (warp) warp.back = true;
       } else goLayer(to.to);
       trail = next; // goTo/select ล้างรอย → ตั้งใหม่หลังสุด

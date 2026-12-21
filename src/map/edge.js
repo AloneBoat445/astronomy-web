@@ -67,10 +67,12 @@ const SGR = "sgr-a-star"; // ซูมเข้าสุดที่นี่ (�
 // ออก: ภาพรวม → ชั้นนอก, วัตถุอื่น → ภาพรวมของชั้นตัวเอง
 // เข้า: ภาพรวม → ชั้นใน, Sagittarius A* → หลุมดำ, วัตถุอื่น = null
 // back = ขั้นบนสุดของรอย {id, layer}: ภาพรวมที่ปีนออกมาจากวัตถุในชั้นเดียวกัน → ซูมเข้า = กลับวัตถุนั้น
-export function climbTo(layer, cam, dir, dist, min, max, back = null) {
+// known(id) = มีจุดหมายนี้จริงไหม (ไม่มี = ไม่ย้อน ใช้กฎเดิม); "bh" ไม่ใช่ที่ย้อนไปได้
+export function climbTo(layer, cam, dir, dist, min, max, back = null, known = () => true) {
   if (!atLimit(dist, min, max, dir)) return null;
   if (isOverview(layer, cam)) {
-    if (dir === "in" && back?.layer === layer && !isOverview(layer, back.id)) return { kind: "back", to: back.id };
+    const ok = back && back.id !== "bh" && back.layer === layer && !isOverview(layer, back.id) && known(back.id);
+    if (dir === "in" && ok) return { kind: "back", to: back.id };
     const to = nextLayer(layer, dir);
     return to ? { kind: "layer", to } : null;
   }
