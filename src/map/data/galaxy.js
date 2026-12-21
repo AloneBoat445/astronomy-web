@@ -14,6 +14,11 @@ const SHULL = {
   label: "Shull, Darling & Danforth 2021, Gaia EDR3 distances to the Carina Nebula (2.35 kpc)",
   url: "https://arxiv.org/abs/2103.07922",
 };
+const MENTEN = {
+  label: "Menten et al. 2007, A&A 474, 515 (The distance to the Orion Nebula: 414 pc)",
+  url: "https://arxiv.org/abs/0709.0485",
+};
+const NASA_M42 = { label: "NASA Science: Messier 42 (Orion Nebula)", url: "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-42/" };
 const BAUM = {
   label: "Baumgardt & Vasiliev 2021, MNRAS (globular cluster distances; Omega Centauri: 5.426 kpc)",
   url: "https://arxiv.org/abs/2105.09526",
@@ -70,6 +75,18 @@ export const GALAXY = [
       "Its distance comes from Gaia parallaxes of the hot young stars inside it.",
     ],
     sources: [SHULL],
+  },
+  {
+    // M42: RA 83.82°, Dec −5.39° → l 209.0°, b −19.4° (แปลงด้วย galToXyz กลับไปตรง RA/Dec); 414 pc ≈ 1,350 ly
+    id: "orion-nebula", name: "Orion Nebula", aliases: ["M42", "Messier 42", "NGC 1976", "Great Orion Nebula"],
+    kind: "nebula", type: "Star-forming nebula",
+    l: 209.0, b: -19.4, distanceLy: 1350, kpc: 0.414,
+    facts: [
+      "The Orion Nebula is a stellar nursery: an enormous cloud of dust and gas where new stars are forming.",
+      "It is the closest large star-forming region to Earth.",
+      "Four massive stars at its heart, called the Trapezium, light up the gas around them.",
+    ],
+    sources: [MENTEN, NASA_M42],
   },
   {
     // NGC 5139 (SIMBAD): l 309.1°, b +15.0°
