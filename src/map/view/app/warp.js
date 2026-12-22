@@ -10,11 +10,11 @@ import { hashFor, parseHash, routeId } from "../../route.js";
 import { ALL } from "../../search.js";
 import { OVERVIEW } from "../../stars.js";
 import { LY_KM, formatDistance, formatIn } from "../../units.js";
+import { setClock } from "../app.js";
 import { bhIn } from "./bh.js";
 import { hint, openCard } from "./card.js";
 import { arriveDist, endAe, galOv, limits, overview, starsOv, upOf } from "./framing.js";
 import { setAlpha, setLayer, showOnly } from "./layers.js";
-import { setClock } from "./loop.js";
 import { AZ0, EL, LS, OVS, REPLAY_DIST, SGR, act, find, lay, posIn, size, spinOn } from "./state.js";
 
 // ---- warp ----
