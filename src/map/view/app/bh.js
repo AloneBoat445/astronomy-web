@@ -1,7 +1,7 @@
 // หลุมดำ Sagittarius A*: สร้าง/ทิ้ง view, เข้า/ออก, ป้ายชื่อ, หนึ่งเฟรมของหลุมดำ
 import { bhEnter, bhPhase, bhShadowPx, bhStep, bhUi } from "../../bh.js";
 import { el } from "../ui.js";
-import { hint } from "../app.js";
+import { hint } from "./card.js";
 import { setAlpha } from "./layers.js";
 import { SGR, size } from "./state.js";
 

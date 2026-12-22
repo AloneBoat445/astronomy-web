@@ -5,8 +5,8 @@ import { GALAXY_OV } from "../../galaxy.js";
 import { realKm } from "../../layers.js";
 import { formatDistance } from "../../units.js";
 import { SPAN_UNIT, bhSpan, spanText, viewSpan } from "../../where.js";
+import { kmOf } from "../app.js";
 import { act, find, size } from "./state.js";
-import { kmOf } from "./warp.js";
 
 // ---- คำใบ้ (ซ่อนเองหลังไม่มีอินพุต 1.5 วิ) ----
 export function hint(ctx, text) {
