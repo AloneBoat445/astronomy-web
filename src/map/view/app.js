@@ -5,7 +5,7 @@ import { canMeasure, frameAvg, isSoftwareGpu, mapTier, stepDownMap } from "../..
 import { BH_HINT, bhKOf, bhOwns, bhZoom } from "../bh.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
 import { cardInfo, distRow } from "../card.js";
-import { CAT_URL, catDest, dedup, isCatId, named, unpack } from "../catalog.js";
+import { isCatId } from "../catalog.js";
 import { createClock, replay, setRate, tick, toNow } from "../clock.js";
 import { VISITORS } from "../data/visitors.js";
 import { OV_OF, climbTo, createEdge, hintText, pinchStep, sameStop, trailStep, wheelStep } from "../edge.js";
@@ -15,12 +15,13 @@ import { CENTRE, GALAXY_OV } from "../galaxy.js";
 import { blendAt, canvasAlpha, convertPose, crossDone, crossPoseAt, planCross, realKm, srcKm } from "../layers.js";
 import { NEBULA, nebulaLimits } from "../nebula.js";
 import { hashFor, parseHash, routeId } from "../route.js";
-import { ALL, CAT, DESTINATIONS, GALAXY_DESTS, STAR_DESTS, SYSTEMS, addCatalog, findDestination } from "../search.js";
+import { ALL, CAT, DESTINATIONS, GALAXY_DESTS, STAR_DESTS, SYSTEMS, findDestination } from "../search.js";
 import { EDGE_LY, OVERVIEW } from "../stars.js";
 import { overviewR } from "../sysdraw.js";
 import { LY_KM, formatDistance, formatIn } from "../units.js";
 import { SPAN_UNIT, bhSpan, spanText, viewSpan } from "../where.js";
 import { bhFrame, bhGet, bhIn, bhRemeasure } from "./app/bh.js";
+import { loadCat } from "./app/catalog.js";
 import { AZ0, DEBUG, EL, GAL_AE, GAL_EL, GAL_UP, LIT_KINDS, LS, OVS, OV_ALL, OV_PAD, OV_PTS, REPLAY_DIST, SGR, SYS_R, WORLD_UP, act, createState, find, lay, posIn, route, sid, size, spinOn } from "./app/state.js";
 import { renderFallback } from "./fallback.js";
 import { createLabels } from "./labels.js";
@@ -204,22 +205,6 @@ function whereFrame(ctx, now) {
   if (d > 0) ui.setReadout("Distance from the Sun", shortLy(formatDistance(d)), true);
   else ui.setReadout(null); // ดวงอาทิตย์/ภาพรวมระบบสุริยะ/ภาพรวมดาวใกล้: ไม่มีระยะให้บอก
   ui.setSpan(spanText(viewSpan(act(ctx).pose().dist, act(ctx).fov, w, h), SPAN_UNIT[ctx.layer]));
-}
-
-// ---- ดาวแคตตาล็อก HYG: โหลดครั้งเดียวตอนเปิดชั้นดาวครั้งแรก ----
-function loadCat(ctx) {
-  ctx.catP ??= fetch(CAT_URL)
-    .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HYG ${res.status}`))))
-    .then((pack) => {
-      if (ctx.dead) return;
-      const dests = dedup(unpack(pack), SYSTEMS).map(catDest); // ไม่ซ้ำกับดาวรวมมา
-      addCatalog(dests, named(dests, pack));
-      ctx.starsSc.setCatalog(dests);
-      if (ctx.catWant && CAT.has(ctx.catWant)) select(ctx, ctx.catWant);
-      ctx.catWant = null;
-    })
-    .catch((err) => { if (DEBUG) console.warn("catalogue", err); });
-  return ctx.catP;
 }
 
 // ---- แสดง/ซ่อนชั้น ----
@@ -430,7 +415,7 @@ function goTo(ctx, id, dist, fit = false, ov = false) {
 }
 
 // card = false: ไปถึงโดยไม่เปิดการ์ด (ย้อนรอยด้วยการซูม) — ปุ่มข้อมูลยังเปิดเองได้
-function select(ctx, id, card = true) {
+export function select(ctx, id, card = true) {
   const d = find(id);
   if (!d) return;
   const { ui } = ctx;

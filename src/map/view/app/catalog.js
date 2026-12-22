@@ -1,8 +1,8 @@
 // ดาวแคตตาล็อก HYG: โหลดครั้งเดียว แล้วใส่ในการค้นหา + ชั้นดาว
 import { CAT_URL, catDest, dedup, named, unpack } from "../../catalog.js";
 import { CAT, SYSTEMS, addCatalog } from "../../search.js";
+import { select } from "../app.js";
 import { DEBUG } from "./state.js";
-import { select } from "./warp.js";
 
 // ---- ดาวแคตตาล็อก HYG: โหลดครั้งเดียวตอนเปิดชั้นดาวครั้งแรก ----
 export function loadCat(ctx) {
