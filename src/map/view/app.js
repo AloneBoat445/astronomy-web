@@ -1,34 +1,31 @@
 // ต่อทุกส่วนเข้าด้วยกัน: ตรวจ GPU, สามฉาก (ระบบสุริยะ + ดาวใกล้ + Milky Way), UI, warp ข้ามชั้น, นาฬิกา, ลิงก์ #/map/<id>, ลูปวาด
 import sbdb from "../../data/sbdb.json";
-import { findDestination, ALL, DESTINATIONS, STAR_DESTS, GALAXY_DESTS, SYSTEMS, CAT, addCatalog } from "../search.js";
-import { CAT_URL, unpack, dedup, catDest, named, isCatId } from "../catalog.js";
-import { VISITORS } from "../data/visitors.js";
-import { ORDER, planCross, crossPoseAt, blendAt, canvasAlpha, convertPose, crossDone, realKm, srcKm } from "../layers.js";
-import { OVERVIEW, EDGE_LY } from "../stars.js";
-import { GALAXY_OV, CENTRE } from "../galaxy.js";
-import { ovLimits } from "../galaxy-geom.js";
-import { overviewR } from "../sysdraw.js";
-import { createClock, tick, setRate, toNow, replay } from "../clock.js";
 // "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
-import { isSoftwareGpu, mapTier, stepDownMap, frameAvg, canMeasure } from "../../lib/quality.js?map";
-import { formatDistance, formatIn, LY_KM } from "../units.js";
+import { canMeasure, frameAvg, isSoftwareGpu, mapTier, stepDownMap } from "../../lib/quality.js?map";
+import { BH_HINT, bhKOf, bhOwns, bhZoom } from "../bh.js";
 import { arrivalDist, scaleStep, zoomLimits } from "../bodies.js";
-import { NEBULA, nebulaLimits } from "../nebula.js";
-import { dirFrom, azEl, overviewDist, dist3, moonSideAz, litAz, sideAz, fitPoints, warpView } from "../frame.js";
-import { createEdge, climbTo, trailStep, sameStop, OV_OF, hintText, wheelStep, pinchStep } from "../edge.js";
-import { BH_HINT, bhPhase, bhStep, bhOwns, bhUi, bhEnter, bhZoom, bhKOf, bhShadowPx } from "../bh.js";
 import { cardInfo, distRow } from "../card.js";
-import { viewSpan, bhSpan, spanText, SPAN_UNIT } from "../where.js";
-import { parseHash, hashFor, routeId } from "../route.js";
-import { buildUi, el } from "./ui.js";
-import { createLabels } from "./labels.js";
+import { CAT_URL, catDest, dedup, isCatId, named, unpack } from "../catalog.js";
+import { createClock, replay, setRate, tick, toNow } from "../clock.js";
+import { VISITORS } from "../data/visitors.js";
+import { OV_OF, climbTo, createEdge, hintText, pinchStep, sameStop, trailStep, wheelStep } from "../edge.js";
+import { azEl, dirFrom, dist3, fitPoints, litAz, moonSideAz, overviewDist, sideAz, warpView } from "../frame.js";
+import { ovLimits } from "../galaxy-geom.js";
+import { CENTRE, GALAXY_OV } from "../galaxy.js";
+import { blendAt, canvasAlpha, convertPose, crossDone, crossPoseAt, planCross, realKm, srcKm } from "../layers.js";
+import { NEBULA, nebulaLimits } from "../nebula.js";
+import { hashFor, parseHash, routeId } from "../route.js";
+import { ALL, CAT, DESTINATIONS, GALAXY_DESTS, STAR_DESTS, SYSTEMS, addCatalog, findDestination } from "../search.js";
+import { EDGE_LY, OVERVIEW } from "../stars.js";
+import { overviewR } from "../sysdraw.js";
+import { LY_KM, formatDistance, formatIn } from "../units.js";
+import { SPAN_UNIT, bhSpan, spanText, viewSpan } from "../where.js";
+import { bhFrame, bhGet, bhIn, bhRemeasure } from "./app/bh.js";
+import { AZ0, DEBUG, EL, GAL_AE, GAL_EL, GAL_UP, LIT_KINDS, LS, OVS, OV_ALL, OV_PAD, OV_PTS, REPLAY_DIST, SGR, SYS_R, WORLD_UP, act, createState, find, lay, posIn, route, sid, size, spinOn } from "./app/state.js";
 import { renderFallback } from "./fallback.js";
-import {
-  EL, AZ0, LIT_KINDS, SYS_R, REPLAY_DIST, GAL_AE, GAL_EL, OVS, OV_PTS, OV_ALL, OV_PAD, GAL_UP, WORLD_UP, SGR, DEBUG,
-  find, lay, route, sid, createState, act, posIn, size, spinOn,
-} from "./app/state.js";
+import { createLabels } from "./labels.js";
+import { buildUi } from "./ui.js";
 
-const LS = ORDER;
 
 // มี WebGL2 และไม่ใช่ GPU ซอฟต์แวร์?
 function gpuOk() {
@@ -185,111 +182,8 @@ function destroyMap(ctx) {
   ctx.ui.destroy();
 }
 
-// ---- หลุมดำ Sagittarius A* (canvas ที่สี่) ----
-function bhGet(ctx) {
-  if (ctx.bhDead) return null;
-  if (!ctx.bhv) {
-    try {
-      ctx.bhv = ctx.createBhView(ctx.ui.canvas4, { tier: ctx.tier });
-    } catch (err) {
-      console.warn("black hole disabled:", err?.message);
-      ctx.bhDead = true; // ไม่มี WebGL: อยู่กับดาราจักร ไม่ลองใหม่
-      return null;
-    }
-  }
-  if (ctx.bhv.lost) { bhKill(ctx); return null; }
-  return ctx.bhv;
-}
-// บริบทหลุด/shader พัง: กลับดาราจักรทันที ไม่ลองใหม่ทั้ง session
-function bhKill(ctx) {
-  ctx.bhDead = true;
-  ctx.bh.to = 0;
-  ctx.bh.a = 0;
-  ctx.bhv?.dispose();
-  bhOff(ctx);
-  setAlpha(ctx, ctx.base);
-}
-// เข้า (ทุกทาง: เลือก/กดซ้ำ/ซูมเข้า/ลิงก์ตรง): ระยะเป้า 2.4 AU เสมอ แม้กำลังเฟดออก (ภาพเลื่อนจากระยะเดิม)
-// now = เปิดทันที (ลิงก์ตรง)
-function bhIn(ctx, now = false) {
-  const v = bhGet(ctx);
-  if (!v) return;
-  ctx.edge.reset(); // เหมือน goTo: ก้าวที่ขอบเริ่มนับใหม่
-  Object.assign(ctx.bh, bhEnter(ctx.bh, now));
-  v.setDist(ctx.bh.dist);
-  v.resize();
-  setAlpha(ctx, ctx.base);
-}
-// ซ่อนป้าย/ตัวบอกระยะของหลุมดำ (หลังเฟดออกจนหมด)
-function bhOff(ctx) {
-  ctx.bhv?.show(0);
-  bhUiSet(ctx, false);
-  if (ctx.bhShown) {
-    ctx.bhShown = false;
-    if (!ctx.warp) { ctx.ui.setReadout(null); ctx.lastWhere = 0; }
-  }
-  if (ctx.hintOn && ctx.bh.to === 0) hint(ctx, null);
-}
-// canvas ที่สี่รับอินพุต + ป้ายหลุมดำ (แทนป้าย Milky Way): เฉพาะตอน bhUi; ออก = คืนดาราจักรทันที
-function bhUiSet(ctx, on) {
-  if (on === ctx.bhUiOn) return;
-  ctx.bhUiOn = on;
-  ctx.ui.setBh(on);
-}
-// ป้ายชื่อหลุมดำ: Sagittarius A* (สี --disc) + ดาว S; ขนาดวัดครั้งเดียว (ล้างตอน resize/ฟอนต์โหลด)
-const BH_NAMES = { [SGR]: "Sagittarius A*" };
-function bhLabel(ctx, id) {
-  let b = ctx.bhLbl.get(id);
-  if (!b) {
-    const k = id === SGR ? "k-bh" : "k-sstar";
-    b = { n: el("span", { class: `m-label m-bhl ${k}` }, BH_NAMES[id] ?? id), w: 0, h: 0 };
-    ctx.ui.labels4.append(b.n);
-    ctx.bhLbl.set(id, b);
-  }
-  if (!b.w) { b.w = b.n.offsetWidth; b.h = b.n.offsetHeight; }
-  return b;
-}
-function bhRemeasure(ctx) { for (const b of ctx.bhLbl.values()) b.w = 0; }
-// กล่องชนกัน?
-const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-function bhLabels(ctx) {
-  const { w, h } = size(ctx);
-  const r = bhShadowPx(ctx.bh.dist, w, h);
-  const hud = ctx.ui.hudRects();
-  for (const p of ctx.bhv.labels()) {
-    const { n, w: lw, h: lh } = bhLabel(ctx, p.id);
-    // ใจกลาง: เหนือขวาของเงาดำ แล้วใต้ขวา (ไม่ทับจานดำ); ดาว S: ข้างขวาของดาว
-    const spots = p.id === SGR
-      ? [{ x: p.x + 0.9 * r, y: p.y - 1.1 * r - lh }, { x: p.x + 0.9 * r, y: p.y + 1.1 * r }]
-      : [{ x: p.x + 8, y: p.y - lh / 2 }];
-    // ที่ว่างแรกที่อยู่ในจอและไม่ทับแผง/ปุ่ม; ไม่มี = ซ่อน
-    const at = p.on && spots.find((q) => q.x >= 4 && q.y >= 4 && q.x + lw <= w - 4 && q.y + lh <= h - 4 &&
-      !hud.some((b) => hit({ x: q.x, y: q.y, w: lw, h: lh }, b)));
-    n.classList.toggle("off", !at);
-    if (at) n.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
-  }
-}
-// หนึ่งเฟรม: เฟด, ความทึบ Milky Way, วาด, ป้าย, ตัวบอกระยะ
-function bhFrame(ctx, dt) {
-  const { bh } = ctx;
-  if (ctx.bhv?.lost) { bhKill(ctx); return; }
-  if (!ctx.bhv) { bh.to = 0; bh.a = 0; return; }
-  const bhv = ctx.bhv;
-  bh.a = bhStep(bh.a, bh.to, dt, ctx.reduced);
-  setAlpha(ctx, ctx.base);
-  if (bhPhase(bh.a, bh.to) === "off") { bhOff(ctx); return; }
-  if (bh.a === 0) return; // เฟดเข้ายังไม่เริ่ม (dt = 0): ไม่วาด ไม่อ่านป้าย
-  ctx.bhShown = true;
-  bhUiSet(ctx, bhUi(bh));
-  bhv.show(bh.a);
-  bhv.render(dt, ctx.reduced);
-  if (bhv.lost) { bhKill(ctx); return; } // พังตอนวาดครั้งแรก
-  if (ctx.bhUiOn) bhLabels(ctx); // กำลังออก: ป้ายหลุมดำซ่อนแล้ว ไม่ต้องวาง
-  if (!ctx.warp && bh.to === 1) ctx.ui.setReadout("Distance to Sagittarius A*", `${bh.dist.toFixed(1)} AU`, true);
-}
-
 // ---- คำใบ้ (ซ่อนเองหลังไม่มีอินพุต 1.5 วิ) ----
-function hint(ctx, text) {
+export function hint(ctx, text) {
   clearTimeout(ctx.hintT);
   ctx.hintOn = !!text;
   ctx.ui.setHint(text);
@@ -337,7 +231,7 @@ function setVis(ctx, L, on) {
   if (on) ctx.scs[L].setDate(ctx.clock.date); // ซ่อนอยู่ไม่ได้อัปเดตเวลา
 }
 // ความทึบของทุก canvas (0 = ซ่อน ไม่วาด); Milky Way จางลงตามหลุมดำ (1 − bh.a)
-function setAlpha(ctx, al) {
+export function setAlpha(ctx, al) {
   ctx.base = al;
   for (const L of LS) {
     const v = L === "galaxy" ? al[L] * (1 - ctx.bh.a) : al[L];

@@ -7,6 +7,7 @@ import { galView, ovPoints, galBasis, GAL_SIDE } from "../../galaxy-geom.js";
 import { azEl, toWorld } from "../../frame.js";
 import { BH_START } from "../../bh.js";
 import { routeId, layerOf } from "../../route.js";
+import { ORDER } from "../../layers.js";
 
 export const EL = (25 * Math.PI) / 180; // มุมกล้องเหนือระนาบ ecliptic
 export const AZ0 = 0.6; // มุมเริ่มต้นรอบแกน
@@ -25,6 +26,7 @@ export const OV_PAD = 24; // px เผื่อป้ายชื่อรอบ
 // แกนขึ้นของกล้อง: ชั้น galaxy = ขั้วเหนือดาราจักร (ขอบจอบน), ชั้นอื่น = ขั้วเหนือ ecliptic
 export const GAL_UP = toWorld(galBasis()[2]);
 export const WORLD_UP = { x: 0, y: 1, z: 0 };
+export const LS = ORDER; // ลำดับชั้น: solar → stars → galaxy
 export const SGR = "sgr-a-star"; // ถึงที่นี่ (ชั้น galaxy) = เฟดเข้าหลุมดำ
 
 // ธงทดสอบ: ตั้งได้จากสคริปต์ก่อนโหลดเท่านั้น (ไม่ใช่ URL) = เปิด window.__map และยอมรับ GPU ซอฟต์แวร์
