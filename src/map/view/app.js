@@ -22,6 +22,7 @@ import { LY_KM, formatDistance, formatIn } from "../units.js";
 import { SPAN_UNIT, bhSpan, spanText, viewSpan } from "../where.js";
 import { bhFrame, bhGet, bhIn, bhRemeasure } from "./app/bh.js";
 import { loadCat } from "./app/catalog.js";
+import { setAlpha, setLayer, showOnly } from "./app/layers.js";
 import { AZ0, DEBUG, EL, GAL_AE, GAL_EL, GAL_UP, LIT_KINDS, LS, OVS, OV_ALL, OV_PAD, OV_PTS, REPLAY_DIST, SGR, SYS_R, WORLD_UP, act, createState, find, lay, posIn, route, sid, size, spinOn } from "./app/state.js";
 import { renderFallback } from "./fallback.js";
 import { createLabels } from "./labels.js";
@@ -205,40 +206,6 @@ function whereFrame(ctx, now) {
   if (d > 0) ui.setReadout("Distance from the Sun", shortLy(formatDistance(d)), true);
   else ui.setReadout(null); // ดวงอาทิตย์/ภาพรวมระบบสุริยะ/ภาพรวมดาวใกล้: ไม่มีระยะให้บอก
   ui.setSpan(spanText(viewSpan(act(ctx).pose().dist, act(ctx).fov, w, h), SPAN_UNIT[ctx.layer]));
-}
-
-// ---- แสดง/ซ่อนชั้น ----
-function setVis(ctx, L, on) {
-  if (on && L === "stars") loadCat(ctx);
-  if (ctx.vis[L] === on) return;
-  ctx.vis[L] = on;
-  ctx.scs[L].setVisible(on);
-  if (on) ctx.scs[L].setDate(ctx.clock.date); // ซ่อนอยู่ไม่ได้อัปเดตเวลา
-}
-// ความทึบของทุก canvas (0 = ซ่อน ไม่วาด); Milky Way จางลงตามหลุมดำ (1 − bh.a)
-export function setAlpha(ctx, al) {
-  ctx.base = al;
-  for (const L of LS) {
-    const v = L === "galaxy" ? al[L] * (1 - ctx.bh.a) : al[L];
-    setVis(ctx, L, v > 0);
-    ctx.scs[L].setOpacity(v);
-  }
-}
-// เห็นแค่ชั้น L
-function showOnly(ctx, L) { setAlpha(ctx, canvasAlpha({ a: L, b: L, m: 1 })); }
-// ชั้นที่ใช้งาน: ชั้นอื่นไม่รับคลิก ไม่หมุนเอง; หัวแผง/ป้ายชื่อ/ปุ่มสเกลตามชั้น
-function setLayer(ctx, L) {
-  const { scs, cvs } = ctx;
-  for (const o of LS) {
-    if (o === L) continue;
-    scs[o].controls.enabled = false;
-    scs[o].controls.autoRotate = false;
-    cvs[o].style.pointerEvents = "none";
-  }
-  cvs[L].style.pointerEvents = "";
-  if (L === "stars") loadCat(ctx);
-  ctx.layer = L;
-  ctx.ui.setLayer(L);
 }
 
 // ---- จัดกรอบ ----
