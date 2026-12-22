@@ -14,13 +14,6 @@
     "date": "2026-12-25"
   },
   {
-    "name": "(2013 UX2)",
-    "diameterMax": 8.5909260123,
-    "missKm": 10054977.570953593,
-    "hazardous": false,
-    "date": "2026-12-21"
-  },
-  {
     "name": "(2003 YR1)",
     "diameterMax": 215.7943048444,
     "missKm": 14178409.320268735,
@@ -54,5 +47,12 @@
     "missKm": 19110801.4250683,
     "hazardous": false,
     "date": "2026-12-24"
+  },
+  {
+    "name": "(2015 XN)",
+    "diameterMax": 89.9580388169,
+    "missKm": 19628956.551247194,
+    "hazardous": false,
+    "date": "2026-12-28"
   }
 ]
