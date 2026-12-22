@@ -19,7 +19,6 @@ import { renderFallback } from "./fallback.js";
 import { createLabels } from "./labels.js";
 import { buildUi } from "./ui.js";
 
-
 // มี WebGL2 และไม่ใช่ GPU ซอฟต์แวร์?
 function gpuOk() {
   try {
