@@ -1,10 +1,7 @@
 // ต่อทุกส่วนเข้าด้วยกัน: ตรวจ GPU, สามฉาก (ระบบสุริยะ + ดาวใกล้ + Milky Way), UI, warp ข้ามชั้น, นาฬิกา, ลิงก์ #/map/<id>, ลูปวาด
-import sbdb from "../../data/sbdb.json";
 // "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
 import { canMeasure, frameAvg, isSoftwareGpu, mapTier, stepDownMap } from "../../lib/quality.js?map";
 import { BH_HINT, bhKOf, bhOwns, bhZoom } from "../bh.js";
-import { arrivalDist, scaleStep } from "../bodies.js";
-import { cardInfo } from "../card.js";
 import { isCatId } from "../catalog.js";
 import { createClock, replay, setRate, tick, toNow } from "../clock.js";
 import { VISITORS } from "../data/visitors.js";
@@ -13,7 +10,7 @@ import { azEl, dirFrom, dist3, warpView } from "../frame.js";
 import { CENTRE, GALAXY_OV } from "../galaxy.js";
 import { blendAt, canvasAlpha, convertPose, crossDone, crossPoseAt, planCross, realKm, srcKm } from "../layers.js";
 import { hashFor, parseHash, routeId } from "../route.js";
-import { ALL, CAT, DESTINATIONS, GALAXY_DESTS, STAR_DESTS, SYSTEMS, findDestination } from "../search.js";
+import { ALL, CAT, DESTINATIONS, GALAXY_DESTS, STAR_DESTS, SYSTEMS } from "../search.js";
 import { OVERVIEW } from "../stars.js";
 import { overviewR } from "../sysdraw.js";
 import { LY_KM, formatDistance, formatIn } from "../units.js";
@@ -22,6 +19,7 @@ import { cardRow, closeCard, hint, openCard, whereFrame } from "./app/card.js";
 import { loadCat } from "./app/catalog.js";
 import { arriveDist, atSolarOv, endAe, galOv, galOvFit, galOvShift, limits, overview, setLimits, starsOv, upOf } from "./app/framing.js";
 import { setAlpha, setLayer, showOnly } from "./app/layers.js";
+import { stepScale, toggleScale } from "./app/scale.js";
 import { AZ0, DEBUG, EL, LS, OVS, REPLAY_DIST, SGR, act, createState, find, lay, posIn, route, sid, size, spinOn } from "./app/state.js";
 import { renderFallback } from "./fallback.js";
 import { createLabels } from "./labels.js";
@@ -381,42 +379,6 @@ function startAt(ctx) {
   for (const k of LS) scs[k].setSelected(ctx.sel);
   ui.setDate(ctx.clock.date);
   ui.setRate(ctx.clock.rate);
-}
-
-// ---- สลับสเกลจริง (ชั้นสุริยะเท่านั้น; ชั้นดาวซ่อนปุ่ม) ----
-function toggleScale(ctx) {
-  const { ui } = ctx;
-  ctx.scaleTo = ctx.scaleTo ? 0 : 1;
-  ui.setTrue(!!ctx.scaleTo);
-  const u = new URL(location.href);
-  if (ctx.scaleTo) u.searchParams.set("scale", "true");
-  else u.searchParams.delete("scale");
-  history.replaceState(null, "", u.pathname + u.search + u.hash);
-  const d = find(ctx.sel);
-  if (ui.cardOpen && d) ui.refreshCard(cardInfo(d, ctx.clock.date, sbdb, !!ctx.scaleTo));
-  // พักอยู่ที่วัตถุชั้นสุริยะ (ไม่ใช่ภาพรวม) → เลื่อนกล้องไประยะถึงใหม่พร้อมกัน
-  const ok = !ctx.warp && ctx.layer === "solar" && findDestination(ctx.cam) && !atSolarOv(ctx, overview(ctx));
-  ctx.glide = ok ? { id: ctx.cam, d0: ctx.solar.pose().dist, s0: ctx.S } : null;
-}
-
-// ขยับสเกลหนึ่งเฟรม
-function stepScale(ctx, dt) {
-  const { solar } = ctx;
-  const s = scaleStep(ctx.S, ctx.scaleTo, dt * 1000, ctx.reduced);
-  if (s === ctx.S) return;
-  ctx.S = s;
-  solar.setScale(ctx.S);
-  if (ctx.warp || ctx.layer !== "solar") return; // warp อ่าน S เอง
-  setLimits(ctx);
-  const { glide } = ctx;
-  if (glide) {
-    const dest = findDestination(glide.id);
-    const p = glide.s0 === ctx.scaleTo ? 1 : (ctx.S - glide.s0) / (ctx.scaleTo - glide.s0);
-    const dist = arrivalDist(dest, ctx.S) * Math.pow(glide.d0 / arrivalDist(dest, glide.s0), 1 - p);
-    const ps = solar.pose();
-    solar.place(ps.target, dist, ps.dir);
-    if (ctx.S === ctx.scaleTo) ctx.glide = null;
-  }
 }
 
 // ---- ลูปวาด ----
