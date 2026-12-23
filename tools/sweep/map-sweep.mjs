@@ -256,7 +256,7 @@ async function climb(page, dir, { none = false } = {}) {
 async function repick(page, id) {
   const lbl = page.locator(`.m-labels:not([hidden]) .m-label[data-id="${id}"]:not(.off)`);
   if (await lbl.count()) {
-    const box = await lbl.first().boundingBox();
+    const box = await lbl.first().boundingBox({ timeout: 1000 }).catch(() => null); // ป้ายหลบไประหว่างวัด → ใช้รายการแทน
     const top = box && await page.evaluate(({ x, y, id }) => document.elementFromPoint(x, y)?.closest(".m-label")?.dataset.id === id,
       { x: box.x + box.width / 2, y: box.y + box.height / 2, id });
     if (top) { await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); return "label"; }
