@@ -3,9 +3,10 @@ import { declutter, labelPriority, labelSpots } from "../declutter.js";
 import { el } from "./ui.js";
 
 // dests = จุดหมายของชั้นนี้ (หนึ่งชุดป้ายต่อหนึ่งชั้น); diag = ลองวางป้ายมุมทแยงด้วย
-export function createLabels(layer, dests, onPick, diag = false) {
+// extra(id) = จุดหมายที่ไม่มีป้ายประจำ (ดาวแคตตาล็อก): สร้างป้ายให้เฉพาะตอนถูกเลือก
+export function createLabels(layer, dests, onPick, diag = false, extra = () => null) {
   const parents = new Map(dests.filter((d) => d.kind === "moon" && d.parent).map((d) => [d.id, d.parent]));
-  const items = dests.map((d) => {
+  const make = (d) => {
     const node = el(
       "button",
       { type: "button", class: `m-label k-${d.kind}${d.you ? " you" : ""}`, tabindex: "-1", "data-id": d.id, onclick: () => onPick(d.id) },
@@ -13,8 +14,25 @@ export function createLabels(layer, dests, onPick, diag = false) {
     );
     layer.append(node);
     // แขนกังหัน (ไม่มีวงแหวน) อยู่ห่างจุดกว่า: ไม่ชิดป้าย "You are here" ที่จุดเกือบเดียวกัน
-    return { id: d.id, pri: labelPriority(d), node, w: 0, h: 0, gap: d.kind === "arm" ? 12 : 6 };
-  });
+    return { id: d.id, cat: d.kind === "catalog", pri: labelPriority(d), node, w: 0, h: 0, gap: d.kind === "arm" ? 12 : 6 };
+  };
+  const items = dests.map(make);
+  // เพิ่มป้ายประจำทีหลัง (แคตตาล็อกโหลดเสร็จ)
+  const add = (ds) => {
+    for (const d of ds) if (!items.some((it) => it.id === d.id)) items.push(make(d));
+    measure();
+  };
+  // ป้ายชั่วคราวของดาวที่เลือก: มีได้ครั้งละหนึ่ง
+  let temp = null;
+  const pin = (id) => {
+    if (temp?.id === id) return;
+    if (temp) { temp.node.remove(); items.splice(items.indexOf(temp), 1); temp = null; }
+    const d = items.some((it) => it.id === id) ? null : extra(id);
+    if (!d) return;
+    temp = make(d);
+    items.push(temp);
+    temp.w = temp.node.offsetWidth; temp.h = temp.node.offsetHeight;
+  };
 
   // วัดขนาดใหม่เมื่อฟอนต์โหลด/จอเปลี่ยน
   const measure = () => {
@@ -25,11 +43,12 @@ export function createLabels(layer, dests, onPick, diag = false) {
 
   // project(id) → { x, y, r, front }; W, H = ขนาดจอ; hud = กรอบแผง/ปุ่มบนจอที่ห้ามวางป้ายทับ
   function update(project, selId, W, H, hud = []) {
+    pin(selId);
     if (!items[0].w) measure();
     const ps = items.map((it) => project(it.id));
-    // จุดของดาวทุกดวงเป็นที่ห้ามวางป้ายทับ
+    // จุดของดาวเป็นที่ห้ามวางป้ายทับ (ยกเว้นจุดแคตตาล็อก: เล็กและเยอะ ไม่ควรดันป้ายหลักหาย)
     const blocks = ps
-      .filter((p) => p.front)
+      .filter((p, i) => p.front && !items[i].cat)
       .map((p) => {
         const d = Math.max(p.r, 3) + 1;
         return { x: p.x - d, y: p.y - d, w: 2 * d, h: 2 * d };
@@ -55,5 +74,5 @@ export function createLabels(layer, dests, onPick, diag = false) {
     });
   }
 
-  return { update, measure, destroy: () => { gone = true; items.forEach((it) => it.node.remove()); } };
+  return { update, measure, add, destroy: () => { gone = true; items.forEach((it) => it.node.remove()); } };
 }

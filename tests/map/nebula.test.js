@@ -22,11 +22,12 @@ describe("nebula volumes", () => {
   it("uses fewer steps when small or on a low tier", () => {
     expect(stepsFor(1000)).toBe(MAX_STEPS);
     expect(stepsFor(50)).toBeLessThan(MAX_STEPS);
-    expect(stepsFor(1000, { stars: 60000 })).toBeLessThan(MAX_STEPS);
+    expect(stepsFor(1000, { nebSteps: 40 })).toBeLessThan(MAX_STEPS);
   });
   it("lets the camera inside the cloud", () => {
     const [mn, mx] = nebulaLimits(115, 400);
     expect(mn).toBeLessThan(115);
+    expect(mn).toBeGreaterThan(0.38 * 115); // พ้นโพรงมืดรอบดาวกลางเมฆ (shader: cav 0.38)
     expect(mx).toBe(1600);
   });
 });

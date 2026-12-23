@@ -6,7 +6,7 @@ import { hashFor, parseHash } from "../../route.js";
 import { CAT } from "../../search.js";
 import { bhGet, bhIn } from "./bh.js";
 import { closeCard, hint } from "./card.js";
-import { loadCat } from "./catalog.js";
+import { openCat } from "./catalog.js";
 import { pause, schedule } from "./loop.js";
 import { LS, OVS, act, find, route, spinOn } from "./state.js";
 import { goLayer, goOv, select, skip } from "./warp.js";
@@ -36,7 +36,7 @@ export function onKey(ctx, e) {
 }
 export function onHash(ctx) {
   const r = route(parseHash(location.hash));
-  if (isCatId(r) && !CAT.has(r)) { ctx.catWant = r; loadCat(ctx); return; } // รอโหลดแคตตาล็อก
+  if (isCatId(r) && !CAT.has(r)) { openCat(ctx, r); return; } // รอโหลดแคตตาล็อก
   if (r && !OVS.has(r)) {
     select(ctx, r);
     return;

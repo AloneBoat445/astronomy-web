@@ -26,7 +26,7 @@ export const STARS = [
   },
   {
     id: "alpha-centauri", name: "Alpha Centauri",
-    aliases: ["Alpha Centauri A", "Alpha Centauri B", "alf Cen", "Alpha Cen", "HD 128620", "HD 128621"],
+    aliases: ["Alpha Centauri A", "Alpha Centauri B", "alf Cen", "Alpha Cen", "Rigil Kentaurus", "Toliman", "HD 128620", "HD 128621"],
     // ตำแหน่งของ A; ระยะจาก parallax 750.81 mas (Akeson) = 1.3319 pc
     ra: 219.90206, dec: -60.83399, distanceLy: 4.34,
     tempK: 5795, radiusSun: 1.2234, massSun: 1.0788, spectralType: "G2 V",

@@ -29,7 +29,7 @@ export function measure(ctx, now, ms) {
   ctx.mBuf = r.buf;
   if (ctx.mBuf.length < 60 || now - ctx.mChk < 2000) return;
   ctx.mChk = now;
-  const next = stepDownMap(ctx.tier, r.avg, { hasBh: bh.a > 0 && !!ctx.bhv && !ctx.bhDead }); // ไม่มีหลุมดำให้วาด = ข้ามขั้นของมัน
+  const next = stepDownMap(ctx.tier, r.avg, { hasBh: bh.a > 0 && !!ctx.bhv && !ctx.bhDead, neb: ctx.galSc.nebBig }); // ไม่มีหลุมดำให้วาด = ข้ามขั้นของมัน
   if (next === ctx.tier) return;
   ctx.tier = next;
   ctx.mSteps++;

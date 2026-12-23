@@ -231,17 +231,19 @@ export function createStarsScene(canvas, { date, systems }) {
         void main() { vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = size; }`,
       fragmentShader: `varying vec3 vC;
         void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
-          float a = smoothstep(1.0, 0.0, r); gl_FragColor = vec4(vC * (0.35 + 0.65 * a), a); }`,
+          float a = smoothstep(1.0, 0.0, r); gl_FragColor = vec4(vC * (0.35 + 0.65 * a), a);
+          #include <colorspace_fragment>
+        }`,
     }));
     catPts = new THREE.Points(g, m);
     catPts.renderOrder = 0;
     scene.add(catPts);
   }
-  // ดาวแคตตาล็อกที่ใกล้จุดคลิกที่สุด (10 px)
+  // ดาวแคตตาล็อกที่ใกล้จุดคลิกที่สุด (7 px: แตะที่ว่างในภาพรวมไม่ควรติดดาวมั่ว)
   function pickCat(x, y) {
     if (!catPts) return null;
     const pts = catList.map((d, i) => ({ i, ...rig.project(cat.get(d.id).v, 0) }));
-    const i = nearestPx(pts, x, y, 10);
+    const i = nearestPx(pts, x, y, 7);
     return i >= 0 ? catList[i].id : null;
   }
 

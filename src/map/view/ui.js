@@ -1,6 +1,6 @@
 // ส่วน UI แบบ HTML ทับฉาก 3D: แผงจุดหมาย + ค้นหา, การ์ด, แถบเวลา, ตัวบอกระยะตอน warp, แถบสเกล
 // ไม่มีคณิต — รับค่าที่คำนวณแล้วจากโมดูลล้วน
-import { ALL, FOUND, searchDestinations } from "../search.js";
+import { ALL, searchCatalog, searchDestinations } from "../search.js";
 import { RATES, RATE_LABELS } from "../clock.js";
 import { fmtDate } from "../card.js";
 
@@ -210,7 +210,7 @@ export function destList(onPick) {
     const set = new Set(hits.map((d) => d.id));
     for (const [id, b] of btns) b.parentElement.hidden = !set.has(id);
     for (const g of groups) g.node.hidden = !g.items.some((d) => set.has(d.id));
-    const more = q && q.trim() ? searchDestinations(q, FOUND).slice(0, 12) : [];
+    const more = searchCatalog(q);
     catUl.replaceChildren(...more.map((d) =>
       el("li", {}, el("button", { type: "button", class: "m-item", "data-id": d.id, onclick: () => onPick(d.id) }, d.name))));
     catG.hidden = !more.length;
@@ -310,6 +310,7 @@ export function buildUi(root, h) {
     list.showGroup(wantGroup);
     wantGroup = -1;
   }
+  search.addEventListener("focus", () => h.onSearch?.()); // ดาวแคตตาล็อกค้นได้จากทุกชั้น
   search.addEventListener("input", () => {
     list.filter(search.value);
     if (panel.hidden) setPanel(true);
@@ -435,6 +436,7 @@ export function buildUi(root, h) {
     // ทุกแบบที่ใช้ได้ → แอปเลือกแบบที่ภาพใหญ่สุด
     get frameBoxes() { return boxes; },
     // กรอบ (px เทียบ stage) ของแผง/ปุ่มบน HUD ที่เห็นอยู่ → ป้ายชื่อไม่วางทับ
+    refilter() { if (search.value) list.filter(search.value); },
     hudRects() {
       const S = stage.getBoundingClientRect();
       const out = [];

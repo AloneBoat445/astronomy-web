@@ -14,6 +14,7 @@ export function skyFlux(s) {
 }
 
 function starPri(d) {
+  if (d.kind === "catalog") return 5 + 0.01 * (d.cat?.mag ?? 20); // หลังดาวที่รวมมาทุกดวง; สว่างกว่าก่อน
   if (d.kind === "anchor") return 0;
   if (d.kind === "exoplanet") return 4;
   const hosts = d.system?.planets?.length > 0;

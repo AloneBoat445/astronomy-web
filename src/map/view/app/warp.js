@@ -57,6 +57,7 @@ export function select(ctx, id, card = true) {
   const d = find(id);
   if (!d) return;
   const { ui } = ctx;
+  ctx.catWant = null; // เลือกที่อื่นแล้ว: แคตตาล็อกโหลดเสร็จทีหลังต้องไม่ดึงกล้องไป
   ctx.trail = [];
   ctx.sel = d.id;
   history.replaceState(null, "", hashFor(d.id));
@@ -162,6 +163,7 @@ export function skip(ctx) {
 
 // ไปภาพรวมของชั้น: r = OVERVIEW / GALAXY_OV / null (ภาพรวมระบบสุริยะ) — ไม่มีการ์ด
 export function goOv(ctx, r) {
+  ctx.catWant = null;
   ctx.sel = r ?? "sun";
   ctx.wantCard = false;
   ctx.ui.setSelected(ctx.sel);
