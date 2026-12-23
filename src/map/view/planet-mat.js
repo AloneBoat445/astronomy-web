@@ -116,13 +116,12 @@ export function ringMesh(r) {
 // โหลดภาพโลก (ภาพเดียวกับแถบหน้าแรก) ใส่วัสดุโลก
 export function loadEarth(mat, done) {
   const ld = new THREE.TextureLoader();
-  const texs = [];
   const got = (k) => (tex) => {
     if (k === "map") tex.colorSpace = THREE.NoColorSpace; // แปลง sRGB → linear เองใน shader
     tex.wrapS = THREE.RepeatWrapping;
     mat.uniforms[k].value = tex;
-    texs.push(tex);
-    if (texs.length === 2) { mat.uniforms.has.value = 1; done?.(texs); }
+    if (k === "map") mat.uniforms.has.value = 1; // เมฆโหลดไม่ได้ก็ยังเห็นทวีป (ไม่มีภาพ = อ่านได้ 0)
+    done?.([tex]);
   };
   ld.load("/textures/earth.jpg", got("map"));
   ld.load("/textures/clouds.png", got("cloud"));

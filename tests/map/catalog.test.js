@@ -1,11 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { rowStar, pickRows, nameOf, packCatalog, unpack, ciColor, ciTemp, magSize, dedup, nearestPx, catDest, named, catRows, isCatId, PC_LY, brightest } from "../../src/map/catalog.js";
+import { rowStar, pickRows, nameOf, packCatalog, unpack, ciColor, ciTemp, magSize, dedup, nearestPx, catDest, named, catRows, isCatId, PC_LY, brightest, catType, conName } from "../../src/map/catalog.js";
 import { splitCsv } from "../../tools/catalog/build-stars.mjs";
 import { STARS, mergeSystems, starColor } from "../../src/map/stars.js";
 import { cardInfo } from "../../src/map/card.js";
 import { realKm } from "../../src/map/layers.js";
-import { STAR_DESTS } from "../../src/map/search.js";
+import { STAR_DESTS, SYSTEMS, addCatalog, searchCatalog, searchDestinations } from "../../src/map/search.js";
 import { labelPriority } from "../../src/map/declutter.js";
 
 // แถว HYG v4.2 จริง (ค่าตัดมาจาก hygdata_v42.csv)
@@ -112,7 +112,7 @@ describe("destination + card", () => {
     expect(v.dist).toBe("8.6 light-years");
     expect(v.spec).toBe("A0m...");
     expect(v.mag).toBe("-1.44");
-    expect(v.con).toBe("CMa");
+    expect(v.con).toBe("Canis Major");
     expect(v.src).toBe("HYG Database v4.2 (CC BY-SA 4.0)");
     expect(c.sources[0].url).toBe("https://codeberg.org/astronexus/hyg");
   });
@@ -160,5 +160,31 @@ describe("catalogue labels", () => {
     expect(labelPriority(d(2, "Vega", 0.03))).toBeGreaterThan(worst);
     expect(labelPriority(d(2, "Vega", 0.03))).toBeLessThan(labelPriority(d(4, "Altair", 0.76)));
     expect(Number.isFinite(labelPriority(d(3, "NoMag", null)))).toBe(true);
+  });
+});
+
+describe("shipped catalogue vs curated stars", () => {
+  const pack = JSON.parse(readFileSync("public/data/hyg-stars.json", "utf8"));
+  const kept = dedup(unpack(pack), SYSTEMS);
+  it("drops GJ 1061's twin and the two impossible supergiants", () => {
+    expect(kept.some((s) => s.id === 118236)).toBe(false);
+    expect(kept.some((s) => s.hip === 58910 || s.hip === 43177)).toBe(false);
+    expect(kept.length).toBeGreaterThan(4000);
+  });
+  it("names removed with their twin still find Alpha Centauri", () => {
+    for (const n of ["Toliman", "Rigil Kentaurus"]) expect(searchDestinations(n, STAR_DESTS)[0].id).toBe("alpha-centauri");
+  });
+  it("search finds named stars first, and unnamed ones by HIP number", () => {
+    const ds = kept.map(catDest);
+    addCatalog(ds, named(ds, pack));
+    expect(searchCatalog("vega")[0].name).toBe("Vega");
+    expect(searchCatalog("HIP 91262")[0].name).toBe("Vega");
+    expect(searchCatalog("")).toEqual([]);
+  });
+  it("reads catalogue spectral shorthand and constellation codes", () => {
+    expect(catType("dM4")).toBe(catType("M4 V"));
+    expect(catType("m")).toBe("M-type star");
+    expect(catType("DA5")).toBe("White dwarf");
+    expect(conName("CMa")).toBe("Canis Major");
   });
 });

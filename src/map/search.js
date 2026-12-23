@@ -21,6 +21,15 @@ export function addCatalog(dests, namedDests = []) {
   FOUND.push(...namedDests);
 }
 
+// ค้นแคตตาล็อก: ชื่อเฉพาะก่อน; พิมพ์ ≥ 3 ตัว = ค้นเลข HIP/Gliese ของทุกดวงด้วย
+export function searchCatalog(q, n = 12) {
+  if (!norm(q ?? "")) return [];
+  const a = searchDestinations(q, FOUND).slice(0, n);
+  if (a.length >= n || norm(q).length < 3) return a;
+  const has = new Set(a.map((d) => d.id));
+  return [...a, ...searchDestinations(q, [...CAT.values()]).filter((d) => !has.has(d.id))].slice(0, n);
+}
+
 // ทำให้ข้อความเทียบกันได้
 const norm = (s) =>
   String(s).normalize("NFD").replace(/[̀-ͯʻ'’‘ʼ]/g, "").toLowerCase().trim();

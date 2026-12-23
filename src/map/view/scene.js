@@ -151,7 +151,7 @@ export function createScene(canvas, { date }) {
         g.add(ring);
         mesh.rotation.x = 0.47; // แกนดาวเอียงเท่าวงแหวน
       }
-      if (d.id === "uranus") mesh.rotation.z = 1.7; // แกนนอนตะแคง
+      if (d.id === "uranus") { mesh.rotation.order = "ZYX"; mesh.rotation.z = 1.7; } // แกนนอนตะแคง: หมุนรอบแกนตัวเองก่อนแล้วค่อยเอียง
     } else {
       // ดาวแคระ/ดวงจันทร์: low-poly 3 ระดับ ใกล้กล้องละเอียด ไกลหยาบ (lod.js) ใช้วัสดุร่วมกัน
       const mat = keep(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 }));

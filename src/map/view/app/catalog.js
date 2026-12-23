@@ -2,7 +2,9 @@
 import { CAT_URL, brightest, catDest, dedup, named, unpack } from "../../catalog.js";
 import { CAT, SYSTEMS, addCatalog } from "../../search.js";
 import { DEBUG } from "./state.js";
-import { select } from "./warp.js";
+import { hashFor } from "../../route.js";
+import { OVERVIEW } from "../../stars.js";
+import { goOv, select } from "./warp.js";
 
 const LABELS = 40; // จำนวนดาวแคตตาล็อกที่มีป้ายประจำ (ที่เหลือมีป้ายเมื่อเลือก)
 
@@ -17,9 +19,25 @@ export function loadCat(ctx) {
       addCatalog(dests, nm);
       ctx.starsSc.setCatalog(dests);
       ctx.lbls.stars.add(brightest(nm, LABELS)); // ดาวสว่างที่มีชื่อ = มีป้ายประจำ
-      if (ctx.catWant && CAT.has(ctx.catWant)) select(ctx, ctx.catWant);
-      ctx.catWant = null;
+      ctx.ui.refilter(); // กำลังพิมพ์ค้นหาอยู่ → เติมผลจากแคตตาล็อก
+      catLink(ctx);
     })
-    .catch((err) => { if (DEBUG) console.warn("catalogue", err); });
+    .catch((err) => { ctx.catP = null; if (DEBUG) console.warn("catalogue", err); }); // เน็ตสะดุด: ลองใหม่ครั้งหน้า
   return ctx.catP;
+}
+
+// ลิงก์ #/map/hyg-N ที่รออยู่: มีดาว = บินไป, ไม่มี (เลขผิด/ซ้ำกับดาวที่รวมมา) = ภาพรวมชั้นดาว
+function catLink(ctx) {
+  const id = ctx.catWant;
+  if (!id) return;
+  ctx.catWant = null;
+  if (CAT.has(id)) return select(ctx, id);
+  history.replaceState(null, "", hashFor(OVERVIEW));
+  goOv(ctx, OVERVIEW);
+}
+// เปิดลิงก์ดาวแคตตาล็อก (โหลดก่อนถ้ายังไม่มี)
+export function openCat(ctx, id) {
+  ctx.catWant = id;
+  if (CAT.size) catLink(ctx);
+  else loadCat(ctx);
 }

@@ -14,7 +14,7 @@ export function createLabels(layer, dests, onPick, diag = false, extra = () => n
     );
     layer.append(node);
     // แขนกังหัน (ไม่มีวงแหวน) อยู่ห่างจุดกว่า: ไม่ชิดป้าย "You are here" ที่จุดเกือบเดียวกัน
-    return { id: d.id, pri: labelPriority(d), node, w: 0, h: 0, gap: d.kind === "arm" ? 12 : 6 };
+    return { id: d.id, cat: d.kind === "catalog", pri: labelPriority(d), node, w: 0, h: 0, gap: d.kind === "arm" ? 12 : 6 };
   };
   const items = dests.map(make);
   // เพิ่มป้ายประจำทีหลัง (แคตตาล็อกโหลดเสร็จ)
@@ -46,9 +46,9 @@ export function createLabels(layer, dests, onPick, diag = false, extra = () => n
     pin(selId);
     if (!items[0].w) measure();
     const ps = items.map((it) => project(it.id));
-    // จุดของดาวทุกดวงเป็นที่ห้ามวางป้ายทับ
+    // จุดของดาวเป็นที่ห้ามวางป้ายทับ (ยกเว้นจุดแคตตาล็อก: เล็กและเยอะ ไม่ควรดันป้ายหลักหาย)
     const blocks = ps
-      .filter((p) => p.front)
+      .filter((p, i) => p.front && !items[i].cat)
       .map((p) => {
         const d = Math.max(p.r, 3) + 1;
         return { x: p.x - d, y: p.y - d, w: 2 * d, h: 2 * d };

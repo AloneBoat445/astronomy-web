@@ -15,7 +15,7 @@ import { rng } from "../rng.js";
 import { glowTex } from "./mesh.js";
 import { createRig } from "./rig.js";
 import { createNebula } from "./nebula-view.js";
-import { NEBULA } from "../nebula.js";
+import { NEBULA, NEB_BIG } from "../nebula.js";
 
 const U = DISC_LY / 10; // 1 หน่วย mockup (รัศมีดิสก์ = 10) = 5,000 ly
 const BLUE = 0x8fb0db; // --blue ใน MASTER.md: ดวงอาทิตย์ "you are here" + จุดที่เลือก
@@ -355,6 +355,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
     get fov() { return camera.fov; },
     setDate() {}, setScale() {}, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose, setUp,
     setVisible, setOpacity, extent, setTier,
+    get nebBig() { return nebs.some((n) => n.px >= NEB_BIG); }, // มีเนบิวลาใหญ่บนจอ
     get tier() { return { ...T }; },
     get size() { return { w: rig.w, h: rig.h }; },
   };

@@ -69,6 +69,7 @@ export const GALAXY = [
     id: "carina-nebula", name: "Carina Nebula", aliases: ["NGC 3372", "Great Carina Nebula", "Eta Carinae Nebula"],
     kind: "nebula", type: "Star-forming nebula",
     l: 287.6, b: -0.6, distanceLy: 7700, kpc: 2.35,
+    note: "The cloud's shape is an illustration, not a survey map.",
     facts: [
       "The Carina Nebula is a giant cloud of gas and dust where new stars are being born.",
       "It holds young star clusters such as Trumpler 14 and Trumpler 16, and the massive star Eta Carinae.",
@@ -81,6 +82,7 @@ export const GALAXY = [
     id: "orion-nebula", name: "Orion Nebula", aliases: ["M42", "Messier 42", "NGC 1976", "Great Orion Nebula"],
     kind: "nebula", type: "Star-forming nebula",
     l: 209.0, b: -19.4, distanceLy: 1350, kpc: 0.414,
+    note: "The cloud's shape is an illustration, not a survey map.",
     facts: [
       "The Orion Nebula is a stellar nursery: an enormous cloud of dust and gas where new stars are forming.",
       "It is the closest large star-forming region to Earth.",

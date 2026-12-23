@@ -8,6 +8,14 @@ export const HYG_LABEL = "HYG Database v4.2 (CC BY-SA 4.0)";
 export const CAT_URL = "/data/hyg-stars.json";
 export const FIELDS = ["id", "x", "y", "z", "mag", "ci", "name", "hip", "spect", "con"];
 
+// ตัวย่อกลุ่มดาว IAU → ชื่อเต็ม (88 กลุ่ม)
+const CON = Object.fromEntries("And Andromeda|Ant Antlia|Aps Apus|Aql Aquila|Aqr Aquarius|Ara Ara|Ari Aries|Aur Auriga|Boo Boötes|Cae Caelum|Cam Camelopardalis|Cap Capricornus|Car Carina|Cas Cassiopeia|Cen Centaurus|Cep Cepheus|Cet Cetus|Cha Chamaeleon|Cir Circinus|CMa Canis Major|CMi Canis Minor|Cnc Cancer|Col Columba|Com Coma Berenices|CrA Corona Australis|CrB Corona Borealis|Crt Crater|Cru Crux|Crv Corvus|CVn Canes Venatici|Cyg Cygnus|Del Delphinus|Dor Dorado|Dra Draco|Equ Equuleus|Eri Eridanus|For Fornax|Gem Gemini|Gru Grus|Her Hercules|Hor Horologium|Hya Hydra|Hyi Hydrus|Ind Indus|Lac Lacerta|Leo Leo|Lep Lepus|Lib Libra|LMi Leo Minor|Lup Lupus|Lyn Lynx|Lyr Lyra|Men Mensa|Mic Microscopium|Mon Monoceros|Mus Musca|Nor Norma|Oct Octans|Oph Ophiuchus|Ori Orion|Pav Pavo|Peg Pegasus|Per Perseus|Phe Phoenix|Pic Pictor|PsA Piscis Austrinus|Psc Pisces|Pup Puppis|Pyx Pyxis|Ret Reticulum|Scl Sculptor|Sco Scorpius|Sct Scutum|Ser Serpens|Sex Sextans|Sge Sagitta|Sgr Sagittarius|Tau Taurus|Tel Telescopium|TrA Triangulum Australe|Tri Triangulum|Tuc Tucana|UMa Ursa Major|UMi Ursa Minor|Vel Vela|Vir Virgo|Vol Volans|Vul Vulpecula"
+  .split("|").map((s) => [s.slice(0, 3), s.slice(4)]));
+export const conName = (c) => CON[c] ?? c;
+
+// ระยะในแคตตาล็อกผิดชัดเจน (ดาวยักษ์ใหญ่แต่จางเกินกว่าจะอยู่ใกล้ขนาดนี้) → ไม่แสดง
+const BAD_HIP = new Set([58910, 43177]);
+
 // ตัวย่อ Bayer ของ HYG → อักษรกรีก
 const GREEK = {
   Alp: "α", Bet: "β", Gam: "γ", Del: "δ", Eps: "ε", Zet: "ζ", Eta: "η", The: "θ", Iot: "ι", Kap: "κ", Lam: "λ", Mu: "μ",
@@ -91,10 +99,13 @@ export function magSize(mag) {
   return Math.min(7, Math.max(1.6, 6.2 - 0.42 * m));
 }
 
+const SAME_DIR = Math.cos((0.02 * Math.PI) / 180);
 // ตัดดาวซ้ำกับระบบที่รวมมาแล้ว: HIP ตรงกับ alias หรืออยู่ห่างไม่ถึง 0.5% ของระยะ
+// หรือทิศเดียวกัน (< 0.02°) ที่ระยะต่างกันไม่ถึง 25% (ดาวเดียวกัน วัดระยะคนละค่า เช่น GJ 1061)
 export function dedup(stars, systems) {
   const hips = new Set();
   const pts = [];
+  const ang = (a, b) => (a.x * b.x + a.y * b.y + a.z * b.z) / (Math.hypot(a.x, a.y, a.z) * Math.hypot(b.x, b.y, b.z));
   for (const s of systems ?? []) {
     for (const a of [s.name, ...(s.aliases ?? [])]) {
       const m = /^HIP\s*(\d+)/i.exec(a ?? "");
@@ -103,11 +114,16 @@ export function dedup(stars, systems) {
     if (s.pos && !s.anchor && !s.edge) pts.push(s.pos);
   }
   return stars.filter((c) => {
-    if (c.hip && hips.has(c.hip)) return false;
+    if (c.hip && (hips.has(c.hip) || BAD_HIP.has(c.hip))) return false;
     const tol = Math.max(0.05, 0.005 * c.d);
-    return !pts.some((p) => Math.hypot(p.x - c.pos.x, p.y - c.pos.y, p.z - c.pos.z) < tol);
+    return !pts.some((p) => Math.hypot(p.x - c.pos.x, p.y - c.pos.y, p.z - c.pos.z) < tol ||
+      (ang(p, c.pos) > SAME_DIR && Math.abs(Math.hypot(p.x, p.y, p.z) / c.d - 1) < 0.25));
   });
 }
+
+// ชนิดดาว: แคตตาล็อกเขียน "dM4" / "m" แทน "M4 V" → แปลงก่อนให้ starType
+export const catType = (sp) =>
+  starType(String(sp ?? "").trim().replace(/^s?d([OBAFGKM]\S*)/, "$1 V").replace(/^([obafgkm])(?![a-z])/, (c) => c.toUpperCase()));
 
 export const catId = (id) => `hyg-${id}`;
 export const isCatId = (id) => /^hyg-\d+$/.test(String(id ?? ""));
@@ -116,7 +132,7 @@ export const isCatId = (id) => /^hyg-\d+$/.test(String(id ?? ""));
 export function catDest(c) {
   return {
     id: catId(c.id), name: c.name, aliases: c.hip ? [`HIP ${c.hip}`] : [], layer: "stars", kind: "catalog",
-    type: c.spect ? starType(c.spect) : "Star", facts: [], sources: [HYG_SRC], cat: c,
+    type: c.spect ? catType(c.spect) : "Star", facts: [], sources: [HYG_SRC], cat: c,
     pos: c.pos, distanceLy: c.d,
   };
 }
@@ -149,7 +165,7 @@ export function catRows(c) {
     { key: "dist", label: "Distance from Earth", value: `${nf(c.d)} light-years` },
     { key: "spec", label: "Spectral type", value: c.spect || "unknown" },
     { key: "mag", label: "Apparent magnitude", value: c.mag == null ? "unknown" : c.mag.toFixed(2) },
-    { key: "con", label: "Constellation", value: c.con || "unknown" },
+    { key: "con", label: "Constellation", value: c.con ? conName(c.con) : "unknown" },
     { key: "src", label: "Source", value: HYG_LABEL },
   ];
   return rows;

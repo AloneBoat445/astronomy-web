@@ -20,6 +20,7 @@ const FRAG = NOISE + `
   uniform vec3 ctr, seed, sq, s0; uniform float rad, fade, o3k, dustK, coreR; uniform int steps; varying vec3 vW;
   float dens(vec3 p){
     float r = length(p * sq);
+    if (r >= 1.) return 0.;                                 // นอกเมฆ: ไม่ต้องคิด noise
     float shell = smoothstep(1.0, 0.25, r);                 // ขอบนอกจางเป็นศูนย์
     float cav = smoothstep(0.05, 0.38, length(p - s0));     // โพรงรอบดาวที่ให้แสง
     float n = fbm(p * 2.4 + seed);
@@ -40,6 +41,7 @@ const FRAG = NOISE + `
         if (i >= steps) break;
         vec3 p = o + dir * (t0 + j + float(i) * dt);
         float d = dens(p), du = dust(p) * dustK;
+        if (d <= 0.) { trans *= exp(-du * 9. * dt); continue; } // ไม่มีแก๊ส: ข้ามสี
         float lit = min(2.2, 0.9 / (0.12 + 5.0 * dot(p - s0, p - s0)));       // ใกล้ดาวยิ่งสว่าง
         float o3 = smoothstep(.4, .6, fbm(p * 1.8 + 11. + seed) + o3k - .5) * smoothstep(coreR, .15, length(p - s0));
         vec3 em = mix(vec3(1.0, .16, .26), vec3(.12, .78, .74), o3);           // H-alpha แดง / O-III เขียวฟ้า
@@ -101,7 +103,8 @@ export function createNebula(id, at, k, pr = 1) {
   sg.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   const tex = dotTex();
   const sm = new THREE.PointsMaterial({
-    size: 3 * pr, map: tex, vertexColors: true, transparent: true, depthWrite: false, depthTest: false,
+    size: 3, // three คูณ pixel ratio ให้แล้ว
+    map: tex, vertexColors: true, transparent: true, depthWrite: false, depthTest: false,
     blending: THREE.AdditiveBlending, sizeAttenuation: false, opacity: 0,
   });
   const stars = new THREE.Points(sg, sm);
@@ -110,8 +113,9 @@ export function createNebula(id, at, k, pr = 1) {
   stars.visible = false;
 
   // ต่อเฟรม: ขนาดบนจอ → จาง/ก้าว; เล็กกว่าไม่กี่ px = ปิดการวาด
+  let px = 0;
   function update(camera, h, tier) {
-    const px = screenPx(k.r, camera.position.distanceTo(at), camera.fov, h);
+    px = screenPx(k.r, camera.position.distanceTo(at), camera.fov, h);
     const f = fadeFor(px);
     const on = f > 0;
     mesh.visible = stars.visible = on;
@@ -124,5 +128,5 @@ export function createNebula(id, at, k, pr = 1) {
   function dispose() {
     geo.dispose(); mat.dispose(); sg.dispose(); sm.dispose(); tex.dispose();
   }
-  return { mesh, stars, update, dispose };
+  return { mesh, stars, update, dispose, get px() { return px; } };
 }

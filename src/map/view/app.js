@@ -16,6 +16,7 @@ import { toggleScale } from "./app/scale.js";
 import { DEBUG, LS, act, createState, spinOn } from "./app/state.js";
 import { goLayer, select, skip, startAt, startReplay } from "./app/warp.js";
 import { renderFallback } from "./fallback.js";
+import { loadCat } from "./app/catalog.js";
 import { createLabels } from "./labels.js";
 import { buildUi } from "./ui.js";
 
@@ -77,6 +78,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
     onReplay: (id) => startReplay(ctx, id),
     onScale: () => toggleScale(ctx),
     onLayer: (L) => goLayer(ctx, L),
+    onSearch: () => loadCat(ctx),
   });
   ctx.ui = ui;
   // สามฉาก สร้างครั้งเดียว ซ้อนตาม ORDER: solar (AU) ui.canvas → stars (ly) ui.canvas2 → galaxy (ly) ui.canvas3

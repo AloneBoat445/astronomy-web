@@ -22,11 +22,13 @@ export function fadeFor(px) {
   return k * k * (3 - 2 * k);
 }
 
-// จำนวนก้าว ray march: ตามระดับเครื่อง (stars ของ mapTier) และขนาดบนจอ; สูงสุด 72 ตาม mockup
+export const NEB_BIG = 80; // รัศมีบนจอ (px) ที่เมฆกินแรงเครื่องพอให้ลดก้าวก่อนอย่างอื่น
+
+// จำนวนก้าว ray march: ตามระดับเครื่อง (nebSteps ของ mapTier) และขนาดบนจอ; สูงสุด 72 ตาม mockup
 export const MAX_STEPS = 72;
 export function stepsFor(px, tier = {}) {
-  const top = (tier.stars ?? 150000) >= 150000 ? MAX_STEPS : (tier.stars ?? 0) >= 100000 ? 56 : 40;
-  if (px < 120) return Math.max(16, Math.round(top * 0.4));
+  const top = Math.min(MAX_STEPS, tier.nebSteps ?? MAX_STEPS);
+  if (px < 120) return Math.max(12, Math.round(top * 0.4));
   if (px < 300) return Math.round(top * 0.7);
   return top;
 }

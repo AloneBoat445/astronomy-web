@@ -90,7 +90,7 @@ describe("nextAction", () => {
 describe("mapTier", () => {
   it("strong desktop gets the top tier", () => {
     expect(mapTier({ width: 1440, dpr: 1, cores: 8, reducedMotion: false }))
-      .toEqual({ bloomRes: 1, bloom: true, stars: 150000, bhSteps: 260, bhScale: 0.75 });
+      .toEqual({ bloomRes: 1, bloom: true, stars: 150000, bhSteps: 260, bhScale: 0.75, nebSteps: 72 });
   });
   it("weaker devices start lower, never above the top tier", () => {
     const top = mapTier({ width: 1440, cores: 8 });
@@ -196,5 +196,17 @@ describe("stepDownMap 5 times from top", () => {
     for (let i = 0; i < 5; i++) t = stepDownMap(t, 50);
     expect(t.bloom).toBe(false);
     expect(t.stars).toBe(60000);
+  });
+});
+
+describe("stepDownMap near a nebula", () => {
+  it("cuts nebula steps to the floor before touching anything else", () => {
+    const top = mapTier({ width: 1440, cores: 8 });
+    let t = top;
+    const seen = [];
+    for (let i = 0; i < 3; i++) { t = stepDownMap(t, 50, { hasBh: false, neb: true }); seen.push(t.nebSteps); }
+    expect(seen).toEqual([40, 24, 16]);
+    expect({ ...t, nebSteps: top.nebSteps }).toEqual(top);
+    expect(stepDownMap(t, 50, { hasBh: false, neb: true }).bloomRes).toBeLessThan(top.bloomRes);
   });
 });
