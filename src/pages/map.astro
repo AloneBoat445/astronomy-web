@@ -71,9 +71,11 @@ import Base from "../layouts/Base.astro";
   .m-label.you { color: var(--disc); } /* You are here */
   .m-label.k-black-hole { color: var(--disc); } /* Sagittarius A* ในชั้น Milky Way (สีเดียวกับป้ายในหลุมดำ) */
   .m-label.k-arm { color: var(--blue); } /* ชื่อกลุ่ม (แขนกังหัน): ไม่มีวงแหวน */
-  .m-label.k-arm::before { display: none; }
+  .m-label.k-arm::before, .m-label.k-ring::before { display: none; }
+  .m-label.k-ring { font-size: 12px; color: var(--dust); pointer-events: none; } /* วงบอกระยะ */
+  .m-label.k-stellar-bh { color: var(--disc); }
   /* ชี้ = สีปกติ ยกเว้นป้ายที่มีสีประจำ (You are here, แขนกังหัน, หลุมดำ, ที่เลือกอยู่) */
-  .m-label:not(.you, .k-arm, .k-black-hole, .sel):hover { color: var(--ink); }
+  .m-label:not(.you, .k-arm, .k-black-hole, .k-stellar-bh, .sel):hover { color: var(--ink); }
   .m-label.sel { color: var(--blue); } /* ที่เลือกอยู่ */
   /* canvas หลุมดำ (ที่สี่) ซ้อนบน Milky Way: รับอินพุตเฉพาะตอนเปิด; ป้ายไม่รับคลิก (ลากผ่านได้) */
   .m-bh { pointer-events: none; }

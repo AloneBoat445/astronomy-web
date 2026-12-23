@@ -3,6 +3,8 @@ import { arrivalDist, zoomLimits } from "../../bodies.js";
 import { dirFrom, fitPoints, litAz, moonSideAz, overviewDist, sideAz } from "../../frame.js";
 import { ovLimits } from "../../galaxy-geom.js";
 import { GALAXY_OV } from "../../galaxy.js";
+import { CYGNUS } from "../../cygnus.js";
+import { isCatId } from "../../catalog.js";
 import { NEBULA, nebulaLimits } from "../../nebula.js";
 import { EDGE_LY, OVERVIEW } from "../../stars.js";
 import { EL, GAL_AE, GAL_EL, GAL_UP, LIT_KINDS, OV_ALL, OV_PAD, OV_PTS, SYS_R, WORLD_UP, act, find, lay, sid, size } from "./state.js";
@@ -66,6 +68,9 @@ export function limits(ctx, id) {
     if (id === OVERVIEW) return [0.02 * starsOv(ctx), starsEdge(ctx)];
     const a = arriveDist(ctx, id);
     if (NEBULA[id]) return nebulaLimits(NEBULA[id].r, a); // เนบิวลา: ซูมเข้าไปในเมฆได้
+    if (id === "cygnus-x-1") return [0.8 * CYGNUS.r, 4 * a];
+    if (id === "bright-stars") return [60, 14000]; // จากดาวใกล้สุด ถึงเห็นวัตถุไกลรอบ ๆ
+    if (lay(id) === "galaxy" && isCatId(id)) return [0.2 * a, 14000];
     return [0.5 * a, 4 * a];
   }
   return zoomLimits(find(sid("solar", id)), ctx.S, overview(ctx));

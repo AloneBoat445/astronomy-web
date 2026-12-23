@@ -7,7 +7,7 @@ const nf = (n, d = 0) =>
   n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 
 // ปีแสง: ตั้งแต่ 1,000 ไม่มีทศนิยม (ไม่แสร้งแม่น), ต่ำกว่านั้น 2 ตำแหน่ง
-const lyText = (ly) => `${nf(ly, Math.round(ly * 100) >= 1e5 ? 0 : 2)} light-years`; // ปัดก่อนเทียบ (1000 × LY_KM / LY_KM ≈ 999.99…)
+const lyText = (ly) => `${nf(ly, Math.round(ly * 100) >= 1e4 ? 0 : 2)} light-years`; // ปัดก่อนเทียบ (1000 × LY_KM / LY_KM ≈ 999.99…)
 
 // แปลงกม. เป็นข้อความที่อ่านง่าย
 export function formatDistance(km) {

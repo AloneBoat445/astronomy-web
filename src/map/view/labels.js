@@ -14,7 +14,7 @@ export function createLabels(layer, dests, onPick, diag = false, extra = () => n
     );
     layer.append(node);
     // แขนกังหัน (ไม่มีวงแหวน) อยู่ห่างจุดกว่า: ไม่ชิดป้าย "You are here" ที่จุดเกือบเดียวกัน
-    return { id: d.id, cat: d.kind === "catalog", pri: labelPriority(d), node, w: 0, h: 0, gap: d.kind === "arm" ? 12 : 6 };
+    return { id: d.id, cat: d.kind === "catalog" || d.kind === "ring", pri: labelPriority(d), node, w: 0, h: 0, gap: d.kind === "arm" ? 12 : 6 };
   };
   const items = dests.map(make);
   // เพิ่มป้ายประจำทีหลัง (แคตตาล็อกโหลดเสร็จ)

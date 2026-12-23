@@ -4,7 +4,7 @@ import { isSoftwareGpu, mapTier } from "../../lib/quality.js?map";
 import { bhOwns } from "../bh.js";
 import { createClock, setRate, toNow } from "../clock.js";
 import { OV_OF, createEdge } from "../edge.js";
-import { GALAXY_OV } from "../galaxy.js";
+import { GALAXY_OV, RING_LABELS } from "../galaxy.js";
 import { ALL, CAT, DESTINATIONS, GALAXY_DESTS, STAR_DESTS, SYSTEMS } from "../search.js";
 import { overviewR } from "../sysdraw.js";
 import { bhRemeasure } from "./app/bh.js";
@@ -103,10 +103,12 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   const home = { ...STAR_DESTS.find((d) => d.id === "solar-system"), name: "You are here", you: true };
   // กดป้าย = เลือก (ผ่าน pickLbl: ไม่นับนิ้วที่ยกหลังบีบ)
   const lblPick = (id) => pickLbl(ctx, id);
+  const catOf = (L) => (id) => (CAT.get(id)?.layer === L ? CAT.get(id) : null);
   ctx.lbls = {
     solar: createLabels(ui.labels, DESTINATIONS, lblPick),
-    stars: createLabels(ui.labels2, STAR_DESTS, lblPick, true, (id) => CAT.get(id)),
-    galaxy: createLabels(ui.labels3, [...GALAXY_DESTS, home], lblPick, true),
+    stars: createLabels(ui.labels2, STAR_DESTS, lblPick, true, catOf("stars")),
+    // bright-stars = จุดชม ไม่ใช่วัตถุ (มีป้าย "You are here" แล้ว); วงระยะมีป้ายแต่กดไม่ได้
+    galaxy: createLabels(ui.labels3, [...GALAXY_DESTS.filter((d) => d.kind !== "region"), home, ...RING_LABELS], lblPick, true, catOf("galaxy")),
   };
   if (ctx.S) { solar.setScale(ctx.S); ui.setTrue(true); }
   // ซูมทะลุ: นับก้าวที่ขอบ + คำใบ้ (ซ่อนเองหลังไม่มีอินพุต 1.5 วิ)

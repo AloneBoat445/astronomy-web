@@ -7,15 +7,18 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { ciColor, farSize, isCatId, nearestPx } from "../catalog.js";
+import { CYGNUS } from "../cygnus.js";
 import { toWorld } from "../frame.js";
-import { CENTRE, GALAXY_OV } from "../galaxy.js";
-import { cloudPoints, galBasis, DISC_LY, GAL_MAX_POLAR, richDisc, dustLanes, haze, toLinear } from "../galaxy-geom.js";
+import { CENTRE, GALAXY_OV, RINGS, RING_LABELS, farFade, ringPoint, veil } from "../galaxy.js";
+import { cloudPoints, galBasis, galView, GAL_SIDE, GAL_TILT, DISC_LY, GAL_MAX_POLAR, richDisc, dustLanes, haze, toLinear } from "../galaxy-geom.js";
 import { mapTier } from "../../lib/quality.js";
 import { rng } from "../rng.js";
 import { glowTex } from "./mesh.js";
 import { createRig } from "./rig.js";
-import { createNebula } from "./nebula-view.js";
-import { NEBULA, NEB_BIG } from "../nebula.js";
+import { createCygnus } from "./cygnus-view.js";
+import { GLOW_STOPS, createNebula, softDot } from "./nebula-view.js";
+import { NEBULA, NEB_BIG, fadeFor } from "../nebula.js";
 
 const U = DISC_LY / 10; // 1 หน่วย mockup (รัศมีดิสก์ = 10) = 5,000 ly
 const BLUE = 0x8fb0db; // --blue ใน MASTER.md: ดวงอาทิตย์ "you are here" + จุดที่เลือก
@@ -23,7 +26,9 @@ const INK = 0xece6da; // --ink: จุดหมาย
 const CLOUD_R = { lmc: 7000, smc: 3500 }; // รัศมีเมฆแมเจลแลน (ly)
 const CLOUD_N = { lmc: 5000, smc: 2400 }; // จำนวนดาวในเมฆ (mockup)
 // รัศมีที่ควรเห็นในกรอบเมื่อไปถึง (ly); ไม่มีในตาราง = 5,000 ly รอบจุด; ภาพรวมเผื่อ 10% ไม่ให้ขอบดิสก์ชนแถบเวลา
-const FRAME = { [GALAXY_OV]: DISC_LY * 1.1, "sgr-a-star": 10000, lmc: CLOUD_R.lmc * 1.5, smc: CLOUD_R.smc * 1.5 };
+const FRAME = { [GALAXY_OV]: DISC_LY * 1.1, "sgr-a-star": 10000, lmc: CLOUD_R.lmc * 1.5, smc: CLOUD_R.smc * 1.5, "bright-stars": 1500, "cygnus-x-1": CYGNUS.r * CYGNUS.frame };
+const FRAME_CAT = 150; // ดาวสว่างที่เลือก: เห็นเพื่อนบ้านรอบ ๆ
+const RING_A = 0.4; // ความทึบวงบอกระยะ
 const FRAME_DEF = 5000;
 const NEB_FRAME = 1.4; // เนบิวลา: กรอบเมื่อไปถึง = รัศมีเมฆ × ค่านี้
 const TOP = mapTier({ width: Infinity, cores: Infinity }); // ไม่ส่ง tier มา = ระดับสูงสุด
@@ -118,7 +123,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   function geom(pos, col) {
     const g = keep(new THREE.BufferGeometry());
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(col, col.length / (pos.length / 3)));
     return g;
   }
 
@@ -148,10 +153,11 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
 
   // 4) เลนฝุ่น (มืด, normal blending) วาดทับดาว
   const dust = dustLanes(14000, "dust");
-  layer(geom(worldPos(dust.pos), toLinear(dust.col)), 0.5, { map: puff, blend: THREE.NormalBlending, opacity: 0.2, order: 2 });
+  const DUST_A = 0.2, HAZE_A = 0.22;
+  const dustM = layer(geom(worldPos(dust.pos), toLinear(dust.col)), 0.5, { map: puff, blend: THREE.NormalBlending, opacity: DUST_A, order: 2 }).material;
   // 5) หมอกนวลตามแขน
   const hz = haze(2600, "haze");
-  layer(geom(worldPos(hz.pos), toLinear(hz.col)), 1.9, { map: puff, opacity: 0.22, order: 1 });
+  const hazeM = layer(geom(worldPos(hz.pos), toLinear(hz.col)), 1.9, { map: puff, opacity: HAZE_A, order: 1 }).material;
 
   // 6) แสงนวลใจกลาง + แผ่นแสงจาง ๆ ในระนาบดาราจักร
   const C0 = v3(toWorld(CENTRE));
@@ -214,27 +220,102 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   const ids = [];
   for (const d of dests) {
     at.set(d.id, v3(toWorld(d.pos)));
-    ids.push(d.id);
+    if (d.kind !== "region") ids.push(d.id); // จุดชมไม่มีจุด/ไม่รับคลิก (ตำแหน่ง = ดวงอาทิตย์)
   }
   at.set(GALAXY_OV, C0.clone());
 
   // 9) เนบิวลาสามมิติ (ray march) — วาดเมื่อใหญ่พอบนจอเท่านั้น
   const nebs = [];
+  const arrive = { dir: galView(GAL_TILT, GAL_SIDE), up: toWorld(galBasis()[2]) }; // ท่ากล้องตอนไปถึงทุกจุดหมายของชั้น
   for (const d of dests) {
     const k = NEBULA[d.id];
     if (!k) continue;
-    const n = createNebula(d.id, at.get(d.id), k, pr);
-    scene.add(n.mesh, n.stars);
-    nebs.push(n);
+    const n = createNebula(d.id, at.get(d.id), k, arrive);
+    scene.add(n.root);
+    nebs.push(Object.assign(n, { id: d.id }));
   }
+  // 10) Cygnus X-1: ดาวยักษ์ + หลุมดำ
+  const cyg = at.has("cygnus-x-1") ? createCygnus(at.get("cygnus-x-1"), arrive) : null;
+  if (cyg) scene.add(cyg.root);
+
+  // 11) ดาวสว่างจริงรอบดวงอาทิตย์ (โหลดทีหลัง) + วงบอกระยะ — จางหายเมื่อถอยไปเห็นทั้งดาราจักร
+  const far = new Map(); // id → { i, v }
+  let farList = [], farMat = null;
+  function setCatalog(list) {
+    if (farMat) return;
+    farList = list;
+    const n = list.length, P = new Float32Array(n * 3), K = new Float32Array(n * 3), S = new Float32Array(n), c = new THREE.Color();
+    list.forEach((d, i) => {
+      const v = v3(toWorld(d.pos));
+      v.toArray(P, i * 3);
+      c.setHex(ciColor(d.cat.ci, d.cat.spect)).toArray(K, i * 3);
+      S[i] = farSize(d.cat.mag, d.cat.d) * pr;
+      far.set(d.id, { i, v });
+      at.set(d.id, v);
+    });
+    const g = geom(P, K);
+    g.setAttribute("size", new THREE.BufferAttribute(S, 1));
+    farMat = keep(new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { map: { value: keep(softDot(GLOW_STOPS)) }, op: { value: 1 } },
+      vertexShader: `attribute float size; attribute vec3 color; varying vec3 vC;
+        void main() { vC = color; vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p;
+          gl_PointSize = size * 1.7 * clamp(pow(2400.0 / max(1.0, -p.z), 0.45), 0.45, 2.2); }`,
+      fragmentShader: `uniform sampler2D map; uniform float op; varying vec3 vC;
+        void main() { gl_FragColor = vec4(vC * texture2D(map, gl_PointCoord).a * op, 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }));
+    const p = new THREE.Points(g, farMat);
+    p.frustumCulled = false;
+    p.renderOrder = 2;
+    scene.add(p);
+    farPts = p;
+  }
+  let farPts = null, farA = 0, ringA = 0;
+  const hi = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: dotTex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, sizeAttenuation: false })));
+  hi.scale.setScalar(0.03); // วงเรืองของดาวที่เลือก
+  hi.visible = false;
+  scene.add(hi);
+  const rings = new THREE.Group();
+  const ringMat = keep(new THREE.LineBasicMaterial({ color: BLUE, transparent: true, depthWrite: false }));
+  for (const r of RINGS) {
+    const pts = Array.from({ length: 180 }, (_, i) => v3(toWorld(ringPoint(r, i * 2))));
+    rings.add(new THREE.LineLoop(keep(new THREE.BufferGeometry().setFromPoints(pts)), ringMat));
+  }
+  scene.add(rings);
+  const ringAt = new Map(RING_LABELS.map((d) => [d.id, v3(toWorld(d.pos))]));
+  // จุดของจุดหมายหายไปเมื่อภาพสามมิติของมันใหญ่พอแล้ว
+  const models = [...nebs, ...(cyg ? [Object.assign(cyg, { id: "cygnus-x-1" })] : [])];
+  function dimMarks() {
+    const a = marks.geometry.attributes.color;
+    for (const m of models) {
+      const i = ids.indexOf(m.id), v = 1 - fadeFor(m.px);
+      if (Math.abs(a.getW(i) - v) > 0.01) { a.setW(i, v); a.needsUpdate = true; }
+    }
+  }
+  // ต่อเฟรม: จางตามระยะกล้องถึงดวงอาทิตย์; เนบิวลา/หลุมดำใหญ่บนจอ = ไม่มีวงพาดหน้า
+  function fadeFar() {
+    farA = farFade(camera.position.length());
+    const big = Math.max(0, ...models.map((m) => m.px));
+    ringA = farA * (1 - Math.min(1, Math.max(0, (big - 20) / 60)));
+    rings.visible = ringA > 0;
+    ringMat.opacity = RING_A * ringA;
+    if (farPts) { farPts.visible = farA > 0; farMat.uniforms.op.value = farA; }
+  }
+  const pickFar = (x, y) => {
+    if (farA < 0.5) return null;
+    const i = nearestPx(farList.map((d, i) => ({ i, ...rig.project(far.get(d.id).v, 0) })), x, y, 7);
+    return i >= 0 ? farList[i].id : null;
+  };
 
   // จุดขนาดคงที่บนจอ (จุดหมาย/ดวงอาทิตย์) — เหมือนเดิม
   function marker(pts, hex, px, order) {
-    const pos = new Float32Array(pts.length * 3), col = new Float32Array(pts.length * 3), c = new THREE.Color(hex);
+    const pos = new Float32Array(pts.length * 3), col = new Float32Array(pts.length * 4), c = new THREE.Color(hex);
     pts.forEach((p, i) => {
       const w = toWorld(p);
       pos[i * 3] = w.x; pos[i * 3 + 1] = w.y; pos[i * 3 + 2] = w.z;
-      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      col.set([c.r, c.g, c.b, 1], i * 4); // ช่องที่สี่ = ความทึบของจุด
     });
     const m = keep(new THREE.PointsMaterial({ size: px, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, map: dotTex }));
     const p = new THREE.Points(geom(pos, col), m);
@@ -243,7 +324,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
     return p;
   }
   // จุดหมาย: จุดสี ink วาดทับทุกชั้น; ดวงอาทิตย์ "you are here"
-  const marks = marker(dests.map((d) => d.pos), INK, 6, 4);
+  const marks = marker(dests.filter((d) => d.kind !== "region").map((d) => d.pos), INK, 6, 4);
   marker([{ x: 0, y: 0, z: 0 }], BLUE, 8, 5);
 
   const SUN = new THREE.Vector3();
@@ -256,10 +337,16 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
 
   const OFF = { x: 0, y: 0, r: 0, front: false };
   // HOME = ป้าย "You are here" ที่ดวงอาทิตย์ (ไม่ใช่จุดหมายของชั้นนี้ จึงไม่อยู่ใน ids/pick)
-  const project = (id) => (at.has(id) ? rig.project(at.get(id), 0) : id === HOME ? rig.project(SUN, 0) : OFF);
+  function project(id) {
+    if (id === HOME) return rig.project(SUN, 0);
+    if (ringAt.has(id)) return ringA > 0.3 ? rig.project(ringAt.get(id), 0) : OFF;
+    if (far.has(id) && farA < 0.5) return OFF;
+    if (cyg && id === "cygnus-x-1" && cyg.px > 60) return rig.project(cyg.hole, 0.35 * CYGNUS.r); // ป้ายชี้หลุมดำ ไม่ใช่กลางธาร
+    return at.has(id) ? rig.project(at.get(id), 0) : OFF;
+  }
 
   // คลิก: ไม่มี mesh → จุดที่ใกล้สุดบนจอ (14 px)
-  const pick = (x, y) => rig.pick(x, y, [], ids, project);
+  const pick = (x, y) => rig.pick(x, y, [], ids, project) ?? pickFar(x, y);
 
   // จุดที่เลือกเป็นสี --blue
   const cAttr = marks.geometry.attributes.color;
@@ -267,9 +354,12 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   function setSelected(id) {
     ids.forEach((x, i) => {
       const c = x === id ? blue : ink;
-      cAttr.setXYZ(i, c.r, c.g, c.b);
+      cAttr.setXYZ(i, c.r, c.g, c.b); // ไม่แตะความทึบ
     });
     cAttr.needsUpdate = true;
+    const s = far.get(id);
+    hi.visible = !!s;
+    if (s) { hi.position.copy(s.v); hi.material.color.setHex(ciColor(farList[s.i].cat.ci, farList[s.i].cat.spect)); }
   }
 
   // bloom: สร้างเมื่อใช้ครั้งแรก; ขนาดตาม resize × bloomRes
@@ -311,7 +401,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   }
 
   // ดิสก์ไม่หมุนเอง (แขนต้องผ่านดวงอาทิตย์ตลอด) — กล้องหมุนช้า ๆ ผ่าน rest()
-  function spin() {}
+  function spin(dt) { cyg?.tick(dt); }
 
   let shown = true;
   // ซูมใกล้ใจกลาง: หรี่ sprite แสงนวลและดาวใจกลาง (คำนวณระยะเดียวต่อเฟรม)
@@ -320,12 +410,19 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
     const k = Math.min(1, Math.max(0, (d - NEAR[0]) / (NEAR[1] - NEAR[0])));
     glow.material.opacity = 0.2 + 0.6 * k;
     bulge.opacity = BULGE_A * (0.4 + 0.6 * k);
+    const v = veil(camera.position.distanceTo(controls.target));
+    hazeM.opacity = HAZE_A * v;
+    dustM.opacity = DUST_A * v;
+    plane.material.opacity = v;
   }
 
   function render() {
     if (!shown) return;
     nearDim();
     for (const n of nebs) n.update(camera, rig.h, T);
+    cyg?.update(camera, rig.h);
+    fadeFar();
+    dimMarks();
     if (T.bloom && comp) comp.render();
     else renderer.render(scene, camera);
   }
@@ -338,12 +435,13 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   const setOpacity = (a) => { canvas.style.opacity = String(Math.min(1, Math.max(0, a))); };
 
   // รัศมี (ly) ที่ควรเห็นในกรอบเมื่อไปถึง id
-  const extent = (id) => (!at.has(id) ? 0 : NEBULA[id] ? NEBULA[id].r * NEB_FRAME : FRAME[id] ?? FRAME_DEF);
+  const extent = (id) => (!at.has(id) ? 0 : isCatId(id) ? FRAME_CAT : NEBULA[id] ? NEBULA[id].r * NEB_FRAME : FRAME[id] ?? FRAME_DEF);
 
   function dispose() {
     controls.dispose();
     for (const x of disposables) x.dispose?.();
     for (const n of nebs) n.dispose();
+    cyg?.dispose();
     for (const g of discGeo) g.dispose();
     if (comp) { bloom.dispose(); out.dispose(); comp.dispose(); } // คืน render target ของ bloom
     renderer.dispose();
@@ -354,7 +452,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
     setDate() {}, setScale() {}, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose, setUp,
-    setVisible, setOpacity, extent, setTier,
+    setVisible, setOpacity, extent, setTier, setCatalog,
     get nebBig() { return nebs.some((n) => n.px >= NEB_BIG); }, // มีเนบิวลาใหญ่บนจอ
     get tier() { return { ...T }; },
     get size() { return { w: rig.w, h: rig.h }; },

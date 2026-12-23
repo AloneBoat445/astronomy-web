@@ -3,7 +3,7 @@ import { findDestination, ALL, GALAXY_DESTS, CAT } from "../../search.js";
 import { isCatId } from "../../catalog.js";
 import { OVERVIEW } from "../../stars.js";
 import { GALAXY_OV } from "../../galaxy.js";
-import { galView, ovPoints, galBasis, GAL_SIDE } from "../../galaxy-geom.js";
+import { galView, ovPoints, galBasis, GAL_SIDE, GAL_TILT } from "../../galaxy-geom.js";
 import { azEl, toWorld } from "../../frame.js";
 import { BH_START } from "../../bh.js";
 import { routeId, layerOf } from "../../route.js";
@@ -15,7 +15,6 @@ export const LIT_KINDS = new Set(["planet", "dwarf", "asteroid", "comet"]); // �
 export const SYS_R = 31; // AU: วงโคจรเนปจูน + เผื่อ (ภาพรวม)
 export const REPLAY_DIST = 4; // AU: ระยะกล้องจากดวงอาทิตย์ตอนรีเพลย์
 // ชั้น Milky Way: มองเอียง 30° จากขั้วดาราจักร (= 60° เหนือระนาบดิสก์) ทุกจุดหมายในชั้น
-export const GAL_TILT = 30;
 export const GAL_AE = azEl(galView(GAL_TILT, GAL_SIDE));
 export const GAL_EL = 90 - GAL_TILT; // องศาเหนือระนาบดิสก์ สำหรับจัดกรอบ
 export const OVS = new Set([OVERVIEW, GALAXY_OV]); // id ภาพรวมของชั้น (ไม่มีการ์ด)
@@ -34,7 +33,7 @@ export const DEBUG = globalThis.__MAP_TEST__ === true;
 
 // จุดหมายจาก id (รวมดาวแคตตาล็อก), ชั้นของ id, id จากลิงก์
 export const find = (id) => findDestination(id, ALL) ?? CAT.get(id) ?? null;
-export const lay = (id) => (isCatId(id) ? "stars" : layerOf(id, ALL));
+export const lay = (id) => (isCatId(id) ? CAT.get(id)?.layer ?? "stars" : layerOf(id, ALL));
 export const route = (h) => (isCatId(h) ? h : routeId(h, ALL));
 // id ในฉาก: solar-system ในชั้นสุริยะ = ดวงอาทิตย์
 export const sid = (L, id) => (L === "solar" && id === "solar-system" ? "sun" : id);
