@@ -127,6 +127,10 @@ export const named = (dests, pack) => {
   return dests.filter((d) => ids.has(d.cat.id));
 };
 
+// ดาวที่สว่างสุด n ดวงแรก (มีป้ายชื่อบนจอ); ไม่รู้ความสว่าง = ท้ายสุด
+export const brightest = (dests, n) =>
+  [...dests].sort((a, b) => (a.cat.mag ?? 99) - (b.cat.mag ?? 99)).slice(0, n);
+
 // จุดใกล้สุดบนจอภายใน px (ไม่นับที่อยู่หลังกล้อง); pts = [{ i, x, y, front }]
 export function nearestPx(pts, x, y, px = 10) {
   let best = -1, bd = px * px;

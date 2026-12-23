@@ -27,6 +27,7 @@ describe("nebula volumes", () => {
   it("lets the camera inside the cloud", () => {
     const [mn, mx] = nebulaLimits(115, 400);
     expect(mn).toBeLessThan(115);
+    expect(mn).toBeGreaterThan(0.38 * 115); // พ้นโพรงมืดรอบดาวกลางเมฆ (shader: cav 0.38)
     expect(mx).toBe(1600);
   });
 });

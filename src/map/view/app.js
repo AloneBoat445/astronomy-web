@@ -5,7 +5,7 @@ import { bhOwns } from "../bh.js";
 import { createClock, setRate, toNow } from "../clock.js";
 import { OV_OF, createEdge } from "../edge.js";
 import { GALAXY_OV } from "../galaxy.js";
-import { ALL, DESTINATIONS, GALAXY_DESTS, STAR_DESTS, SYSTEMS } from "../search.js";
+import { ALL, CAT, DESTINATIONS, GALAXY_DESTS, STAR_DESTS, SYSTEMS } from "../search.js";
 import { overviewR } from "../sysdraw.js";
 import { bhRemeasure } from "./app/bh.js";
 import { closeCard, openCard } from "./app/card.js";
@@ -103,7 +103,7 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   const lblPick = (id) => pickLbl(ctx, id);
   ctx.lbls = {
     solar: createLabels(ui.labels, DESTINATIONS, lblPick),
-    stars: createLabels(ui.labels2, STAR_DESTS, lblPick, true),
+    stars: createLabels(ui.labels2, STAR_DESTS, lblPick, true, (id) => CAT.get(id)),
     galaxy: createLabels(ui.labels3, [...GALAXY_DESTS, home], lblPick, true),
   };
   if (ctx.S) { solar.setScale(ctx.S); ui.setTrue(true); }

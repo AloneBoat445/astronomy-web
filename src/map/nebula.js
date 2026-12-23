@@ -31,7 +31,7 @@ export function stepsFor(px, tier = {}) {
   return top;
 }
 
-// ขอบซูม [min, max] ของจุดหมายเนบิวลา: เข้าไปได้ถึง 5% ของรัศมี (อยู่ข้างในเมฆ), ถอยได้ 4 เท่าระยะถึง
+// ขอบซูม [min, max] ของจุดหมายเนบิวลา: เข้าไปได้ถึง 40% ของรัศมี (ในเนื้อเมฆ ก่อนถึงโพรงมืดรอบดาวกลาง), ถอยได้ 4 เท่าระยะถึง
 export function nebulaLimits(r, arrive) {
-  return [0.05 * r, 4 * arrive];
+  return [0.4 * r, 4 * arrive];
 }
