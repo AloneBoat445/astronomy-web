@@ -1,12 +1,5 @@
 [
   {
-    "name": "(2020 AZ1)",
-    "diameterMax": 28.4472296503,
-    "missKm": 8575667.693940047,
-    "hazardous": false,
-    "date": "2026-12-22"
-  },
-  {
     "name": "(2019 YZ3)",
     "diameterMax": 334.2258056097,
     "missKm": 8786965.559844976,
@@ -23,7 +16,7 @@
   {
     "name": "33342 (1998 WT24)",
     "diameterMax": 1479.244553064,
-    "missKm": 15143236.983047837,
+    "missKm": 15143236.87832933,
     "hazardous": true,
     "date": "2026-12-24"
   },
@@ -54,5 +47,12 @@
     "missKm": 19628956.551247194,
     "hazardous": false,
     "date": "2026-12-28"
+  },
+  {
+    "name": "(2017 WJ16)",
+    "diameterMax": 76.5667086792,
+    "missKm": 21248431.539205976,
+    "hazardous": false,
+    "date": "2026-12-24"
   }
 ]
