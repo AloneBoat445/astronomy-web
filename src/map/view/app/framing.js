@@ -68,7 +68,7 @@ export function limits(ctx, id) {
     if (id === OVERVIEW) return [0.02 * starsOv(ctx), starsEdge(ctx)];
     const a = arriveDist(ctx, id);
     if (NEBULA[id]) return nebulaLimits(NEBULA[id].r, a); // เนบิวลา: ซูมเข้าไปในเมฆได้
-    if (id === "cygnus-x-1") return [0.8 * CYGNUS.r, 4 * a];
+    if (id === "cygnus-x-1") return [2.7 * CYGNUS.r, 4 * a]; // ใกล้กว่านี้กล้องทะลุเข้าไปในดาว
     if (id === "bright-stars") return [60, 14000]; // จากดาวใกล้สุด ถึงเห็นวัตถุไกลรอบ ๆ
     if (lay(id) === "galaxy" && isCatId(id)) return [0.2 * a, 14000];
     return [0.5 * a, 4 * a];

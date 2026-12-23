@@ -1,15 +1,17 @@
 // ชั้น Milky Way ที่ขยาย: ดาวสว่างไกล, วงบอกระยะ, ดาวลูกไก่, Cygnus X-1
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { FAR_LY, FAR_MAG, absMag, catDest, farSize, pickFar, unpack } from "../../src/map/catalog.js";
+import { FAR_LY, FAR_MAG, absMag, asCurated, catDest, dedup, farSize, pickFar, unpack } from "../../src/map/catalog.js";
 import { HOLE, STAR, skinMesh, streamLine } from "../../src/map/cygnus.js";
 import { GALAXY, RINGS, RING_LABELS, farFade, veil } from "../../src/map/galaxy.js";
 import { NEBULA, pleiadesStars } from "../../src/map/nebula.js";
 import { aim } from "../../src/map/view/nebula-view.js";
 import { cardInfo } from "../../src/map/card.js";
 import { labelPriority } from "../../src/map/declutter.js";
-import { GALAXY_DESTS } from "../../src/map/search.js";
+import { CAT, GALAXY_DESTS, STAR_DESTS, SYSTEMS, addCatalog, searchCatalog, searchDestinations } from "../../src/map/search.js";
+import { loadCat } from "../../src/map/view/app/catalog.js";
+import { lay } from "../../src/map/view/app/state.js";
 import { hashFor, parseHash } from "../../src/map/route.js";
 
 const PC = 3.261563777;
@@ -42,6 +44,13 @@ describe("bright far stars", () => {
     expect(c.rows.find((r) => r.key === "con").value).toBe("Cygnus");
     expect(cardInfo(catDest(far.find((s) => s.name === "Achernar")), new Date()).note).toBe(null);
   });
+  it("a star that is already on the map is not found twice", () => {
+    const ds = far.map(catDest);
+    expect(ds.some((d) => d.name === "Betelgeuse")).toBe(true);
+    addCatalog(ds, ds.filter((d) => ["Betelgeuse", "Rigel"].includes(d.name)));
+    expect(searchCatalog("betelgeuse")).toEqual([]);
+    expect(searchCatalog("rigel").map((d) => d.name)).toEqual(["Rigel"]);
+  });
   it("dot size follows true brightness, not distance", () => {
     expect(absMag(1, 10 * PC)).toBeCloseTo(1);
     expect(farSize(2, 1400)).toBeGreaterThan(farSize(2, 110));
@@ -50,6 +59,56 @@ describe("bright far stars", () => {
   it("labels give way to the layer's own objects", () => {
     const s = catDest(far[0]);
     for (const d of GALAXY_DESTS) expect(labelPriority(d)).toBeLessThan(labelPriority(s));
+  });
+});
+
+describe("Betelgeuse in the Milky Way layer", () => {
+  it("keeps its dot but takes the curated distance, so both cards agree", () => {
+    const own = SYSTEMS.find((s) => s.id === "betelgeuse");
+    const b = asCurated(dedup(far, SYSTEMS), SYSTEMS).find((s) => s.name === "Betelgeuse");
+    expect(b.d).toBe(own.distanceLy);
+    expect(Math.hypot(b.pos.x, b.pos.y, b.pos.z)).toBeCloseTo(own.distanceLy);
+    expect(searchDestinations("HIP 27989", STAR_DESTS)[0].id).toBe("betelgeuse");
+  });
+});
+
+describe("loading the two catalogues", () => {
+  const file = (n) => JSON.parse(readFileSync(`public/data/${n}.json`, "utf8"));
+  const fakeCtx = () => ({
+    cats: {}, catWant: null, dead: false, ui: { refilter() {} }, got: [],
+    get scs() { const g = this.got; return { stars: { setCatalog: () => g.push("stars") }, galaxy: { setCatalog: () => g.push("galaxy") } }; },
+    lbls: { stars: { add() {} }, galaxy: { add() {} } },
+  });
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  afterEach(() => vi.unstubAllGlobals());
+  it("one failed file leaves the other working, and is not refetched every frame", async () => {
+    const calls = [];
+    vi.stubGlobal("fetch", (u) => { calls.push(u); return Promise.resolve(u.includes("bright") ? { ok: false, status: 404 } : { ok: true, json: async () => file("hyg-stars") }); });
+    const ctx = fakeCtx();
+    for (let i = 0; i < 50; i++) { loadCat(ctx); await flush(); }
+    expect(ctx.got).toEqual(["stars"]);
+    expect(calls).toHaveLength(2);
+    ctx.cats.galaxy.next = 0; // พ้นช่วงรอ → ลองใหม่เฉพาะไฟล์ที่พลาด
+    loadCat(ctx);
+    expect(calls).toHaveLength(3);
+    expect(calls[2]).toMatch(/bright/);
+    await flush();
+  });
+  it("a hyg id belongs to the layer its star is drawn in", async () => {
+    vi.stubGlobal("fetch", (u) => Promise.resolve({ ok: true, json: async () => file(u.includes("bright") ? "hyg-bright" : "hyg-stars") }));
+    loadCat(fakeCtx());
+    await flush(); await flush();
+    const id = (n) => [...CAT.values()].find((d) => d.name === n).id;
+    expect(lay(id("Deneb"))).toBe("galaxy");
+    expect(lay(id("Vega"))).toBe("stars");
+  });
+});
+
+describe("Cygnus shaders", () => {
+  it("never multiply time by a place-dependent speed in the stream (it would shred the pattern)", () => {
+    const src = readFileSync("src/map/view/cygnus-view.js", "utf8");
+    expect(src).not.toMatch(/\bt \* \([^)]*\bk\b/);
+    expect(src).not.toMatch(/\bt \* [\d.]+ \/ /);
   });
 });
 
@@ -71,7 +130,7 @@ describe("new objects", () => {
     for (const g of GALAXY) expect(parseHash(hashFor(g.id))).toBe(g.id);
   });
   it("kpc and light-years agree within 1%", () => {
-    for (const g of GALAXY.filter((x) => x.kpc)) expect(Math.abs((g.kpc * 1000 * PC) / g.distanceLy - 1), g.id).toBeLessThan(0.02);
+    for (const g of GALAXY.filter((x) => x.kpc)) expect(Math.abs((g.kpc * 1000 * PC) / g.distanceLy - 1), g.id).toBeLessThan(0.01);
   });
   it("Pleiades look as they do from Earth: north up, east left, Alcyone brightest", () => {
     const s = Object.fromEntries(pleiadesStars().map((x) => [x.name, x]));

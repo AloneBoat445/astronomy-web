@@ -13,17 +13,18 @@ const SS = `float ss(float a, float b, float x){ float k = clamp((x-a)/(b-a), 0.
 const SKIN_V = `attribute float aS, aT; attribute vec2 aA; varying float s, k; varying vec2 an; varying vec3 vP, vN, vV;
   void main(){ s = aS; k = aT; an = aA; vP = position - vec3(${STAR.x.toFixed(2)}, 0., 0.); vec4 m = modelViewMatrix * vec4(position, 1.);
     vN = normalMatrix * normal; vV = -m.xyz; gl_Position = projectionMatrix * m; }`;
+// ความเร็วไหลต้องเท่ากันทั้งธาร: ถ้าต่างตามตำแหน่ง ลายจะถูกยืดสะสมจนแตกเป็นเม็ดเมื่อเปิดทิ้งไว้
 // solid: 1 = ผิวดาวทึบ → 0 = แก๊สโปร่ง (ขาดเป็นริ้วตาม noise ที่ไหลไปตามธาร)
 const SKIN_F = `uniform float t, fade; varying float s, k; varying vec2 an; varying vec3 vP, vN, vV;` + NOISE(4) + SS + `
   void main(){
-    float st = fbm(vec3(an * 3.4, s * 2.6 - t * (.35 + k * .9)));
+    float st = fbm(vec3(an * 3.4, s * 2.6 - t * .7));
     float solid = 1. - ss(0., .42, k + (st - .47) * .30 * ss(0., .06, k));`;
 const HIDE_F = SKIN_F + `
     if (solid < .6) discard;
     gl_FragColor = vec4(0.); }`;
 const STAR_F = SKIN_F + `
     float mu = abs(dot(normalize(vN), normalize(vV))), fl = ss(0., .10, k);
-    float n = fbm(vP * 7. + t * .06), g = fbm(vP * 22. - t * .08), sf = fbm(vec3(an * 8., s * 7. - t * (.8 + k * 1.6)));
+    float n = fbm(vP * 7. + t * .06), g = fbm(vP * 22. - t * .08), sf = fbm(vec3(an * 8., s * 7. - t * 1.6));
     vec3 c = mix(vec3(.10, .24, .85), vec3(.50, .66, 1.), pow(mu, .7));                    // ผิวดาว: ขอบน้ำเงินเข้ม
     c *= mix(.82 + .28 * n + .22 * g, .62 + .72 * st, fl); c = c * c * vec3(.60, .61, .68);
     vec3 hot = mix(vec3(.16, .34, 1.), vec3(.70, .80, 1.), ss(.04, .22, k));               // แก๊ส: น้ำเงิน → ขาว → ทอง
@@ -36,13 +37,19 @@ const STAR_F = SKIN_F + `
 // จานหมุนตามเคปเลอร์: ในร้อนขาว นอกแดง; ฝั่งที่หมุนเข้าหาเราสว่างกว่า
 const DISC_V = `varying vec2 q; void main(){ q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 const DISC_F = `uniform float t, fade; uniform vec3 cam; varying vec2 q;` + NOISE(4) + SS + `
+  // ลายจานที่เวลา u: วงในหมุนเร็วกว่าวงนอก (เฉือน) → ใช้ได้แค่ช่วงสั้น ๆ
+  float swirl(float r, float a, float u){
+    float w = a * 2. + 5. * log(r) - u * .5 / pow(r + .12, 1.5), b = a - u * .35 / (r + .1);
+    return fbm(vec3(cos(w) * 2.2, sin(w) * 2.2, r * 13.)) * fbm(vec3(cos(b) * 4., sin(b) * 4., r * 26.));
+  }
   void main(){
     float r = length(q), a = atan(q.y, q.x); if (r < .1 || r > ${HOLE.disc}) discard;
-    float w = a * 2. + 5. * log(r) + t * .5 / pow(r + .12, 1.5), b = a + t * .35 / (r + .1);
-    float n = fbm(vec3(cos(w) * 2.2, sin(w) * 2.2, r * 13.)), g = fbm(vec3(cos(b) * 4., sin(b) * 4., r * 26.));
+    // สองลายเหลื่อมครึ่งรอบ สลับกันจางเข้าออก: หมุนได้ไม่รู้จบโดยลายไม่สะสมการเฉือน
+    float p1 = fract(t / 12.), p2 = fract(t / 12. + .5), m = abs(2. * p1 - 1.);
+    float ng = mix(swirl(r, a, (p1 - .5) * 12.), swirl(r, a + 1.7, (p2 - .5) * 12.), m);
     vec3 c = mix(vec3(.70, .85, 1.), vec3(1., .72, .38), ss(.12, .34, r)); c = mix(c, vec3(1., .26, .07), ss(.32, .75, r));
     float dop = 1. + .55 * dot(vec3(-sin(a), 0., -cos(a)), normalize(cam - vec3(${HOLE.x} + q.x, 0., -q.y)));
-    gl_FragColor = vec4(c * ss(.1, .15, r) * ss(${HOLE.disc}, .5, r) * (.10 + 1.9 * n * g) * dop * dop * (.17 / (r + .08)) * fade, 1.);
+    gl_FragColor = vec4(c * ss(.1, .15, r) * ss(${HOLE.disc}, .5, r) * (.10 + 1.9 * ng) * dop * dop * (.17 / (r + .08)) * fade, 1.);
     #include <colorspace_fragment>
   }`;
 const JET_V = `varying float y; varying vec3 vN, vV; void main(){ y = position.y; vec4 m = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vV = -m.xyz; gl_Position = projectionMatrix * m; }`;

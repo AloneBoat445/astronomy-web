@@ -16,9 +16,10 @@ export { DESTINATIONS };
 // ดาวแคตตาล็อก HYG (โหลดทีหลังตอนเปิดชั้นดาว): id → จุดหมาย; FOUND = ที่มีชื่อเฉพาะ (ค้นหาได้)
 export const CAT = new Map();
 export const FOUND = [];
+const OWN = new Set(STAR_DESTS.map((d) => d.name)); // ดาวที่รวมมาแล้ว (Betelgeuse): ค้นเจอที่เดียว
 export function addCatalog(dests, namedDests = []) {
   for (const d of dests) CAT.set(d.id, d);
-  FOUND.push(...namedDests);
+  FOUND.push(...namedDests.filter((d) => !OWN.has(d.name)));
 }
 
 // ค้นแคตตาล็อก: ชื่อเฉพาะก่อน; พิมพ์ ≥ 3 ตัว = ค้นเลข HIP/Gliese ของทุกดวงด้วย
@@ -27,7 +28,7 @@ export function searchCatalog(q, n = 12) {
   const a = searchDestinations(q, FOUND).slice(0, n);
   if (a.length >= n || norm(q).length < 3) return a;
   const has = new Set(a.map((d) => d.id));
-  return [...a, ...searchDestinations(q, [...CAT.values()]).filter((d) => !has.has(d.id))].slice(0, n);
+  return [...a, ...searchDestinations(q, [...CAT.values()]).filter((d) => !has.has(d.id) && !OWN.has(d.name))].slice(0, n);
 }
 
 // ทำให้ข้อความเทียบกันได้

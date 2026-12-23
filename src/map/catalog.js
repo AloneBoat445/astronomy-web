@@ -121,17 +121,29 @@ export function dedup(stars, systems) {
   const pts = [];
   const ang = (a, b) => (a.x * b.x + a.y * b.y + a.z * b.z) / (Math.hypot(a.x, a.y, a.z) * Math.hypot(b.x, b.y, b.z));
   for (const s of systems ?? []) {
+    if (s.edge) continue; // วาดที่ขอบชั้นดาว (Betelgeuse): ที่จริงอยู่ชั้น Milky Way → ดู asCurated
     for (const a of [s.name, ...(s.aliases ?? [])]) {
       const m = /^HIP\s*(\d+)/i.exec(a ?? "");
       if (m) hips.add(+m[1]);
     }
-    if (s.pos && !s.anchor && !s.edge) pts.push(s.pos);
+    if (s.pos && !s.anchor) pts.push(s.pos);
   }
   return stars.filter((c) => {
     if (c.hip && (hips.has(c.hip) || BAD_HIP.has(c.hip))) return false;
     const tol = Math.max(0.05, 0.005 * c.d);
     return !pts.some((p) => Math.hypot(p.x - c.pos.x, p.y - c.pos.y, p.z - c.pos.z) < tol ||
       (ang(p, c.pos) > SAME_DIR && Math.abs(Math.hypot(p.x, p.y, p.z) / c.d - 1) < 0.25));
+  });
+}
+
+// ดาวไกลที่รวมมาแล้ว (Betelgeuse): ใช้ระยะและที่มาของข้อมูลที่รวมมา ให้สองการ์ดบอกระยะเดียวกัน
+export function asCurated(stars, systems) {
+  const own = new Map((systems ?? []).filter((s) => s.edge).map((s) => [s.name, s]));
+  return stars.map((c) => {
+    const s = own.get(c.name);
+    if (!s) return c;
+    const k = s.distanceLy / c.d;
+    return { ...c, d: s.distanceLy, pos: { x: c.pos.x * k, y: c.pos.y * k, z: c.pos.z * k }, sources: s.sources };
   });
 }
 
@@ -146,7 +158,7 @@ export const isCatId = (id) => /^hyg-\d+$/.test(String(id ?? ""));
 export function catDest(c) {
   return {
     id: catId(c.id), name: c.name, aliases: c.hip ? [`HIP ${c.hip}`] : [], layer: c.d > EDGE_LY ? "galaxy" : "stars", kind: "catalog",
-    type: c.spect ? catType(c.spect) : "Star", facts: [], sources: [HYG_SRC], cat: c,
+    type: c.spect ? catType(c.spect) : "Star", facts: [], sources: [HYG_SRC, ...(c.sources ?? [])], cat: c,
     pos: c.pos, distanceLy: c.d,
   };
 }

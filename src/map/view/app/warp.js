@@ -121,8 +121,8 @@ export function stepWarp(ctx, dt) {
   const total = dist3(w.src ?? kmOf(ctx, w.srcId), kmOf(ctx, w.toId));
   const name = find(w.toId)?.name ?? (w.toId === GALAXY_OV ? "Milky Way" : "Nearby stars");
   ui.setReadout(
-    `${name} · ${formatDistance(total)}`,
-    `${formatIn(total * crossDone(c, w.t), p.layer)} travelled`,
+    total > 0 ? `${name} · ${formatDistance(total)}` : name, // จุดชมที่ดวงอาทิตย์: ไม่มีระยะเดินทางให้บอก
+    total > 0 ? `${formatIn(total * crossDone(c, w.t), p.layer)} travelled` : "",
   );
   if (w.t >= c.duration) arrive(ctx);
 }

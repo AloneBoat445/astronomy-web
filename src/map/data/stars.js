@@ -76,7 +76,7 @@ export const STARS = [
     sources: [BOND, wiki("Sirius", "coordinates")],
   },
   {
-    id: "betelgeuse", name: "Betelgeuse", aliases: ["alf Ori", "Alpha Orionis"], edge: true,
+    id: "betelgeuse", name: "Betelgeuse", aliases: ["alf Ori", "Alpha Orionis", "HIP 27989"], edge: true,
     // ไกลเกินชั้น: วาดที่ขอบชั้นตามทิศจริง ระยะจริง 168 pc (Joyce) = 548 ly
     ra: 88.79294, dec: 7.40706, distanceLy: 548,
     tempK: 3600, radiusSun: 764, massSun: null, spectralType: "M1–M2 Ia–ab",

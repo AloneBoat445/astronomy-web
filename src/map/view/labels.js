@@ -7,9 +7,10 @@ import { el } from "./ui.js";
 export function createLabels(layer, dests, onPick, diag = false, extra = () => null) {
   const parents = new Map(dests.filter((d) => d.kind === "moon" && d.parent).map((d) => [d.id, d.parent]));
   const make = (d) => {
-    const node = el(
+    const cls = `m-label k-${d.kind}`;
+    const node = d.kind === "ring" ? el("span", { class: cls, "aria-hidden": "true" }, d.name) : el( // วงระยะ = ข้อความ กดไม่ได้
       "button",
-      { type: "button", class: `m-label k-${d.kind}${d.you ? " you" : ""}`, tabindex: "-1", "data-id": d.id, onclick: () => onPick(d.id) },
+      { type: "button", class: `${cls}${d.you ? " you" : ""}`, tabindex: "-1", "data-id": d.id, onclick: () => onPick(d.id) },
       d.label ?? d.name,
     );
     layer.append(node);

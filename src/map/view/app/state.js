@@ -69,7 +69,7 @@ export function createState({ reduced, clock, scaleTo }) {
     bhUiOn: false,
     bhLbl: new Map(), // id → { n, w, h }
     lastWhere: 0,
-    catP: null,
+    cats: {}, // แคตตาล็อกต่อชั้น: { state: idle/loading/ok, next = เวลาที่ลองใหม่ได้ }
     // ---- แสดง/ซ่อนชั้น ----
     vis: { solar: true, stars: true, galaxy: true },
     base: { solar: 1, stars: 0, galaxy: 0 }, // ค่าล่าสุดก่อนคูณหลุมดำ
