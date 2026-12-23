@@ -60,11 +60,15 @@ const unknown = (key, label) => ({ key, label, value: "unknown" });
 
 export const ORBIT_NOTE = "Position along the orbit is illustrative.";
 
+export const FAR_NOTE = "Measured by parallax. Beyond about 1,000 light-years the distance can be far off.";
+// การ์ดดาวแคตตาล็อก (ทั้งชั้นดาวใกล้และชั้น Milky Way)
+const catCard = (dest) => ({
+  id: dest.id, name: dest.name, type: dest.type, rows: catRows(dest.cat), facts: [], sources: dest.sources,
+  readMore: null, replay: false, note: dest.cat.d > 1000 ? FAR_NOTE : null,
+});
+
 // การ์ดชั้นดาวใกล้: ระบบดาว / ดาวเคราะห์นอกระบบ / จุดกลับบ้าน
 function starCard(dest) {
-  if (dest.kind === "catalog") {
-    return { id: dest.id, name: dest.name, type: dest.type, rows: catRows(dest.cat), facts: [], sources: dest.sources, readMore: null, replay: false, note: null };
-  }
   const s = dest.system;
   const rows = [];
   let note = null;
@@ -111,7 +115,9 @@ export const ARM_NOTE = "The Sun's position is real; the spiral arms are an illu
 
 // การ์ดชั้น Milky Way: ระยะจากดวงอาทิตย์ (ปีแสง, kpc ของเปเปอร์เป็นหมายเหตุ)
 function galaxyCard(dest) {
-  const row = dest.here
+  const row = dest.kind === "region"
+    ? { key: "dist", label: "Distance from the Sun", value: "100 to 3,000 light-years" }
+    : dest.here
     ? { key: "dist", label: "Distance from the Sun", value: "The Sun lies inside it", note: `marker drawn ${nf(dest.distanceLy)} light-years along the arm` }
     : { key: "dist", label: "Distance from the Sun", value: ly(dest.distanceLy),
         ...(isNum(dest.kpc) ? { note: `${dest.kpc.toLocaleString("en-US", { maximumFractionDigits: 3 })} kpc` } : {}) };
@@ -145,6 +151,7 @@ function noteFor(dest, trueScale) {
 
 // trueScale = โหมดสเกลจริง (ข้อความดวงจันทร์ต้องตรงกับที่วาด)
 export function cardInfo(dest, date, sbdb = null, trueScale = false) {
+  if (dest.kind === "catalog") return catCard(dest);
   if (dest.layer === "stars") return starCard(dest);
   if (dest.layer === "galaxy") return galaxyCard(dest);
   const rows = [distRow(dest, date)];

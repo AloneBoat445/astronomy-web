@@ -254,10 +254,10 @@ describe("listGroups", () => {
       }
     });
   });
-  it("lists the seven Milky Way destinations in data order, by layer not kind", () => {
+  it("lists the Milky Way destinations in data order, by layer not kind", () => {
     const n = g[8].items;
     expect(n.map((i) => i.id)).toEqual(galaxyDestinations().map((d) => d.id));
-    expect(n.map((i) => i.id)).toEqual(["sgr-a-star", "orion-arm", "carina-nebula", "orion-nebula", "omega-centauri", "lmc", "smc"]);
+    expect(n.map((i) => i.id)).toEqual(["bright-stars", "sgr-a-star", "orion-arm", "carina-nebula", "orion-nebula", "pillars-of-creation", "crab-nebula", "ring-nebula", "pleiades", "cygnus-x-1", "omega-centauri", "lmc", "smc"]);
     expect(n.every((i) => i.sub === false)).toBe(true);
     // จุดหมาย galaxy ไม่หลุดไปอยู่กลุ่มอื่น
     const rest = g.slice(0, 8).flatMap((x) => x.items.map((i) => i.id));

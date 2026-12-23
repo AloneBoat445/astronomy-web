@@ -39,4 +39,16 @@ export function galaxyDestinations(list = GALAXY) {
   });
 }
 
+// วงบอกระยะจากดวงอาทิตย์ในระนาบดาราจักร (ปีแสง) + ที่วางป้ายของแต่ละวง
+export const RINGS = [500, 1000, 2000, 5000];
+export const ringId = (r) => `ring-${r}`;
+export const ringPoint = (r, l) => galToXyz(l, 0, r);
+export const RING_LABELS = RINGS.map((r) => ({ id: ringId(r), name: `${r.toLocaleString("en-US")} ly`, kind: "ring", layer: "galaxy", pos: ringPoint(r, 330) }));
+
+// ดาวสว่าง/วงระยะจางตามระยะกล้องถึงดวงอาทิตย์: ใกล้ = เต็ม, เห็นทั้งดาราจักร = หายหมด
+export const farFade = (d) => 1 - Math.min(1, Math.max(0, (d - 9000) / 17000));
+
+// หมอก/ฝุ่นของแขน (ก้อนกว้างหลายพันปีแสง) จางเมื่อซูมใกล้: อยู่ในดิสก์แล้วไม่เป็นม่านขุ่นเต็มจอ
+export const veil = (zoom) => 0.06 + 0.94 * Math.min(1, Math.max(0, (zoom - 1500) / 28500));
+
 export { GALAXY };

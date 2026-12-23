@@ -6,6 +6,11 @@ export const PC_LY = 3.261563777; // 1 พาร์เซก = ปีแสง
 export const HYG_SRC = { label: "HYG Database v4.2 (CC BY-SA 4.0), astronexus", url: "https://codeberg.org/astronexus/hyg" };
 export const HYG_LABEL = "HYG Database v4.2 (CC BY-SA 4.0)";
 export const CAT_URL = "/data/hyg-stars.json";
+export const FAR_URL = "/data/hyg-bright.json"; // ดาวสว่างนอกชั้นดาวใกล้ (วาดในชั้น Milky Way)
+export const FAR_LY = 3000; // ไกลสุดของชุดดาวสว่าง
+export const FAR_MAG = 5; // จางสุด (เห็นด้วยตาเปล่า)
+// สมาชิกดาวลูกไก่ (HIP): วาดในกระจุกที่ระยะ VLBI แล้ว ไม่วาดซ้ำที่ระยะเดิมของแคตตาล็อก
+const PLEIADES_HIP = new Set([17702, 17847, 17499, 17573, 17608, 17531, 17851, 17489, 17579]);
 export const FIELDS = ["id", "x", "y", "z", "mag", "ci", "name", "hip", "spect", "con"];
 
 // ตัวย่อกลุ่มดาว IAU → ชื่อเต็ม (88 กลุ่ม)
@@ -62,16 +67,25 @@ export function pickRows(rows, edgeLy = EDGE_LY) {
   return out.sort((a, b) => a.d - b.d);
 }
 
+// ดาวสว่างไกลกว่าขอบชั้นดาวใกล้: EDGE_LY < d ≤ 3,000 ly และสว่างกว่า mag 5
+export function pickFar(rows) {
+  return pickRows(rows, FAR_LY).filter((s) => s.d > EDGE_LY && s.mag != null && s.mag <= FAR_MAG && !PLEIADES_HIP.has(s.hip));
+}
+
+// ความสว่างแท้ (absolute magnitude) → ขนาดจุด px: ดาวที่สว่างจริงใหญ่กว่า ไม่ว่าอยู่ไกลแค่ไหน
+export const absMag = (mag, dLy) => mag - 5 * Math.log10(dLy / PC_LY / 10);
+export const farSize = (mag, dLy) => Math.min(22, Math.max(2.6, 5.2 - 1.75 * absMag(mag, dLy)));
+
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
 
 // ดาว → ไฟล์ข้อมูลกะทัดรัด (ตำแหน่ง ly ปัด 0.001, ตารางชื่อแยก)
-export function packCatalog(stars) {
+export function packCatalog(stars, subset = "subset within 100 ly") {
   const names = [], at = new Map();
   const ni = (n) => (at.has(n) ? at.get(n) : (at.set(n, names.length), names.push(n), names.length - 1));
   return {
     source: "HYG Database v4.2 by astronexus — https://codeberg.org/astronexus/hyg",
-    license: "CC BY-SA 4.0 — https://creativecommons.org/licenses/by-sa/4.0/ (this file only; derived from HYG v4.2: subset within 100 ly, converted to light-years in the map's ecliptic frame)",
+    license: "CC BY-SA 4.0 — https://creativecommons.org/licenses/by-sa/4.0/ (this file only; derived from HYG v4.2: SUBSET, converted to light-years in the map's ecliptic frame)".replace("SUBSET", subset),
     fields: FIELDS,
     names,
     named: stars.filter((s) => s.proper).map((s) => s.id), // ดาวที่มีชื่อเฉพาะ (ค้นหาได้)
@@ -107,17 +121,29 @@ export function dedup(stars, systems) {
   const pts = [];
   const ang = (a, b) => (a.x * b.x + a.y * b.y + a.z * b.z) / (Math.hypot(a.x, a.y, a.z) * Math.hypot(b.x, b.y, b.z));
   for (const s of systems ?? []) {
+    if (s.edge) continue; // วาดที่ขอบชั้นดาว (Betelgeuse): ที่จริงอยู่ชั้น Milky Way → ดู asCurated
     for (const a of [s.name, ...(s.aliases ?? [])]) {
       const m = /^HIP\s*(\d+)/i.exec(a ?? "");
       if (m) hips.add(+m[1]);
     }
-    if (s.pos && !s.anchor && !s.edge) pts.push(s.pos);
+    if (s.pos && !s.anchor) pts.push(s.pos);
   }
   return stars.filter((c) => {
     if (c.hip && (hips.has(c.hip) || BAD_HIP.has(c.hip))) return false;
     const tol = Math.max(0.05, 0.005 * c.d);
     return !pts.some((p) => Math.hypot(p.x - c.pos.x, p.y - c.pos.y, p.z - c.pos.z) < tol ||
       (ang(p, c.pos) > SAME_DIR && Math.abs(Math.hypot(p.x, p.y, p.z) / c.d - 1) < 0.25));
+  });
+}
+
+// ดาวไกลที่รวมมาแล้ว (Betelgeuse): ใช้ระยะและที่มาของข้อมูลที่รวมมา ให้สองการ์ดบอกระยะเดียวกัน
+export function asCurated(stars, systems) {
+  const own = new Map((systems ?? []).filter((s) => s.edge).map((s) => [s.name, s]));
+  return stars.map((c) => {
+    const s = own.get(c.name);
+    if (!s) return c;
+    const k = s.distanceLy / c.d;
+    return { ...c, d: s.distanceLy, pos: { x: c.pos.x * k, y: c.pos.y * k, z: c.pos.z * k }, sources: s.sources };
   });
 }
 
@@ -128,11 +154,11 @@ export const catType = (sp) =>
 export const catId = (id) => `hyg-${id}`;
 export const isCatId = (id) => /^hyg-\d+$/.test(String(id ?? ""));
 
-// ดาว → จุดหมาย (ชั้น stars)
+// ดาว → จุดหมาย (ชั้น stars; ไกลกว่าขอบชั้น = ชั้น galaxy)
 export function catDest(c) {
   return {
-    id: catId(c.id), name: c.name, aliases: c.hip ? [`HIP ${c.hip}`] : [], layer: "stars", kind: "catalog",
-    type: c.spect ? catType(c.spect) : "Star", facts: [], sources: [HYG_SRC], cat: c,
+    id: catId(c.id), name: c.name, aliases: c.hip ? [`HIP ${c.hip}`] : [], layer: c.d > EDGE_LY ? "galaxy" : "stars", kind: "catalog",
+    type: c.spect ? catType(c.spect) : "Star", facts: [], sources: [HYG_SRC, ...(c.sources ?? [])], cat: c,
     pos: c.pos, distanceLy: c.d,
   };
 }

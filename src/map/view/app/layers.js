@@ -5,7 +5,7 @@ import { LS } from "./state.js";
 
 // ---- แสดง/ซ่อนชั้น ----
 export function setVis(ctx, L, on) {
-  if (on && L === "stars") loadCat(ctx);
+  if (on && L !== "solar") loadCat(ctx);
   if (ctx.vis[L] === on) return;
   ctx.vis[L] = on;
   ctx.scs[L].setVisible(on);
@@ -32,7 +32,7 @@ export function setLayer(ctx, L) {
     cvs[o].style.pointerEvents = "none";
   }
   cvs[L].style.pointerEvents = "";
-  if (L === "stars") loadCat(ctx);
+  if (L !== "solar") loadCat(ctx);
   ctx.layer = L;
   ctx.ui.setLayer(L);
 }

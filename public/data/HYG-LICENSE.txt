@@ -1,17 +1,19 @@
-hyg-stars.json — star data derived from the HYG Database v4.2
+hyg-stars.json and hyg-bright.json — star data derived from the HYG Database v4.2
 
 Source:  HYG Database v4.2 by astronexus (David Nash)
          https://codeberg.org/astronexus/hyg
 Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
          https://creativecommons.org/licenses/by-sa/4.0/
 
-Changes made: only stars closer than 100 light-years were kept (the Sun and
-entries with distance >= 100000 pc removed); distances converted from parsecs to
+Changes made: hyg-stars.json keeps only stars closer than 100 light-years;
+hyg-bright.json keeps only stars from 100 to 3,000 light-years of apparent
+magnitude 5 or brighter, without nine bright members of the Pleiades (the Sun
+and entries with distance >= 100000 pc are removed from both); distances converted from parsecs to
 light-years; positions rotated from equatorial to ecliptic coordinates; only
 id, HIP number, position, apparent magnitude, colour index, a display name,
 spectral type and constellation were kept. Built by tools/catalog/build-stars.mjs.
 
-This data file (public/data/hyg-stars.json) is licensed under CC BY-SA 4.0,
+These data files (public/data/hyg-stars.json, public/data/hyg-bright.json) are licensed under CC BY-SA 4.0,
 separately from the rest of the Astronomy Web site, whose code and content are
-not covered by this licence. If you reuse or adapt this file, you must give
+not covered by this licence. If you reuse or adapt these files, you must give
 credit to the HYG Database and share your changes under the same licence.

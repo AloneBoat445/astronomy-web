@@ -36,10 +36,11 @@ describe("galaxy destinations", () => {
   const D = galaxyDestinations();
   const byId = Object.fromEntries(D.map((x) => [x.id, x]));
 
-  it("has the seven destinations at their distances", () => {
+  it("has every destination at its distance", () => {
     const d = Object.fromEntries(D.map((x) => [x.id, x.distanceLy]));
-    expect(d).toMatchObject({ "sgr-a-star": 26700, "carina-nebula": 7700, "omega-centauri": 17700, "orion-nebula": 1350, lmc: 162000, smc: 204000 });
-    expect(D.map((x) => x.id).sort()).toEqual(["carina-nebula", "lmc", "omega-centauri", "orion-arm", "orion-nebula", "sgr-a-star", "smc"]);
+    expect(d).toMatchObject({ "sgr-a-star": 26700, "carina-nebula": 7700, "omega-centauri": 17700, "orion-nebula": 1350, lmc: 162000, smc: 204000,
+      "pillars-of-creation": 5560, "crab-nebula": 6200, "ring-nebula": 2580, pleiades: 444, "cygnus-x-1": 7240, "bright-stars": 0 });
+    expect(D.map((x) => x.id).sort()).toEqual(["bright-stars", "sgr-a-star", "orion-arm", "carina-nebula", "orion-nebula", "pillars-of-creation", "crab-nebula", "ring-nebula", "pleiades", "cygnus-x-1", "omega-centauri", "lmc", "smc"].sort());
   });
   it("every destination has the galaxy shape", () => {
     for (const x of D) {

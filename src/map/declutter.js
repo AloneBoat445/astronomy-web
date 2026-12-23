@@ -3,7 +3,7 @@
 // ในกลุ่มเดียวกัน: ดาวที่สว่างบนฟ้าเรากว่าได้ก่อน (ฟลักซ์ ∝ R²T⁴/d² จากค่าจริงในข้อมูล)
 import { STARS } from "./data/stars.js";
 
-const PRI = { star: 0, planet: 1, moon: 2, dwarf: 2.4, asteroid: 2.5, comet: 2.6, visitor: 3 };
+const PRI = { star: 0, planet: 1, moon: 2, dwarf: 2.4, asteroid: 2.5, comet: 2.6, visitor: 3, ring: 12 };
 const NAMED = new Set(STARS.map((s) => s.id));
 
 // ความสว่างเทียบดวงอาทิตย์ที่ 1 ปีแสง (ไม่รู้ค่า = 0)
@@ -25,7 +25,9 @@ function starPri(d) {
 
 // รับ kind (ข้อความ) หรือจุดหมายทั้งก้อน
 export const labelPriority = (k) =>
-  typeof k === "string" ? PRI[k] ?? 9 : k?.layer === "stars" ? starPri(k) : PRI[k?.kind] ?? 9;
+  typeof k === "string" ? PRI[k] ?? 9
+    : k?.layer === "galaxy" && k.kind === "catalog" ? 10 + 0.01 * (k.cat?.mag ?? 20) // ดาวสว่าง: หลังวัตถุของชั้น Milky Way
+    : k?.layer === "stars" ? starPri(k) : PRI[k?.kind] ?? 9;
 
 const PAD = 2; // px เผื่อระหว่างป้าย
 const hit = (a, b) =>
