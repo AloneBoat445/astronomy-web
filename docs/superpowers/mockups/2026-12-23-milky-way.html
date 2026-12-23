@@ -152,12 +152,34 @@ const make = {
   cygnus() { const v = view({ from: V(.9, 1.5, 4.4).multiplyScalar(innerWidth < innerHeight ? 1.7 : 1), min: .7, max: 16, bloom: .55, target: V(-.45, 0, 0), spin: .4 }); sky(v.scene, 60);
     const S = V(-1.9, 0, 0), B = V(.75, 0, 0), time = { value: 0 }; v.time = time;
     const NO = HEAD.replace("uniform float t; varying vec3 vW;", "");
-    const star = new THREE.Mesh(new THREE.SphereGeometry(1.05, 96, 64), new THREE.ShaderMaterial({ uniforms: { t: time },
-      vertexShader: `varying vec3 vP, vN, vV; void main(){ vP = normalize(position); vec3 q = position; q.x += .34*pow(max(vP.x,0.),5.); vec4 m = modelViewMatrix*vec4(q,1.); vN = normalMatrix*normal; vV = -m.xyz; gl_Position = projectionMatrix*m; }`,
-      fragmentShader: `uniform float t; varying vec3 vP, vN, vV;` + NO + `void main(){ float mu = max(dot(normalize(vN),normalize(vV)),0.), n = fbm(vP*7.+t*.06), k = fbm(vP*22.-t*.08);
-        vec3 c = mix(vec3(.10,.24,.85), vec3(.50,.66,1.), pow(mu,.7)); c *= .82+.28*n+.22*k; c += vec3(.03,.06,.12)*pow(1.-mu,3.); gl_FragColor = vec4(c*c*vec3(.60,.61,.68),1.);
+    // ดาว + ธารแก๊ส = ผิวชิ้นเดียว: กลม → คอดเป็นกรวย → วนรอบหลุมดำจนถึงขอบใน
+    const R = 1.05, X1 = .35, X2 = 1.62, line = [], N1 = 90, N2 = 210;
+    const herm = (u) => { const y = Math.sqrt(R * R - X1 * X1), m0 = -X1 / y * (X2 - X1), m1 = -.06 * (X2 - X1), a = u * u, b = a * u; return (2 * b - 3 * a + 1) * y + (b - 2 * a + u) * m0 + (3 * a - 2 * b) * .15 + (b - a) * m1; };
+    for (let i = 0; i <= N1; i++) { const k = i / N1, x = k < .5 ? -R * Math.cos(k * 2 * Math.acos(-X1 / R)) : X1 + (X2 - X1) * (k - .5) * 2; line.push([V(S.x + x, 0, 0), k < .5 ? Math.sqrt(Math.max(0, R * R - x * x)) : herm((k - .5) * 2), 1]); }
+    { const far = B.x - S.x - X2; // วนเข้า: มุมเริ่มหันหาดาว รัศมีหดลงเรื่อย ๆ
+      for (let i = 1; i <= N2; i++) { const k = i / N2, turn = 8.6 * k ** 1.35, a = Math.PI + turn, ro = far * Math.exp(-2.35 * k) * (1 - .12 * Math.sin(Math.min(turn, Math.PI))) ; line.push([V(B.x + Math.cos(a) * ro, 0, -Math.sin(a) * ro), .15 * (1 - k) ** .7, 1 - .72 * Math.min(1, k * 2.4)]); } }
+    for (let pass = 0; pass < 4; pass++) { const o = line.map((l) => l[0].clone()), ro = line.map((l) => l[1]); // เกลี่ยเส้นกลางให้โค้งต่อเนื่อง ไม่มีข้อพับที่คอดาว
+      for (let i = 60; i < line.length - 1; i++) { const w = Math.min(15, i - 59, line.length - 1 - i), c = V(0, 0, 0); let q = 0; for (let d = -w; d <= w; d++) { c.add(o[i + d]); q += ro[i + d]; } line[i][1] = q / (2 * w + 1); line[i][0].copy(c.divideScalar(2 * w + 1)); } }
+    const M = 72, pos = [], aS = [], aT = [], aA = [], idx = []; let len = 0; const LEN = [];
+    line.forEach(([c, r, f], i) => { if (i) len += c.distanceTo(line[i - 1][0]); LEN.push(len); const d = line[Math.min(i + 1, line.length - 1)][0].clone().sub(line[Math.max(i - 1, 0)][0]).normalize(), nx = -d.z, nz = d.x;
+      for (let m = 0; m < M; m++) { const a = m / M * 6.28319, q = Math.cos(a) * r, y = Math.sin(a) * r * f; pos.push(c.x + nx * q, y, c.z + nz * q); aS.push(len); aA.push(Math.cos(a), Math.sin(a)); if (i) idx.push((i - 1) * M + m, i * M + m, (i - 1) * M + (m + 1) % M, i * M + m, i * M + (m + 1) % M, (i - 1) * M + (m + 1) % M); } });
+    const L1 = R + .62; for (const l of aS) aT.push(Math.max(0, (l - L1) / (len - L1)));
+    const sg = new THREE.BufferGeometry(); sg.setIndex(idx); sg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); sg.setAttribute("aS", new THREE.Float32BufferAttribute(aS, 1)); sg.setAttribute("aT", new THREE.Float32BufferAttribute(aT, 1)); sg.setAttribute("aA", new THREE.Float32BufferAttribute(aA, 2)); sg.computeVertexNormals();
+    const skin = (solid) => new THREE.ShaderMaterial({ uniforms: { t: time }, side: THREE.FrontSide, transparent: !solid, depthWrite: solid, colorWrite: !solid, blending: solid ? THREE.NoBlending : THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: `attribute float aS, aT; attribute vec2 aA; varying float s, k; varying vec2 an; varying vec3 vP, vN, vV; void main(){ s = aS; k = aT; an = aA; vP = position - vec3(-1.9,0.,0.); vec4 m = modelViewMatrix*vec4(position,1.); vN = normalMatrix*normal; vV = -m.xyz; gl_Position = projectionMatrix*m; }`,
+      fragmentShader: `uniform float t; varying float s, k; varying vec2 an; varying vec3 vP, vN, vV;` + NO + `void main(){ float mu = abs(dot(normalize(vN),normalize(vV)));
+        float fl = smoothstep(0.,.10,k), n = fbm(vP*7.+t*.06), g = fbm(vP*22.-t*.08);
+        float st = fbm(vec3(an*3.4, s*2.6 - t*(.35+k*.9))), sf = fbm(vec3(an*8., s*7. - t*(.8+k*1.6)));     // ริ้วที่ไหลไปตามธาร
+        float solid = 1.-smoothstep(.0,.42, k + (st-.47)*.30*smoothstep(0.,.06,k));                                            // เนื้อดาวค่อย ๆ ขาดเป็นริ้ว
+        ` + (solid ? "if (solid < .6) discard; gl_FragColor = vec4(0.); }" : `
+        vec3 c = mix(vec3(.10,.24,.85), vec3(.50,.66,1.), pow(mu,.7)); c *= mix(.82+.28*n+.22*g, .62+.72*st, fl); c = c*c*vec3(.60,.61,.68);
+        vec3 hot = mix(vec3(.16,.34,1.), vec3(.70,.80,1.), smoothstep(.04,.22,k)); hot = mix(hot, vec3(1.,.66,.30), smoothstep(.22,.50,k)); hot = mix(hot, vec3(1.,.86,.62), smoothstep(.70,1.,k));
+        float soft = pow(mu,1.3), wisp = pow(max(st*1.5-.32,0.),2.)*(.35+1.5*sf*sf*1.6);                          // ขอบนุ่มเหมือนแก๊ส
+        vec3 gas = hot*wisp*soft*(.85+.2*k)*smoothstep(1.,.93,k);
+        gl_FragColor = vec4(c*solid + gas*smoothstep(0.,.25,k)*(1.-solid*.6), solid);
         #include <colorspace_fragment>
-      }` })); star.position.copy(S); v.scene.add(star, sprite(0x5f8dff, 5.2, S, .5));
+      }`) });
+    const hide = new THREE.Mesh(sg, skin(true)), star = new THREE.Mesh(sg, skin(false)); hide.renderOrder = -1; star.renderOrder = 5; v.scene.add(hide, star, sprite(0x5f8dff, 5.2, S, .5));
     const disc = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.ShaderMaterial({ uniforms: { t: time }, side: THREE.DoubleSide, ...add,
       vertexShader: `varying vec2 q; varying vec3 vW; void main(){ q = position.xy; vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `uniform float t; varying vec2 q; varying vec3 vW;` + NO + `void main(){ float r = length(q), a = atan(q.y,q.x); if (r<.1||r>.84) discard;
@@ -169,16 +191,20 @@ const make = {
       }` })); disc.rotation.x = -Math.PI / 2; disc.position.copy(B); disc.renderOrder = 3; v.scene.add(disc);
     const bh = new THREE.Mesh(new THREE.SphereGeometry(.082, 48, 32), new THREE.MeshBasicMaterial({ color: 0 })); bh.position.copy(B); bh.renderOrder = 2;
     const ph = new THREE.Mesh(new THREE.RingGeometry(.084, .096, 96), new THREE.MeshBasicMaterial({ color: 0x9a7a58, side: THREE.DoubleSide, ...add })); ph.position.copy(B); ph.renderOrder = 4; v.scene.add(bh, ph);
-    // ธารแก๊สจากดาวไหลเข้าขอบจาน
-    const cv = new THREE.CatmullRomCurve3([V(-.56, 0, 0), V(-.3, 0, .03), V(-.02, 0, .17), V(.25, 0, .42), V(.62, 0, .66), V(1.05, 0, .55), V(1.32, 0, .15)]), n = 2600, P = new Float32Array(n * 3), C = [], q = [];
-    for (let i = 0; i < n; i++) { const b = .10 + rnd() * .2; C.push(b, b * .72, b * .62); q.push([rnd(), (rnd() + rnd() + rnd() - 1.5) * .09, (rnd() + rnd() + rnd() - 1.5) * .06]); }
-    const st = points(P, C, .055, { sizeAttenuation: true }); st.renderOrder = 3; v.scene.add(st);
+    // ละอองพลังงานรอบธาร: เริ่มที่คอดาว สีน้ำเงิน → ขาว → ทอง
+    const i0 = line.findIndex((_, i) => aT[i * M] > .03), n = 2600, P = new Float32Array(n * 3), K = new Float32Array(n * 3), q = [];
+    for (let i = 0; i < n; i++) q.push([rnd(), (rnd() + rnd() + rnd() - 1.5) * 1.5, (rnd() + rnd() + rnd() - 1.5) * 1.1, .04 + rnd() ** 3 * .3]);
+    const st = points(P, K, .032, { sizeAttenuation: true }); st.renderOrder = 6; v.scene.add(st);
+    const c1 = new THREE.Color(0x5f8dff), c2 = new THREE.Color(0xe6eeff), c3 = new THREE.Color(0xffa85c), cc = new THREE.Color();
     for (const s of [1, -1]) { const j = new THREE.Mesh(new THREE.CylinderGeometry(s > 0 ? .13 : .015, s > 0 ? .015 : .13, 1.9, 40, 1, true), new THREE.ShaderMaterial({ side: THREE.DoubleSide, ...add,
       vertexShader: `varying float y; varying vec3 vN, vV; void main(){ y = position.y; vec4 m = modelViewMatrix*vec4(position,1.); vN = normalMatrix*normal; vV = -m.xyz; gl_Position = projectionMatrix*m; }`,
       fragmentShader: `varying float y; varying vec3 vN, vV; void main(){ float k = ${s > 0 ? "" : "-"}y/1.9+.5, m = abs(dot(normalize(vN),normalize(vV))); gl_FragColor = vec4(vec3(.22,.42,1.)*pow(1.-k,1.6)*m*m*.55,1.); }` })); j.position.copy(B).add(V(0, s * .97, 0)); j.renderOrder = 3; v.scene.add(j); }
     v.tick = (t) => { time.value = t; ph.quaternion.copy(v.cam.quaternion);
-      for (let i = 0; i < n; i++) { const [k, a, b] = q[i], u = (k + t * .035) % 1, p = cv.getPoint(u), w = .45 + 1.1 * (1 - u); P[3 * i] = p.x + a * w; P[3 * i + 1] = b * w; P[3 * i + 2] = p.z + a * w; } st.geometry.attributes.position.array.set(P); st.geometry.attributes.position.needsUpdate = true; };
-    v.labels.push([V(-1.9, 1.05, 0), "Blue supergiant star", "s"], [V(.85, 0, 0), "Cygnus X-1", "o"]); return v; },
+      const pa = st.geometry.attributes.position, ca = st.geometry.attributes.color;
+      for (let i = 0; i < n; i++) { const [k, a, b, w] = q[i], u = (k + t * .045) % 1, f = i0 + u * (line.length - 1 - i0), m = Math.floor(f), A = line[m], Z = line[Math.min(m + 1, line.length - 1)], h = f - m, dx = Z[0].x - A[0].x, dz = Z[0].z - A[0].z, l = Math.hypot(dx, dz) || 1, r = A[1] + .02;
+        pa.setXYZ(i, A[0].x + dx * h - dz / l * a * r, b * r * A[2], A[0].z + dz * h + dx / l * a * r); cc.copy(u < .3 ? c1 : c2).lerp(u < .3 ? c2 : c3, u < .3 ? u / .3 : Math.min(1, (u - .3) / .3)); const o = w * Math.min(1, u * 9) * Math.min(1, (1 - u) * 6); ca.setXYZ(i, cc.r * o, cc.g * o, cc.b * o); }
+      pa.needsUpdate = ca.needsUpdate = true; };
+    v.labels.push([V(-1.9, 1.05, 0), "Blue supergiant star", "s"], [V(.8, -.42, 0), "Cygnus X-1", "o"]); return v; },
   stars() { const v = view({ from: V(-700, 1050, 2100), near: 1, far: 120000, min: 60, max: 14000, spin: .25, bloom: .4 }), W = (x, y, z) => V(x, z, -y);
     // พื้นหลัง: หมอกดาวจาง ๆ ของแขนดาราจักร
     { const P = [], C = []; for (let i = 0; i < 16000; i++) { const r = Math.sqrt(rnd()) * 11000, a = rnd() * 6.283, x = Math.cos(a) * r, y = Math.sin(a) * r, arm = .25 + .75 * (.5 + .5 * Math.cos((x * .92 + y * .39) / 850)) ** 2, b = (.05 + rnd() ** 3 * .22) * arm; P.push(x, (rnd() + rnd() + rnd() - 1.5) * 330, y); C.push(b, b * .93, b * (.95 + rnd() * .3)); } v.scene.add(points(P, C, 2)); }
@@ -205,7 +231,7 @@ const INFO = {
   crab: ["Crab Nebula", "เนบิวลาปู", "ซากดาวระเบิดที่คนเห็นในปี 1054 เส้นใยแก๊สห่อแสงสีน้ำเงินจากพัลซาร์ตรงกลาง ไกลราว 6,500 ปีแสง"],
   ring: ["Ring Nebula", "เนบิวลาวงแหวน", "แก๊สที่ดาวคล้ายดวงอาทิตย์ปล่อยออกมาตอนใกล้ตาย ลองหมุนดูด้านข้าง จะเห็นว่าเป็นทรงถัง ไกลราว 2,600 ปีแสง"],
   pleiades: ["Pleiades", "กระจุกดาวลูกไก่", "ดาวหลัก 9 ดวงวางตามตำแหน่งจริงบนฟ้า หมอกฝุ่นสะท้อนแสงดาวเป็นสีน้ำเงิน ไกลราว 444 ปีแสง"],
-  cygnus: ["Cygnus X-1", "หลุมดำซิกนัส เอกซ์-1", "หลุมดำดูดแก๊สจากดาวยักษ์สีน้ำเงิน ขนาดดาวกับระยะห่างใกล้เคียงสัดส่วนจริง แต่หลุมดำกับจานขยายให้มองเห็น"],
+  cygnus: ["Cygnus X-1", "หลุมดำซิกนัส เอกซ์-1", "ผิวดาวยักษ์สีน้ำเงินถูกดึงจนยืด แล้วสลายเป็นแสงร้อนวนเข้าหลุมดำ การยืดของดาว หลุมดำ และจาน วาดเกินจริงให้มองเห็น"],
 };
 
 // ---------- วาด ----------
