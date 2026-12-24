@@ -15,6 +15,7 @@ export function createCloudPass(renderer, scene, camera) {
     }`,
     transparent: true, depthWrite: false, depthTest: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, // เหมือนเมฆวาดตรง
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
   });
   const geo = new THREE.PlaneGeometry(2, 2);
   const quad = new THREE.Mesh(geo, mat);
@@ -31,6 +32,8 @@ export function createCloudPass(renderer, scene, camera) {
     for (const c of clouds) {
       const on = c.big && c.mesh.parent.visible;
       c.mesh.layers.set(on ? LAYER : 0);
+      // แผ่นแยก: ช่อง a เก็บความใสสะสม (a × T); วาดตรง: ไม่แตะ a
+      c.mesh.material.blendDstAlpha = on ? THREE.SrcAlphaFactor : THREE.OneFactor;
       any ||= on;
     }
     if (!any) return;

@@ -147,7 +147,8 @@ export function createNebula(id, at, k, view) {
   const mat = new THREE.ShaderMaterial({
     uniforms: u, vertexShader: VERT, fragmentShader: frag(k.kind), side: THREE.BackSide,
     transparent: true, depthWrite: false, depthTest: false,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, // ไม่แตะความทึบของ canvas
   });
   const geo = new THREE.SphereGeometry(1.03, 32, 16); // ใหญ่กว่าทรงกลม ray นิดหน่อย (ผิวหลายเหลี่ยมไม่ตัดขอบ)
   const mesh = new THREE.Mesh(geo, mat);
