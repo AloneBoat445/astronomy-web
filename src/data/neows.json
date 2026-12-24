@@ -1,17 +1,17 @@
 [
   {
+    "name": "5693 (1993 EA)",
+    "diameterMax": 2618.4240349208,
+    "missKm": 7939188.102565076,
+    "hazardous": true,
+    "date": "2026-12-30"
+  },
+  {
     "name": "(2019 YZ3)",
     "diameterMax": 334.2258056097,
     "missKm": 8786965.559844976,
     "hazardous": true,
     "date": "2026-12-25"
-  },
-  {
-    "name": "(2003 YR1)",
-    "diameterMax": 215.7943048444,
-    "missKm": 14178409.320268735,
-    "hazardous": false,
-    "date": "2026-12-23"
   },
   {
     "name": "33342 (1998 WT24)",
