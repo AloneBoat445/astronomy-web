@@ -7,18 +7,11 @@
     "date": "2026-12-30"
   },
   {
-    "name": "(2019 YZ3)",
-    "diameterMax": 334.2258056097,
-    "missKm": 8786965.559844976,
-    "hazardous": true,
-    "date": "2026-12-25"
-  },
-  {
-    "name": "(2016 AG9)",
-    "diameterMax": 123.6061213242,
-    "missKm": 16418501.528813628,
+    "name": "(2008 BX2)",
+    "diameterMax": 113.2504610618,
+    "missKm": 16596667.460776687,
     "hazardous": false,
-    "date": "2026-12-25"
+    "date": "2027-01-01"
   },
   {
     "name": "(2020 AF2)",
@@ -54,5 +47,12 @@
     "missKm": 25486311.88234251,
     "hazardous": false,
     "date": "2026-12-28"
+  },
+  {
+    "name": "(2004 XO29)",
+    "diameterMax": 380.2243960879,
+    "missKm": 28424826.804625627,
+    "hazardous": false,
+    "date": "2027-01-01"
   }
 ]
