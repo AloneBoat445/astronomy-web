@@ -25,12 +25,12 @@ const bakeFrag = (k) => `varying vec2 q;
     float a = atan(p.y, p.x), ph = ${f(k.arms)}*a - ${f(k.pitch * k.arms)}*log(r+.04), ed = 1.-smoothstep(.62,1.,r);
     vec3 w = vec3(p.x, 0., p.y) + ${f(k.seed)};
     float n = fbm(w*5.), f = fbm(w*17.+n*2.);
-    float arm = pow(.5+.5*cos(ph + (n-.47)*5.), 2.2), ri = ${f(k.ring)}*exp(-pow((r-${f(k.ringR)})/.085,2.));
+    float arm = pow(max(.5+.5*cos(ph + (n-.47)*5.),0.), 2.2), rg = (r-${f(k.ringR)})/.085, ri = ${f(k.ring)}*exp(-rg*rg);
     float disk = exp(-r*3.1), inn = smoothstep(.06,.22,r);
     float young = (arm*.9 + ri*.9 + .06)*inn*ed*(.18+disk)*pow(f*1.75,3.);
     float hii = smoothstep(.70,.80,fbm(w*30.+7.))*(arm+ri)*inn*ed;
     float old = disk*ed*(.55+.5*n);
-    float ln = pow(.5+.5*cos(ph + 1.15 + (n-.47)*6.), 3.);
+    float ln = pow(max(.5+.5*cos(ph + 1.15 + (n-.47)*6.),0.), 3.);
     float du = (ln*1.2 + ri*.7 + .15)*smoothstep(.04,.13,r)*(1.-smoothstep(.6,.95,r))*pow(f*1.8,2.6);
     gl_FragColor = vec4(young*${f(17 * k.blue)}, hii*${f(2.2 * k.blue)}, old*${f(2.6 * k.warm)}, du*${f(95 * k.dust)});
   }`;
@@ -107,23 +107,28 @@ export function createSpiral(at, r, normal, look = {}, { big = 1, size = 1024 } 
   const inv = new THREE.Matrix4();
   let px = 0, scale = 1;
   // ต่อเฟรม: ขนาดบนจอ → ขยาย/จาง/จำนวนก้าว
-  function update(camera, h, tier, renderer) {
+  // canBake = เฟรมนี้วาดลายใหม่ได้ไหม (ทีละกาแล็กซีต่อเฟรม ไม่ให้ค้าง); คืน true = เพิ่งวาดลาย
+  function update(camera, h, tier, renderer, canBake = true) {
     const d = camera.position.distanceTo(at);
     scale = growAt(d, r, big);
     px = screenPx(r * scale, d, camera.fov, h);
     const a = Math.min(1, Math.max(0, (px - 1.5) / 4));
     root.visible = a > 0;
-    if (!root.visible) return;
-    if (!rt) bake(renderer);
+    if (!root.visible) return false;
+    const fresh = !rt;
+    if (fresh && !canBake) return (root.visible = false);
+    if (fresh) bake(renderer);
     root.scale.setScalar(r * scale);
     root.updateMatrixWorld(true);
     u.cam.value.copy(camera.position).applyMatrix4(inv.copy(root.matrixWorld).invert());
     u.fade.value = a;
     u.texel.value = ((2 * Math.tan((camera.fov * Math.PI) / 360)) / h) * (size / (2 * SPAN)); // กี่จุดภาพลายต่อ 1 px ที่ระยะ 1
     u.steps.value = spiralSteps(tier.nebSteps);
+    return fresh;
   }
   return {
     root, mesh, update,
+    reset() { rt?.dispose(); rt = null; }, // การ์ดจอเริ่มใหม่: ลายที่เก็บไว้หาย ต้องวาดใหม่
     dispose() { rt?.dispose(); mat.dispose(); geo.dispose(); },
     get big() { return px >= BIG; }, get px() { return px; }, get scale() { return scale; }, get radius() { return r * scale; },
   };

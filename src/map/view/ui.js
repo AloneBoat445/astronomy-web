@@ -107,8 +107,8 @@ export const SCALE = [
   ["solar", "Solar System", "10¹³ m"],
   ["stars", "Nearby stars", "10¹⁸ m"],
   ["galaxy", "Milky Way", "10²¹ m"],
-  ["group", "Local Group", "10²² m"],
-  ["cosmos", "Laniakea", "10²⁴ m"],
+  ["group", "Local Group", "10²³ m"],
+  ["cosmos", "Laniakea", "10²⁵ m"],
 ];
 
 // ชื่อสเกลของชั้น (แถวสเกลในการ์ด where)
@@ -433,8 +433,8 @@ export function buildUi(root, h) {
   const NOTES = {
     stars: "Sizes and orbits not to scale. Coloured points are real stars from the HYG catalogue; the faintest specks are decorative.",
     galaxy: "Distances and directions are real; the arms are an illustration.",
-    group: "Positions are real. Galaxies are drawn larger than their real size from far away.",
-    cosmos: "Points are real galaxies from the OpenNGC catalogue. The flow lines are an illustration.",
+    group: "Positions are real. Galaxies are drawn larger than their real size from far away. The faintest specks are decorative.",
+    cosmos: "Points are real galaxies from the OpenNGC catalogue; the faintest specks are decorative. The flow lines are an illustration.",
   };
   const setNote = () => {
     note.textContent = NOTES[cur] ?? (onTrue ? "True scale: real sizes and distances" : "Sizes not to scale");

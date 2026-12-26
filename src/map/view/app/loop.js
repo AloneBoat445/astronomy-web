@@ -7,6 +7,7 @@ import { GALAXY_OV } from "../../galaxy.js";
 import { OVERVIEW } from "../../stars.js";
 import { bhFrame, bhRemeasure } from "./bh.js";
 import { cardRow, whereFrame } from "./card.js";
+import { loadGalaxies } from "./catalog.js";
 import { atSolarOv, galOv, galOvFit, galOvShift, outOv, overview, setLimits, starsOv } from "./framing.js";
 import { stepScale } from "./scale.js";
 import { LS, OUTER, act, sid, size } from "./state.js";
@@ -57,6 +58,7 @@ export function frame(ctx, now) {
       cardRow(ctx);
     }
   }
+  if (ctx.vis.cosmos) loadGalaxies(ctx); // โหลดพลาดแล้วยังอยู่ที่เดิม: ลองใหม่เอง (โหลดแล้ว = ไม่ทำอะไร)
   stepScale(ctx, dt);
   if (ctx.warp) stepWarp(ctx, dt);
   else act(ctx).follow(sid(ctx.layer, ctx.cam), dt);

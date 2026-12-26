@@ -46,6 +46,15 @@ describe("outer destinations", () => {
     expect(m.r * 2e6).toBeGreaterThan(120000);
     expect(m.r * 2e6).toBeLessThan(140000);
   });
+  it("the near edge of Andromeda and the Sculptor Galaxy is their north-west side", () => {
+    for (const [id, ra, dec] of [["andromeda-galaxy", 10.6847, 41.269], ["sculptor-galaxy", 11.888, -25.2882]]) {
+      const n = by[id].normal, u = toWorld(raDecToXyz(ra, dec, 1)), k = dot(n, u);
+      const near = { x: n.x * k - u.x, y: n.y * k - u.y, z: n.z * k - u.z }; // ทิศในจานที่เข้าหาเรามากสุด
+      const N = toWorld(raDecToXyz(ra, dec + 0.01, 1)), E = toWorld(raDecToXyz(ra + 0.01, dec, 1)), d = (p) => dot(near, { x: p.x - u.x, y: p.y - u.y, z: p.z - u.z });
+      expect(d(N), id).toBeGreaterThan(0);
+      expect(d(E), id).toBeLessThan(0);
+    }
+  });
   it("Andromeda's satellites stay beside it", () => {
     for (const id of ["m32", "m110"]) expect(gap(by[id].pos, by["andromeda-galaxy"].pos)).toBeLessThan(by["andromeda-galaxy"].r);
   });

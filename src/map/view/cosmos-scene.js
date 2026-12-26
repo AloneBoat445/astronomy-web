@@ -70,7 +70,7 @@ export function createCosmosScene(canvas, { dests, tier, onFail } = {}) {
     ...b.lit, uniforms: lu,
     vertexShader: `attribute vec3 c; attribute float u, o; varying vec3 v; varying float w, h; void main(){ v = c; w = u; h = o; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: `uniform float t, op; varying vec3 v; varying float w, h;
-      void main(){ float k = pow(.5+.5*cos((w - t*.35)*2.1), 10.); gl_FragColor = vec4(mix(v, vec3(.28,.48,.8), h*.7)*(.75+2.2*k)*op, 1.);
+      void main(){ float k = pow(max(.5+.5*cos((w - t*.35)*2.1),0.), 10.); gl_FragColor = vec4(mix(v, vec3(.28,.48,.8), h*.7)*(.75+2.2*k)*op, 1.);
         #include <colorspace_fragment>
       }`,
   }));
@@ -133,6 +133,7 @@ export function createCosmosScene(canvas, { dests, tier, onFail } = {}) {
     if (close) b.setRings(0);
     for (const s of b.spirals) if (wide > 0.45) b.hide.add(s.id);
     for (const { d: q } of clusters) if (wide < 0.25 && q.distanceLy > 1.05e8) b.hide.add(q.id); // กระจุกไกล: ป้ายโผล่เมื่อถอยออก
+    for (const { d: q } of clusters) b.setMark(q.id, b.hide.has(q.id) && q.id !== b.sel ? 0 : 1); // ไม่มีป้าย = ไม่มีจุดให้สงสัย
     // จุดนวลของกาแล็กซีเด่นหายไปเมื่อเห็นตัวจริงแล้ว
     for (const o of dots) { const s = b.spirals.find((x) => x.id === o.name); o.material.opacity = 0.5 * (1 - wide) * (1 - Math.min(1, Math.max(0, (s.px - 2) / 10))); }
     me.material.opacity = close ? 0.3 : 1;

@@ -1,6 +1,6 @@
 // ชั้นนอกทางช้างเผือก — คณิต/ข้อมูลล้วน (ไม่ใช้ Three)
 // หน่วย: ล้านปีแสง, ดวงอาทิตย์ที่จุดกำเนิด, กรอบ ecliptic เดียวกับทุกชั้น
-import { COSMOS, DWARFS, GROUP, MCC, PULLS } from "./data/outer.js";
+import { COSMOS, DWARFS, GROUP, MCC, OPENNGC, PULLS } from "./data/outer.js";
 import { azEl, toWorld } from "./frame.js";
 import { CENTRE, galToXyz } from "./galaxy.js";
 import { rng } from "./rng.js";
@@ -65,6 +65,20 @@ function place(g, layer) {
   return base(g, layer, o);
 }
 
+// มุมมองบริวาร: เฉียง 40° จากแนวที่กาแล็กซีแม่อยู่ข้างหลังพอดี เลือกด้านที่เห็นจานแม่เต็มที่สุด (ไม่ใช่สันจานที่จ้า)
+function besideView(o, normal) {
+  const a = unit({ x: o.y, y: -o.x, z: 0 }), b = { x: o.y * a.z - o.z * a.y, y: o.z * a.x - o.x * a.z, z: o.x * a.y - o.y * a.x };
+  const c = Math.cos(0.7), s = Math.sin(0.7);
+  let best = o, top = -1;
+  for (let k = 0; k < 72; k++) {
+    const t = (k * Math.PI) / 36, p = s * Math.cos(t), q = s * Math.sin(t);
+    const v = { x: o.x * c + a.x * p + b.x * q, y: o.y * c + a.y * p + b.y * q, z: o.z * c + a.z * p + b.z * q };
+    const f = Math.abs(dot(v, normal));
+    if (f > top && Math.abs(dot(v, OUT_UP)) < 0.93) { top = f; best = v; }
+  }
+  return best;
+}
+
 const HOME = { x: CENTRE.x / 1e6, y: CENTRE.y / 1e6, z: CENTRE.z / 1e6 }; // ใจกลางทางช้างเผือก
 export function groupDestinations() {
   const out = GROUP.map((g) => (g.kind === "region" ? base(g, "group", { pos: { x: 0, y: 0, z: 0 }, distanceLy: 0 }) : place(g, "group")));
@@ -76,16 +90,13 @@ export function groupDestinations() {
     d.beside = g.beside;
     d.pos = galToXyz(g.l, g.b, len(m.pos) + 0.15 * m.r);
     d.off = sub(d.pos, m.pos);
-    const o = unit(toWorld(d.off)), k = dot(o, OUT_UP); // มองเฉียงจากด้านนอก: กาแล็กซีแม่อยู่ข้างหลังเยื้องไป ไม่บังกัน
-    const side = unit({ x: OUT_UP.x - o.x * k, y: OUT_UP.y - o.y * k, z: OUT_UP.z - o.z * k });
-    const t = k > 0 ? -0.62 : 0.62; // เยื้องออกห่างขั้วของกล้อง
-    d.viewDir = unit({ x: o.x + side.x * t, y: o.y + side.y * t, z: o.z + side.z * t });
+    d.viewDir = besideView(unit(toWorld(d.off)), m.normal);
   }
   for (const [id, name, aliases, l, b, kpc, con, t, of, s] of DWARFS) {
     out.push({
       id, name, aliases, layer: "group", kind: "dwarfgal", type: TYPE[t], pos: galToXyz(l, b, mly(kpc / 1000)), distanceLy: mly(kpc / 1000) * 1e6, mpc: kpc / 1000,
       size: s, blue: t === "i", r: 0.012 + s * 0.009, note: DWARF_NOTE,
-      facts: [`${name} lies in the direction of the constellation ${con}${of ? ` and is a companion of ${of}` : ""}.`, SHAPE[t]], sources: [MCC],
+      facts: [`${name} lies in the direction of the constellation ${con}${of ? ` and is a companion of ${of}` : ""}.`, SHAPE[t]], sources: [MCC, OPENNGC],
     });
   }
   const mid = by["andromeda-galaxy"].pos;

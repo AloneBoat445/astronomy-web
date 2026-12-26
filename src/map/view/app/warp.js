@@ -120,7 +120,8 @@ export function stepWarp(ctx, dt) {
   ui.setFade(c.reduced ? p.fade : 0); // ครอสเฟดจริงไม่ทำจอมืด
 
   // ระยะจริงระหว่างสองเป้า (ไม่ใช่ระยะที่วาด) + ส่วนที่เดินทางไปแล้ว; ชั้นดาวบอกเป็นปีแสง
-  const total = dist3(w.src ?? kmOf(ctx, w.srcId), kmOf(ctx, w.toId));
+  // ภาพรวม/บริเวณของชั้นนอกไม่มีจุดเดียวให้วัด: แสดงแค่ชื่อ
+  const total = [w.srcId, w.toId].some(vague) ? 0 : dist3(w.src ?? kmOf(ctx, w.srcId), kmOf(ctx, w.toId));
   const name = find(w.toId)?.name ?? OV_NAME[lay(w.toId)];
   ui.setReadout(
     total > 0 ? `${name} · ${formatDistance(total)}` : name, // จุดชมที่ดวงอาทิตย์: ไม่มีระยะเดินทางให้บอก
@@ -129,6 +130,7 @@ export function stepWarp(ctx, dt) {
   if (w.t >= c.duration) arrive(ctx);
 }
 
+const vague = (id) => OUTER.has(lay(id)) && (OVS.has(id) || find(id)?.kind === "region");
 // ตำแหน่งจริง (กม.) ของปลายทาง warp; ภาพรวม Milky Way = ใจกลางดาราจักร
 export function kmOf(ctx, id) {
   return id === GALAXY_OV ? { x: CENTRE.x * LY_KM, y: CENTRE.y * LY_KM, z: CENTRE.z * LY_KM } : realKm(find(id), ctx.clock.date);

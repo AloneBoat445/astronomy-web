@@ -182,16 +182,21 @@ export function createOuterBase(canvas, layer, { dests, ov, bloom, extent, sky, 
   setVisible(false);
   const spirals = []; // กาแล็กซีสามมิติ (createSpiral + id)
   function draw() {
+    let can = true;
     for (const s of spirals) {
-      s.update(camera, rig.h, T, renderer);
-      setMark(s.id, 1 - Math.min(1, Math.max(0, (s.px - 4) / 14)));
+      if (s.update(camera, rig.h, T, renderer, can)) can = false;
+      setMark(s.id, hide.has(s.id) && s.id !== sel ? 0 : 1 - Math.min(1, Math.max(0, (s.px - 4) / 14)));
       radius.set(s.id, s.radius * Math.min(0.5, 60 / Math.max(1, s.px))); // ไม่เกิน 60 px: กาแล็กซีเต็มจอแล้วไม่ไล่ป้ายอื่น
     }
     clouds.render(spirals, rig.w * pr, rig.h * pr, T.nebScale);
     comp.render();
   }
 
+  const redo = () => { for (const s of spirals) s.reset(); };
+  canvas.addEventListener("webglcontextrestored", redo);
+
   function dispose() {
+    canvas.removeEventListener("webglcontextrestored", redo);
     controls.dispose();
     for (const x of trash) x.dispose?.();
     for (const s of spirals) s.dispose();
@@ -204,7 +209,7 @@ export function createOuterBase(canvas, layer, { dests, ov, bloom, extent, sky, 
 
   return {
     scene, spirals, at, byId, hide, radius, points, glow, keep, setMark, moveMark, setRings, gl, draw, GLOW, lit, pr, rig, setBloom: (x) => { if (blm) blm.strength = x; },
-    get on() { return on; }, get tier() { return T; },
+    get on() { return on; }, get sel() { return sel; }, get tier() { return T; },
     api: {
       camera, controls, ids,
       get renderer() { return renderer; },

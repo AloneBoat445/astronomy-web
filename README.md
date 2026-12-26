@@ -36,7 +36,7 @@ fly through a 3D map of the Solar System and nearby stars.
 | Page | What it does |
 |---|---|
 | **Home** (`/`) | A live, round black hole with a lensed accretion disc. Your pointer acts as a small mass and bends the light around it. Below it, the **scale journey**: the section pins while you scroll and travels sideways through six drawn objects, You, Earth, the Solar System, Proxima Centauri, the Milky Way and Laniakea. Then topics, the NASA picture of the day, news and a game. |
-| **Space map** (`/map/`) | A low-poly 3D map. The Solar System with real orbits and a time control, interstellar visitors ('Oumuamua, 3I/ATLAS), and a warp to the nearby stars layer (about 100 light-years) with real exoplanets. Click anything for an info card with its sources. |
+| **Space map** (`/map/`) | A low-poly 3D map. The Solar System with real orbits and a time control, interstellar visitors ('Oumuamua, 3I/ATLAS), a warp to the nearby stars (about 100 light-years) with real exoplanets, the Milky Way with nebulae and a black hole, the Local Group with a 3D Andromeda, and more than 9,000 real galaxies out to our supercluster, Laniakea. Click anything for an info card with its sources. |
 | **Scale** (`/scale/`) | Zoom in from the observable universe to the Milky Way, one level at a time, each with a drawn picture and the facts. |
 | **Explore** (`/explore/`) | Long-form explainers: black holes, Laniakea, 'Oumuamua, wormholes, plus live data panels. |
 | **News** (`/news/`) | Space news with animations. |

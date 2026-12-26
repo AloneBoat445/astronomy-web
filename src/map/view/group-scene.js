@@ -27,7 +27,7 @@ export function createGroupScene(canvas, { dests, tier, onFail } = {}) {
   b.at.set(GALAXY_OV, at3(HOME_MLY)); // ป้าย Milky Way
   const mw = add("milky-way", at3(HOME_MLY), MW.r, v3(toWorld(galBasis()[2])), MW.look, { big: MW.big });
   const by = {};
-  for (const d of dests) if (d.normal) by[d.id] = add(d.id, b.at.get(d.id), d.r, v3(d.normal), d.look, { big: d.big, size: d.id === "andromeda-galaxy" ? 2048 : 1024 });
+  for (const d of dests) if (d.normal) by[d.id] = add(d.id, b.at.get(d.id), d.r, v3(d.normal), d.look, { big: d.big, size: d.id === "andromeda-galaxy" && b.tier.nebSteps > 40 ? 2048 : 1024 });
 
   // ดาวในจานและรอบ ๆ (พิกัดกาแล็กซี): เห็นเมื่อเข้าใกล้
   const near = [];
@@ -53,16 +53,16 @@ export function createGroupScene(canvas, { dests, tier, onFail } = {}) {
 
   // กาแล็กซีรี/แคระ: กลุ่มดาวฟุ้ง + แสงนวล (บริวารของแอนโดรเมดาขยายไปพร้อมกัน)
   const sats = [], fuzzy = [];
-  function fuzz(at, r, n, col, seed) {
+  function fuzz(at, r, n, col, seed, sat = false) {
     const rnd = rng(seed), P = [], C = [], ky = 0.5 + rnd() * 0.4, kz = 0.6 + rnd() * 0.4, g = new THREE.Group();
     for (let i = 0; i < n; i++) {
-      const k = 0.1 + rnd() ** 3 * 0.8, w = col ? rnd() : 0.15;
+      const k = 0.1 + rnd() ** 3 * 0.8 + (sat ? 0.15 : 0), w = col ? rnd() : 0.15;
       P.push(g3(rnd) * 0.8, g3(rnd) * ky * 0.8, g3(rnd) * kz * 0.8);
       C.push(k * (1 - w * 0.35), k * 0.85, k * (0.65 + w * 0.6));
     }
-    const p = points(P, C, 1.8, g), s = glow(col ? 0x9db8ff : 0xffd9b0, 4.5, new THREE.Vector3(), 0.5, g);
+    const p = points(P, C, 1.8, g), s = glow(col ? 0x9db8ff : 0xffd9b0, sat ? 3.2 : 4.5, new THREE.Vector3(), 0.5, g);
     p.renderOrder = s.renderOrder = 4; // วาดหลังกาแล็กซีใหญ่
-    fuzzy.push({ g, p, s });
+    fuzzy.push({ g, p, s, dim: sat ? 0.1 : 0.42 }); // บริวารอยู่หน้าจานสว่าง ต้องไม่จาง
     g.position.copy(at);
     g.scale.setScalar(r);
     scene.add(g);
@@ -70,7 +70,7 @@ export function createGroupScene(canvas, { dests, tier, onFail } = {}) {
   }
   for (const d of dests) {
     if (d.kind === "dwarfgal") fuzz(b.at.get(d.id), d.r, 420, d.blue, d.id);
-    if (d.kind === "satellite") sats.push({ d, g: fuzz(b.at.get(d.id), d.r, 420, false, d.id), host: by[d.beside], from: b.at.get(d.beside), off: v3(toWorld(d.off)) });
+    if (d.kind === "satellite") sats.push({ d, g: fuzz(b.at.get(d.id), d.r, 700, false, d.id, true), host: by[d.beside], from: b.at.get(d.beside), off: v3(toWorld(d.off)) });
   }
   glow(BLUE, 0.03, new THREE.Vector3(), 0.9); // เรา
 
@@ -85,10 +85,10 @@ export function createGroupScene(canvas, { dests, tier, onFail } = {}) {
       b.moveMark(s.d.id);
     }
     // ดาวหลายดวงซ้อนกันเมื่อเล็กบนจอ → หรี่ตามขนาด (ไม่กลายเป็นจุดขาวจ้า)
-    for (const { g, p, s } of fuzzy) {
+    for (const { g, p, s, dim } of fuzzy) {
       const px = screenPx(g.scale.x, b.api.camera.position.distanceTo(g.position), b.api.fov, b.rig.h);
       p.material.opacity = Math.min(1, Math.max(0.05, (px / 45) ** 1.4));
-      s.material.opacity = 0.55 - 0.42 * Math.min(1, px / 90); // ใกล้แล้วเห็นดาวแทนแสงฟุ้ง
+      s.material.opacity = 0.55 - dim * Math.min(1, px / 90); // ใกล้แล้วเห็นดาวแทนแสงฟุ้ง
     }
     b.radius.set(GALAXY_OV, mw.radius * 0.6);
     const big = Math.max(...b.spirals.map((s) => s.px));

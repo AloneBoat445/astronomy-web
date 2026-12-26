@@ -11,6 +11,7 @@ export const LOOK = { arms: 2, pitch: 4.2, ring: 0, ringR: 0.52, bulge: 1, round
 
 // แกนหมุนของจาน (เวกเตอร์หนึ่งหน่วย กรอบ ecliptic เดียวกับแผนที่)
 // ra/dec = ตำแหน่งบนฟ้า, pa = มุมแกนยาวจากเหนือไปตะวันออก, inc = เอียงจากแนวมองของเรา (0 = เห็นเต็มหน้า), องศา
+// มุมบวก = ขอบใกล้เราอยู่ด้าน pa + 90°, มุมลบ = อยู่ด้านตรงข้าม
 export function diskNormal(ra, dec, pa, inc) {
   const n = raDecToXyz(ra, dec, 1), p = raDecToXyz(0, 90, 1);
   const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });

@@ -1,6 +1,6 @@
 // จุดหมายนอกทางช้างเผือก: กลุ่มท้องถิ่น (group) และเอกภพใกล้เรา/ลาเนียเคีย (cosmos)
 // l/b = พิกัดดาราจักร (องศา, คิดจาก RA/Dec ของ OpenNGC), mpc = ระยะในเปเปอร์ (เมกะพาร์เซก), ตรวจเมื่อ 2026-12-26
-// disc = จานจริง: [RA, Dec, มุมแกนยาว, เอียง, รัศมี (ลิปดา)] มุม/ขนาดจาก OpenNGC; look = ลวดลาย (ภาพประกอบ ดู spiral.js)
+// disc = จานจริง: [RA, Dec, มุมแกนยาว, เอียง (ลบ = ขอบใกล้อยู่อีกด้าน), รัศมี (ลิปดา)] มุม/ขนาดจาก OpenNGC; look = ลวดลาย (ภาพประกอบ ดู spiral.js)
 const paper = (label, url) => ({ label, url });
 const messier = (n, name) => paper(`NASA Science: Messier ${n} (${name})`, `https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-${n}/`);
 
@@ -12,6 +12,7 @@ const JORDAN = paper("Jordán et al. 2007, ApJS 169, 213 (the ACS Fornax Cluster
 const M51 = paper("McQuinn et al. 2016, ApJ 826, 21 (M51 distance: 8.58 Mpc)", "https://arxiv.org/abs/1606.04120");
 const M104 = paper("McQuinn et al. 2016, AJ 152, 144 (M104 distance: 9.55 Mpc)", "https://arxiv.org/abs/1610.03857");
 const FREEDMAN = paper("Freedman et al. 2001, ApJ 553, 47 (Hubble Key Project Cepheid distances)", "https://arxiv.org/abs/astro-ph/0012376");
+const SIDES = paper("Iye & Yagi 2024 (which side is nearer: M31, NGC 253)", "https://arxiv.org/abs/2407.05737");
 const HARRIS = paper("Harris, Rejkuba & Harris 2010, PASA 27, 457 (Centaurus A distance: 3.8 Mpc)", "https://arxiv.org/abs/0911.3180");
 const MUTLU = paper("Mutlu-Pakdil et al. 2021 (NGC 253 at about 3.5 Mpc, main galaxy of the Sculptor group)", "https://arxiv.org/abs/2108.09312");
 const MOUHCINE = paper("Mouhcine et al. 2005, ApJ 633, 810 (halos of spiral galaxies: NGC 253)", "https://arxiv.org/abs/astro-ph/0510253");
@@ -25,6 +26,7 @@ export const TULLY = paper("Tully et al. 2014, Nature 513, 71 (The Laniakea supe
 export const OPENNGC = paper("OpenNGC by Mattia Verga (CC BY-SA 4.0)", "https://github.com/mattiaverga/OpenNGC");
 
 const DRAWN = "The position, size and tilt are real; the arms and dust are an illustration. From far away it is drawn larger so you can see it.";
+const LEAN = "The position, size and slant are real, but which edge is nearer to us is a guess. The arms and dust are an illustration.";
 const NEAR_M31 = "The direction is real. How far it is in front of or behind Andromeda is uncertain, so it is drawn beside it.";
 
 export const GROUP = [
@@ -38,13 +40,13 @@ export const GROUP = [
   },
   {
     id: "andromeda-galaxy", name: "Andromeda Galaxy", aliases: ["M31", "Messier 31", "NGC 224"], kind: "galaxy", type: "Spiral galaxy",
-    l: 121.17, b: -21.57, mpc: 0.761, disc: [10.6847, 41.2690, 35, 77, 89], big: 4,
+    l: 121.17, b: -21.57, mpc: 0.761, disc: [10.6847, 41.2690, 35, -77, 89], big: 4,
     look: { ring: 1, pitch: 6.5, bulge: 1.1, gain: 1.15, seed: 3 },
     facts: [
       "Andromeda is the nearest major galaxy to the Milky Way.",
       "You can see it without a telescope from a dark place. In the sky it is about six times as wide as the full Moon.",
     ],
-    note: DRAWN, sources: [LI, messier(31, "Andromeda Galaxy"), OPENNGC],
+    note: DRAWN, sources: [LI, SIDES, messier(31, "Andromeda Galaxy"), OPENNGC],
   },
   {
     id: "triangulum-galaxy", name: "Triangulum Galaxy", aliases: ["M33", "Messier 33", "NGC 598"], kind: "galaxy", type: "Spiral galaxy",
@@ -54,19 +56,19 @@ export const GROUP = [
       "Triangulum is the third-largest galaxy in the Local Group, about half the size of the Milky Way.",
       "It makes new stars much faster than Andromeda does. One of its star nurseries, NGC 604, is among the largest in the Local Group.",
     ],
-    note: DRAWN, sources: [BREUVAL, messier(33, "Triangulum Galaxy"), OPENNGC],
+    note: LEAN, sources: [BREUVAL, messier(33, "Triangulum Galaxy"), OPENNGC],
   },
   {
     id: "m32", name: "M32", aliases: ["Messier 32", "NGC 221"], kind: "satellite", type: "Compact elliptical galaxy",
     l: 121.15, b: -21.98, mpc: 0.805, beside: "andromeda-galaxy", r: 0.0035,
     facts: ["M32 is a small, dense companion of the Andromeda Galaxy.", "Its ultraviolet light comes from old stars that are burning helium."],
-    note: NEAR_M31, sources: [MCC, messier(32, "M32")],
+    note: NEAR_M31, sources: [MCC, messier(32, "M32"), OPENNGC],
   },
   {
     id: "m110", name: "M110", aliases: ["Messier 110", "NGC 205"], kind: "satellite", type: "Elliptical galaxy",
     l: 120.72, b: -21.14, mpc: 0.824, beside: "andromeda-galaxy", r: 0.007,
     facts: ["M110 is a companion of the Andromeda Galaxy with about 10 billion stars.", "It is an elliptical galaxy, but it may hold some young blue stars near its centre."],
-    note: NEAR_M31, sources: [MCC, messier(110, "M110")],
+    note: NEAR_M31, sources: [MCC, messier(110, "M110"), OPENNGC],
   },
 ];
 
@@ -99,7 +101,7 @@ export const COSMOS = [
     id: "nearby-galaxies", name: "Nearby galaxies", aliases: ["galaxies near us", "local universe"], kind: "region", type: "Region around the Local Group",
     span: "5 to 100 million light-years",
     facts: [
-      "Every point here is a real galaxy. Orange ones hold mostly old stars; blue ones are still making many new stars.",
+      "The coloured points are real galaxies. Orange ones hold mostly old stars; blue ones are still making many new stars.",
       "Galaxies are not spread evenly. They gather in groups, clusters and long threads.",
     ],
     note: "Most distances come from how fast each galaxy moves away from us, so they are approximate.",
@@ -138,42 +140,42 @@ export const COSMOS = [
     l: 104.85, b: 68.56, mpc: 8.58, disc: [202.4696, 47.1952, 163, 22, 6.9],
     look: { pitch: 3.1, bulge: 0.6, blue: 1.3, dust: 0.9, seed: 5 },
     facts: ["Its two bold arms are factories for new stars.", "A small companion galaxy, NGC 5195, is passing behind it and pulls on one of the arms."],
-    note: DRAWN, sources: [M51, messier(51, "Whirlpool Galaxy"), OPENNGC],
+    note: LEAN, sources: [M51, messier(51, "Whirlpool Galaxy"), OPENNGC],
   },
   {
     id: "sombrero-galaxy", name: "Sombrero Galaxy", aliases: ["M104", "Messier 104", "NGC 4594"], kind: "galaxy", type: "Galaxy with a large bulge",
     l: 298.46, b: 51.15, mpc: 9.55, disc: [189.9976, -11.6231, 90, 84, 4.3], view: 9,
     look: { arms: 1, pitch: 1, ring: 1.6, ringR: 0.72, bulge: 0.42, round: 6, warm: 1.4, blue: 0.1, dust: 0.9, seed: 11, tall: 0.6, flat: 1.5 },
     facts: ["We see it almost edge-on: a bright bulge with a dark band of dust, like a wide hat.", "It has about 2,000 globular clusters, roughly ten times as many as the Milky Way."],
-    note: DRAWN, sources: [M104, messier(104, "Sombrero Galaxy"), OPENNGC],
+    note: LEAN, sources: [M104, messier(104, "Sombrero Galaxy"), OPENNGC],
   },
   {
     id: "pinwheel-galaxy", name: "Pinwheel Galaxy", aliases: ["M101", "Messier 101", "NGC 5457"], kind: "galaxy", type: "Spiral galaxy",
     l: 102.04, b: 59.77, mpc: 6.7, disc: [210.8023, 54.3490, 28, 18, 12],
     look: { arms: 3, pitch: 2.6, bulge: 0.2, warm: 0.6, blue: 1.4, dust: 0.6, seed: 14 },
     facts: ["The Pinwheel is about 170,000 light-years across, nearly twice as wide as the Milky Way.", "It is thought to hold at least a trillion stars."],
-    note: DRAWN, sources: [FREEDMAN, messier(101, "Pinwheel Galaxy"), OPENNGC],
+    note: LEAN, sources: [FREEDMAN, messier(101, "Pinwheel Galaxy"), OPENNGC],
   },
   {
     id: "bodes-galaxy", name: "Bode's Galaxy", aliases: ["M81", "Messier 81", "NGC 3031"], kind: "galaxy", type: "Spiral galaxy",
     l: 142.09, b: 40.9, mpc: 3.63, disc: [148.8882, 69.0653, 157, 59, 10.8],
     look: { pitch: 4, bulge: 1.2, round: 13, warm: 1.2, dust: 0.7, seed: 17 },
     facts: ["It is one of the brightest galaxies in the night sky.", "The black hole at its centre has the mass of about 70 million Suns, some 15 times more than the Milky Way's."],
-    note: DRAWN, sources: [FREEDMAN, messier(81, "Bode's Galaxy"), OPENNGC],
+    note: LEAN, sources: [FREEDMAN, messier(81, "Bode's Galaxy"), OPENNGC],
   },
   {
     id: "centaurus-a", name: "Centaurus A", aliases: ["NGC 5128"], kind: "galaxy", type: "Elliptical galaxy with a dust band",
     l: 309.52, b: 19.42, mpc: 3.8, disc: [201.3651, -43.0191, 122, 75, 12.9], view: 14,
     look: { arms: 1, pitch: 0.5, bulge: 0.5, round: 5.2, warm: 0.1, blue: 0.25, dust: 1.5, seed: 21, tall: 1, flat: 1.12 },
     facts: ["Centaurus A is so close that astronomers have measured its distance in five different ways using its own stars.", "A dark, dusty band crosses its bright round body."],
-    note: DRAWN, sources: [HARRIS, OPENNGC],
+    note: LEAN, sources: [HARRIS, OPENNGC],
   },
   {
     id: "sculptor-galaxy", name: "Sculptor Galaxy", aliases: ["NGC 253", "Silver Coin Galaxy"], kind: "galaxy", type: "Starburst spiral galaxy",
-    l: 97.36, b: -87.96, mpc: 3.5, disc: [11.888, -25.2882, 53, 78, 13.4],
+    l: 97.36, b: -87.96, mpc: 3.5, disc: [11.888, -25.2882, 53, -78, 13.4],
     look: { pitch: 3.6, bulge: 0.5, blue: 1.2, dust: 1.3, bar: 0.8, seed: 25 },
     facts: ["It is a classic starburst galaxy: it is making new stars at an unusually high rate.", "It is the main galaxy of the nearby Sculptor group."],
-    note: DRAWN, sources: [MUTLU, MOUHCINE, OPENNGC],
+    note: DRAWN, sources: [MUTLU, SIDES, MOUHCINE, OPENNGC],
   },
   {
     id: "great-attractor", name: "Great Attractor", aliases: ["Norma Cluster", "Abell 3627", "ACO 3627"], kind: "cluster", type: "Region of strong gravity",
