@@ -12,7 +12,7 @@ import { OVERVIEW } from "../../stars.js";
 import { LY_KM, formatDistance, formatIn } from "../../units.js";
 import { bhIn } from "./bh.js";
 import { hint, openCard } from "./card.js";
-import { arriveDist, endAe, limits, outOv, upOf } from "./framing.js";
+import { arriveDist, endAe, limits, outOv, overview, upOf } from "./framing.js";
 import { setAlpha, setLayer, showOnly } from "./layers.js";
 import { setClock } from "./loop.js";
 import { AZ0, EL, LS, OVS, REPLAY_DIST, OUTER, SGR, act, find, lay, posIn, size, spinOn } from "./state.js";
