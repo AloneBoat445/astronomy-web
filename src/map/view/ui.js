@@ -33,10 +33,12 @@ export const GROUPS = [
   ["visitor", "Interstellar visitors"],
   ["stars", "Nearby stars"], // ทั้งชั้นดาวใกล้: ระบบเรียงตามระยะ ดาวเคราะห์ย่อหน้าใต้ดาวแม่
   ["galaxy", "Milky Way"], // ทั้งชั้น Milky Way ตามลำดับข้อมูล
+  ["group", "Local Group"],
+  ["cosmos", "Nearby universe"],
 ];
 
 // กลุ่มทั้งชั้น (เลือกด้วย layer ไม่ใช่ kind)
-const WHOLE = new Set(["stars", "galaxy"]);
+const WHOLE = new Set(["stars", "galaxy", "group", "cosmos"]);
 
 // ลำดับกลุ่มที่แผงเลื่อนไปเมื่อเปลี่ยนชั้น: ชั้นดาว/Milky Way = กลุ่มของชั้น, ชั้นสุริยะ = บนสุด
 export function layerGroup(layer) {
@@ -105,10 +107,12 @@ export const SCALE = [
   ["solar", "Solar System", "10¹³ m"],
   ["stars", "Nearby stars", "10¹⁸ m"],
   ["galaxy", "Milky Way", "10²¹ m"],
+  ["group", "Local Group", "10²² m"],
+  ["cosmos", "Laniakea", "10²⁴ m"],
 ];
 
 // ชื่อสเกลของชั้น (แถวสเกลในการ์ด where)
-export const SCALE_NAME = { solar: "Solar System scale", stars: "Stellar neighbourhood scale", galaxy: "Galactic scale" };
+export const SCALE_NAME = { solar: "Solar System scale", stars: "Stellar neighbourhood scale", galaxy: "Galactic scale", group: "Local Group scale", cosmos: "Supercluster scale" };
 
 // การ์ด where มุมซ้ายล่าง: ตัวบอกระยะ (k = ป้าย, v = ค่า), บรรทัด View spans, แถวสเกลที่กางเป็น 3 ชั้น
 // onLayer(id) = ไปภาพรวมชั้น, onSkip() = ข้าม warp; ชั้นปัจจุบันมี aria-current สี --blue
@@ -229,7 +233,7 @@ export function destList(onPick) {
 }
 
 export function buildUi(root, h) {
-  // สาม canvas ซ้อนกันตาม ORDER: ชั้นสุริยะ (ล่าง) → ดาวใกล้ → Milky Way (บน); ชั้นบนปรับความทึบตอนครอสเฟด
+  // canvas ซ้อนกันตาม ORDER: ชั้นสุริยะ (ล่าง) → ดาวใกล้ → Milky Way → กลุ่มท้องถิ่น → ลาเนียเคีย (บน); ชั้นบนปรับความทึบตอนครอสเฟด
   const canvas = el("canvas", { class: "m-canvas", "aria-label": "3D map of the Solar System. Use the destination list to travel." });
   const canvas2 = el("canvas", { class: "m-canvas", "aria-label": "3D map of nearby stars. Use the destination list to travel." });
   const canvas3 = el("canvas", { class: "m-canvas", "aria-label": "3D map of the Milky Way. Use the destination list to travel." });
@@ -242,7 +246,11 @@ export function buildUi(root, h) {
   canvas4.style.visibility = "hidden";
   const labels4 = el("div", { class: "m-labels", "aria-hidden": "true", hidden: true });
   const fade = el("div", { class: "m-fade", "aria-hidden": "true" });
-  const stage = el("div", { class: "m-stage" }, canvas, canvas2, canvas3, canvas4, labels, labels2, labels3, labels4, fade);
+  const canvas5 = el("canvas", { class: "m-canvas", "aria-label": "3D map of the Local Group of galaxies. Use the destination list to travel." });
+  const canvas6 = el("canvas", { class: "m-canvas", "aria-label": "3D map of nearby galaxies and the Laniakea supercluster. Use the destination list to travel." });
+  const labels5 = el("div", { class: "m-labels", hidden: true });
+  const labels6 = el("div", { class: "m-labels", hidden: true });
+  const stage = el("div", { class: "m-stage" }, canvas, canvas2, canvas3, canvas4, canvas5, canvas6, labels, labels2, labels3, labels4, labels5, labels6, fade);
 
   // ประกาศครั้งเดียวต่อ warp (เช่น "Travelling to Mars")
   const announce = el("span", { class: "m-sr", role: "status", "aria-live": "polite" });
@@ -318,7 +326,7 @@ export function buildUi(root, h) {
   search.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    const top = searchDestinations(search.value, ALL)[0] ?? searchDestinations(search.value, FOUND)[0];
+    const top = searchDestinations(search.value, ALL)[0] ?? searchCatalog(search.value, 1)[0];
     if (!top) return;
     // ไปแล้วล้างช่องค้นหา ให้รายการกลับมาครบ
     search.value = "";
@@ -421,10 +429,12 @@ export function buildUi(root, h) {
 
   let lastDate = "", lastMain = null;
   let cur = "solar", onTrue = false, bhOn = false;
-  const TITLES = { solar: "Solar System", stars: "Nearby stars", galaxy: "Milky Way" };
+  const TITLES = { solar: "Solar System", stars: "Nearby stars", galaxy: "Milky Way", group: "Local Group", cosmos: "Nearby universe" };
   const NOTES = {
     stars: "Sizes and orbits not to scale. Coloured points are real stars from the HYG catalogue; the faintest specks are decorative.",
     galaxy: "Distances and directions are real; the arms are an illustration.",
+    group: "Positions are real. Galaxies are drawn larger than their real size from far away.",
+    cosmos: "Points are real galaxies from the OpenNGC catalogue. The flow lines are an illustration.",
   };
   const setNote = () => {
     note.textContent = NOTES[cur] ?? (onTrue ? "True scale: real sizes and distances" : "Sizes not to scale");
@@ -462,7 +472,7 @@ export function buildUi(root, h) {
       }
       return { l: ins.l, r: 14 + 320, t: 0, b: 0 };
     },
-    canvas, canvas2, canvas3, canvas4, stage, labels, labels2, labels3, labels4,
+    canvas, canvas2, canvas3, canvas4, canvas5, canvas6, stage, labels, labels2, labels3, labels4, labels5, labels6,
     narrow,
     // ตัวบอกระยะในการ์ด where: main = ป้าย, sub = ค่า
     // quiet = ค่าที่อ่านอยู่กับที่ (ระยะถึงหลุมดำ/จากดวงอาทิตย์): ไม่มีปุ่มข้าม ไม่ประกาศ "Travelling to"
@@ -541,6 +551,8 @@ export function buildUi(root, h) {
       labels.hidden = layer !== "solar";
       labels2.hidden = layer !== "stars";
       labels3.hidden = layer !== "galaxy" || bhOn;
+      labels5.hidden = layer !== "group";
+      labels6.hidden = layer !== "cosmos";
       where.set(layer);
       setNote();
       toGroup();

@@ -3,6 +3,7 @@
 import { ORDER } from "./layers.js";
 import { OVERVIEW } from "./stars.js";
 import { GALAXY_OV } from "./galaxy.js";
+import { COSMOS_OV, GROUP_OV } from "./outer.js";
 
 const LOCK_MS = 1200; // หลังข้าม: ไม่รับอินพุตอย่างน้อยเท่านี้
 
@@ -47,7 +48,7 @@ export function atLimit(dist, min, max, dir, eps = 0.01) {
 }
 
 // ภาพรวมของแต่ละชั้น (แถบสเกล/ซูมทะลุ)
-export const OV_OF = { solar: "sun", stars: OVERVIEW, galaxy: GALAXY_OV };
+export const OV_OF = { solar: "sun", stars: OVERVIEW, galaxy: GALAXY_OV, group: GROUP_OV, cosmos: COSMOS_OV };
 // "sun" กับ "solar-system" = ภาพรวมระบบสุริยะเดียวกัน
 const stop = (id) => (id === "solar-system" ? "sun" : id);
 export const sameStop = (a, b) => stop(a) === stop(b);
@@ -95,9 +96,15 @@ const HINT = {
   "stars|out": "Keep zooming to leave the nearby stars",
   "galaxy|in": "Keep zooming in to return to the nearby stars",
   "stars|in": "Keep zooming in to return to the Solar System",
+  "galaxy|out": "Keep zooming to leave the Milky Way",
+  "group|out": "Keep zooming to leave the Local Group",
+  "group|in": "Keep zooming in to return to the Milky Way",
+  "cosmos|in": "Keep zooming in to return to the Local Group",
   "solar|up": "Keep zooming to see the whole Solar System",
   "stars|up": "Keep zooming to see all the nearby stars",
   "galaxy|up": "Keep zooming to see the whole Milky Way",
+  "group|up": "Keep zooming to see the whole Local Group",
+  "cosmos|up": "Keep zooming to see all of Laniakea",
   "bh|in": "Keep zooming in to fall into the black hole",
 };
 // kind (จาก climbTo): overview = ปีนไปภาพรวม, bh = เข้าหลุมดำ, อื่น ๆ/ไม่ใส่ = ข้ามชั้นแบบเดิม

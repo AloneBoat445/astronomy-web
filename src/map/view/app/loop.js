@@ -2,13 +2,14 @@
 // "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
 import { canMeasure, frameAvg, stepDownMap } from "../../../lib/quality.js?map";
 import { tick } from "../../clock.js";
+import { OV_OF } from "../../edge.js";
 import { GALAXY_OV } from "../../galaxy.js";
 import { OVERVIEW } from "../../stars.js";
 import { bhFrame, bhRemeasure } from "./bh.js";
 import { cardRow, whereFrame } from "./card.js";
-import { atSolarOv, galOv, galOvFit, galOvShift, overview, setLimits, starsOv } from "./framing.js";
+import { atSolarOv, galOv, galOvFit, galOvShift, outOv, overview, setLimits, starsOv } from "./framing.js";
 import { stepScale } from "./scale.js";
-import { LS, act, sid, size } from "./state.js";
+import { LS, OUTER, act, sid, size } from "./state.js";
 import { stepWarp } from "./warp.js";
 
 export function setClock(ctx, c) {
@@ -21,19 +22,20 @@ export function setClock(ctx, c) {
 // ---- ลูปวาด ----
 export function measure(ctx, now, ms) {
   const { bh, vis } = ctx;
-  const key = `${ctx.layer}|${vis.galaxy}|${bh.a > 0}|${bh.to}`;
+  const outer = vis.group || vis.cosmos;
+  const key = `${ctx.layer}|${vis.galaxy}|${vis.group}|${vis.cosmos}|${bh.a > 0}|${bh.to}`;
   if (key !== ctx.mKey) { ctx.mKey = key; ctx.mSince = now; ctx.mBuf = []; }
-  const ok = canMeasure({ hidden: document.hidden, paused: !ms, active: vis.galaxy || bh.a > 0, sinceMs: now - ctx.mSince });
+  const ok = canMeasure({ hidden: document.hidden, paused: !ms, active: vis.galaxy || outer || bh.a > 0, sinceMs: now - ctx.mSince });
   if (!ok) { ctx.mBuf = []; return; }
   const r = frameAvg(ctx.mBuf, ms);
   ctx.mBuf = r.buf;
   if (ctx.mBuf.length < 60 || now - ctx.mChk < 2000) return;
   ctx.mChk = now;
-  const next = stepDownMap(ctx.tier, r.avg, { hasBh: bh.a > 0 && !!ctx.bhv && !ctx.bhDead, neb: ctx.galSc.nebBig }); // ไม่มีหลุมดำให้วาด = ข้ามขั้นของมัน
+  const next = stepDownMap(ctx.tier, r.avg, { hasBh: bh.a > 0 && !!ctx.bhv && !ctx.bhDead, neb: LS.some((L) => vis[L] && ctx.scs[L].nebBig), disc: vis.galaxy }); // ไม่มีหลุมดำให้วาด = ข้ามขั้นของมัน
   if (next === ctx.tier) return;
   ctx.tier = next;
   ctx.mSteps++;
-  ctx.galSc.setTier(ctx.tier);
+  for (const L of ["galaxy", "group", "cosmos"]) ctx.scs[L].setTier(ctx.tier);
   if (ctx.bhv && !ctx.bhDead && !ctx.bhv.lost) ctx.bhv.setTier(ctx.tier);
   ctx.mBuf = [];
   ctx.mSince = now; // นิ่ง 1 วินาทีก่อนวัดใหม่
@@ -99,20 +101,22 @@ export function onResize(ctx) {
   const atOv = atSolarOv(ctx, ctx.ovDist);
   const atSOv = !ctx.warp && ctx.layer === "stars" && ctx.cam === OVERVIEW && Math.abs(starsSc.pose().dist / ctx.sovDist - 1) < 0.01;
   const atGOv = !ctx.warp && ctx.layer === "galaxy" && ctx.cam === GALAXY_OV && Math.abs(galSc.pose().dist / ctx.govDist - 1) < 0.01;
+  const atOut = !ctx.warp && OUTER.has(ctx.layer) && ctx.cam === OV_OF[ctx.layer] && Math.abs(act(ctx).pose().dist / ctx.outDist - 1) < 0.01;
   for (const L of LS) scs[L].resize(w, h);
   ctx.bhv?.resize();
   for (const L of LS) ctx.lbls[L].measure();
   if (!ctx.warp) {
     // ขอบเขตซูมใหม่ + ภาพรวมพอดีจอใหม่ (เช่น หมุนจอมือถือ)
     setLimits(ctx);
-    if (atOv || atSOv || atGOv) {
+    if (atOv || atSOv || atGOv || atOut) {
       const p = act(ctx).pose();
-      act(ctx).place(p.target, atOv ? overview(ctx) : atSOv ? starsOv(ctx) : galOv(ctx), p.dir);
+      act(ctx).place(p.target, atOv ? overview(ctx) : atSOv ? starsOv(ctx) : atOut ? outOv(ctx, ctx.layer) : galOv(ctx), p.dir);
     }
   }
   ctx.ovDist = overview(ctx);
   ctx.sovDist = starsOv(ctx);
   ctx.govDist = galOv(ctx);
+  if (OUTER.has(ctx.layer)) ctx.outDist = outOv(ctx, ctx.layer);
   if (!ctx.raf) act(ctx).render();
 }
 // เลื่อนหน้าเข้า/ออกจากจอ

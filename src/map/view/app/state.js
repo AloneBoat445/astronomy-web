@@ -6,6 +6,7 @@ import { GALAXY_OV } from "../../galaxy.js";
 import { galView, ovPoints, galBasis, GAL_SIDE, GAL_TILT } from "../../galaxy-geom.js";
 import { azEl, toWorld } from "../../frame.js";
 import { BH_START } from "../../bh.js";
+import { COSMOS_OV, GROUP_OV } from "../../outer.js";
 import { routeId, layerOf } from "../../route.js";
 import { ORDER } from "../../layers.js";
 
@@ -17,7 +18,8 @@ export const REPLAY_DIST = 4; // AU: ระยะกล้องจากดว�
 // ชั้น Milky Way: มองเอียง 30° จากขั้วดาราจักร (= 60° เหนือระนาบดิสก์) ทุกจุดหมายในชั้น
 export const GAL_AE = azEl(galView(GAL_TILT, GAL_SIDE));
 export const GAL_EL = 90 - GAL_TILT; // องศาเหนือระนาบดิสก์ สำหรับจัดกรอบ
-export const OVS = new Set([OVERVIEW, GALAXY_OV]); // id ภาพรวมของชั้น (ไม่มีการ์ด)
+export const OVS = new Set([OVERVIEW, GALAXY_OV, GROUP_OV, COSMOS_OV]);
+export const OUTER = new Set(["group", "cosmos"]); // ชั้นนอกทางช้างเผือก // id ภาพรวมของชั้น (ไม่มีการ์ด)
 // ภาพรวม Milky Way จัดกรอบแค่ขอบดิสก์; ซูมออกสุดต้องเห็นเมฆแมเจลแลนด้วย (พิกัดโลกเทียบใจกลาง)
 export const OV_PTS = ovPoints([]).map(toWorld);
 export const OV_ALL = ovPoints(GALAXY_DESTS).map(toWorld);
@@ -25,7 +27,7 @@ export const OV_PAD = 24; // px เผื่อป้ายชื่อรอบ
 // แกนขึ้นของกล้อง: ชั้น galaxy = ขั้วเหนือดาราจักร (ขอบจอบน), ชั้นอื่น = ขั้วเหนือ ecliptic
 export const GAL_UP = toWorld(galBasis()[2]);
 export const WORLD_UP = { x: 0, y: 1, z: 0 };
-export const LS = ORDER; // ลำดับชั้น: solar → stars → galaxy
+export const LS = ORDER; // ลำดับชั้น: solar → stars → galaxy → group → cosmos
 export const SGR = "sgr-a-star"; // ถึงที่นี่ (ชั้น galaxy) = เฟดเข้าหลุมดำ
 
 // ธงทดสอบ: ตั้งได้จากสคริปต์ก่อนโหลดเท่านั้น (ไม่ใช่ URL) = เปิด window.__map และยอมรับ GPU ซอฟต์แวร์
@@ -71,8 +73,8 @@ export function createState({ reduced, clock, scaleTo }) {
     lastWhere: 0,
     cats: {}, // แคตตาล็อกต่อชั้น: { state: idle/loading/ok, next = เวลาที่ลองใหม่ได้ }
     // ---- แสดง/ซ่อนชั้น ----
-    vis: { solar: true, stars: true, galaxy: true },
-    base: { solar: 1, stars: 0, galaxy: 0 }, // ค่าล่าสุดก่อนคูณหลุมดำ
+    vis: { solar: true, stars: true, galaxy: true, group: false, cosmos: false }, // ชั้นนอกเริ่มแบบซ่อน
+    base: { solar: 1, stars: 0, galaxy: 0, group: 0, cosmos: 0 }, // ค่าล่าสุดก่อนคูณหลุมดำ
     // ขนาด stage: อ่านครั้งเดียวต่อ resize (ไม่อ่าน layout ทุกเฟรม)
     sz: null,
     ovFit: null,
@@ -105,6 +107,7 @@ export function createState({ reduced, clock, scaleTo }) {
     ovDist: 0, // ระยะภาพรวมล่าสุด
     sovDist: 0,
     govDist: 0,
+    outDist: 0,
   };
 }
 

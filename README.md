@@ -177,7 +177,10 @@ and without a usable GPU the flat `src/lib/sky.js` drawings are shown instead.
 
 - **Data and maths** (`map/data`, `kepler.js`, `hyperbolic.js`, `stars.js`): real orbital elements and
   star positions, converted to 3D.
-- **Layers** (`layers.js`): Solar System in AU, nearby stars in light-years, with a warp between them.
+- **Layers** (`layers.js`): Solar System in AU; nearby stars and the Milky Way in light-years; the Local
+  Group and the nearby universe with Laniakea in millions of light-years. A warp flies between them.
+- **Outer layers** (`outer.js`, `spiral.js`, `view/spiral-view.js`): each spiral galaxy's pattern is painted
+  once into a texture, then a short ray march reads it, so Andromeda stays light on slow computers.
 - **View** (`map/view`): three.js scenes, labels, the info card and the HUD.
 - If WebGL is not available, `fallback.js` shows the same destinations as a list.
 
@@ -227,7 +230,7 @@ write hex colours in page styles: the style check test will fail.
 npm test
 ```
 
-Vitest runs more than 540 tests: orbital maths, data parsers, map layers, quality tiers, the game, the
+Vitest runs more than 750 tests: orbital maths, data parsers, map layers, quality tiers, the game, the
 starfield and drawn-object generators, and a **style check** (`tests/style.test.js`) that fails if a
 page uses a banned pattern: an old colour, a hex value outside the theme, ALL-CAPS labels, gradient
 text, or "→" in visible text.
@@ -278,6 +281,10 @@ on a feature branch and reaches `main` through a pull request.
   by astronexus (CC BY-SA 4.0). The derived files `public/data/hyg-stars.json` and
   `public/data/hyg-bright.json` (built by `tools/catalog/build-stars.mjs`, notice in
   `public/data/HYG-LICENSE.txt`) are licensed under
+  CC BY-SA 4.0, separately from the rest of this site.
+  Galaxy catalogue on the map: [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga
+  (CC BY-SA 4.0). The derived file `public/data/ngc-galaxies.json` (built by
+  `tools/catalog/build-galaxies.mjs`, notice in `public/data/OPENNGC-LICENSE.txt`) is licensed under
   CC BY-SA 4.0, separately from the rest of this site.
 - **Images and animations:** original illustrations made for this site, simplified and not to scale.
   Earth image: NASA Visible Earth, Blue Marble (public domain), via the three-globe package's example images.

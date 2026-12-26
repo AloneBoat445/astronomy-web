@@ -79,9 +79,12 @@ describe("nextLayer", () => {
     expect(nextLayer("stars", "out")).toBe("galaxy");
     expect(nextLayer("galaxy", "in")).toBe("stars");
     expect(nextLayer("stars", "in")).toBe("solar");
+    expect(nextLayer("galaxy", "out")).toBe("group");
+    expect(nextLayer("group", "out")).toBe("cosmos");
+    expect(nextLayer("cosmos", "in")).toBe("group");
   });
   it("has nothing past the ends", () => {
-    expect(nextLayer("galaxy", "out")).toBe(null);
+    expect(nextLayer("cosmos", "out")).toBe(null);
     expect(nextLayer("solar", "in")).toBe(null);
     expect(nextLayer("nope", "out")).toBe(null);
   });
@@ -109,7 +112,7 @@ describe("hintText", () => {
     expect(hintText("stars", "in")).toBe("Keep zooming in to return to the Solar System");
   });
   it("is null where there is no layer to go to", () => {
-    expect(hintText("galaxy", "out")).toBe(null);
+    expect(hintText("cosmos", "out")).toBe(null);
     expect(hintText("solar", "in")).toBe(null);
   });
 });
@@ -158,7 +161,7 @@ describe("pinchStep", () => {
 // ซูมทะลุได้เฉพาะจากภาพรวมของชั้น (ทั้งออกและเข้า)
 describe("crossTo (zoom-through only from a layer's overview)", () => {
   it("knows each layer's overview; solar accepts sun and solar-system", () => {
-    expect(OV_OF).toEqual({ solar: "sun", stars: "stars-overview", galaxy: "galaxy-overview" });
+    expect(OV_OF).toEqual({ solar: "sun", stars: "stars-overview", galaxy: "galaxy-overview", group: "group-overview", cosmos: "cosmos-overview" });
     expect(isOverview("solar", "sun")).toBe(true);
     expect(isOverview("solar", "solar-system")).toBe(true);
     expect(isOverview("solar", "mars")).toBe(false);
@@ -185,7 +188,7 @@ describe("crossTo (zoom-through only from a layer's overview)", () => {
     expect(crossTo("galaxy", "galaxy-overview", "in", 1, 1, 100)).toBe("stars");
   });
   it("nothing past the ends", () => {
-    expect(crossTo("galaxy", "galaxy-overview", "out", 100, 1, 100)).toBe(null);
+    expect(crossTo("cosmos", "cosmos-overview", "out", 100, 1, 100)).toBe(null);
     expect(crossTo("solar", "sun", "in", 1, 1, 100)).toBe(null);
   });
 });
@@ -219,8 +222,9 @@ describe("climbTo (one rung at a time)", () => {
     expect(climbTo("solar", "solar-system", "out", 10, 1, 10)).toEqual({ kind: "layer", to: "stars" });
     expect(climbTo("stars", "stars-overview", "out", 4, 0.5, 4)).toEqual({ kind: "layer", to: "galaxy" });
   });
-  it("the Milky Way overview is outermost", () => {
-    expect(climbTo("galaxy", GALAXY_OV, "out", 4, 0.5, 4)).toBe(null);
+  it("the Milky Way leads out to the Local Group; Laniakea is outermost", () => {
+    expect(climbTo("galaxy", GALAXY_OV, "out", 4, 0.5, 4)).toEqual({ kind: "layer", to: "group" });
+    expect(climbTo("cosmos", "cosmos-overview", "out", 4, 0.5, 4)).toBe(null);
   });
   it("zoom-in crossing stays overview-only", () => {
     expect(climbTo("galaxy", GALAXY_OV, "in", 0.5, 0.5, 4)).toEqual({ kind: "layer", to: "stars" });
@@ -255,7 +259,7 @@ describe("hintText (kinds)", () => {
   it("layer kind and two-arg calls keep the old wording", () => {
     expect(hintText("solar", "out", "layer")).toBe("Keep zooming to leave the Solar System");
     expect(hintText("stars", "in")).toBe("Keep zooming in to return to the Solar System");
-    expect(hintText("galaxy", "out")).toBe(null);
+    expect(hintText("galaxy", "out")).toBe("Keep zooming to leave the Milky Way");
   });
 });
 
@@ -295,7 +299,7 @@ describe("climbTo (back the way you came)", () => {
     expect(climbTo("galaxy", GALAXY_OV, "in", 0.5, 0.5, 4, earth)).toEqual({ kind: "layer", to: "stars" });
   });
   it("zooming out and non-overviews ignore the trail", () => {
-    expect(climbTo("galaxy", GALAXY_OV, "out", 4, 0.5, 4, sgr)).toBe(null);
+    expect(climbTo("galaxy", GALAXY_OV, "out", 4, 0.5, 4, sgr)).toEqual({ kind: "layer", to: "group" });
     expect(climbTo("galaxy", "sgr-a-star", "in", 0.5, 0.5, 4, { id: "bh", layer: "galaxy" })).toEqual({ kind: "bh" });
     expect(climbTo("galaxy", "lmc", "in", 0.5, 0.5, 4, sgr)).toBe(null);
   });

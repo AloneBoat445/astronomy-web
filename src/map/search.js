@@ -2,6 +2,7 @@
 import { DESTINATIONS } from "./data/destinations.js";
 import { STARS, mergeSystems, starDestinations } from "./stars.js";
 import { galaxyDestinations } from "./galaxy.js";
+import { cosmosDestinations, groupDestinations } from "./outer.js";
 import exo from "../data/exoplanets.json";
 
 // ชั้นดาวใกล้: ดาวรวมมา + ดาวเคราะห์จาก archive
@@ -9,7 +10,10 @@ export const SYSTEMS = mergeSystems(STARS, exo);
 export const STAR_DESTS = starDestinations(SYSTEMS);
 // ชั้น Milky Way
 export const GALAXY_DESTS = galaxyDestinations();
-export const ALL = [...DESTINATIONS, ...STAR_DESTS, ...GALAXY_DESTS]; // ทุกชั้น
+// ชั้นนอกทางช้างเผือก: กลุ่มท้องถิ่น + เอกภพใกล้เรา (ลาเนียเคีย)
+export const GROUP_DESTS = groupDestinations();
+export const COSMOS_DESTS = cosmosDestinations();
+export const ALL = [...DESTINATIONS, ...STAR_DESTS, ...GALAXY_DESTS, ...GROUP_DESTS, ...COSMOS_DESTS]; // ทุกชั้น
 
 export { DESTINATIONS };
 

@@ -1,11 +1,12 @@
-// ต่อทุกส่วนเข้าด้วยกัน: ตรวจ GPU, สามฉาก (ระบบสุริยะ + ดาวใกล้ + Milky Way), UI, warp ข้ามชั้น, นาฬิกา, ลิงก์ #/map/<id>, ลูปวาด
+// ต่อทุกส่วนเข้าด้วยกัน: ตรวจ GPU, สามฉาก (ระบบสุริยะ + ดาวใกล้ + Milky Way + สองชั้นนอก), UI, warp ข้ามชั้น, นาฬิกา, ลิงก์ #/map/<id>, ลูปวาด
 // "?map" = สำเนาแยกในชังก์แผนที่ (ไม่ให้ quality.js แยกชังก์ แล้วบันเดิล Hero เปลี่ยน)
 import { isSoftwareGpu, mapTier } from "../../lib/quality.js?map";
 import { bhOwns } from "../bh.js";
 import { createClock, setRate, toNow } from "../clock.js";
 import { OV_OF, createEdge } from "../edge.js";
 import { GALAXY_OV, RING_LABELS } from "../galaxy.js";
-import { ALL, CAT, DESTINATIONS, GALAXY_DESTS, STAR_DESTS, SYSTEMS } from "../search.js";
+import { OUTER_RINGS } from "../outer.js";
+import { ALL, CAT, COSMOS_DESTS, DESTINATIONS, GALAXY_DESTS, GROUP_DESTS, STAR_DESTS, SYSTEMS } from "../search.js";
 import { overviewR } from "../sysdraw.js";
 import { bhRemeasure } from "./app/bh.js";
 import { closeCard, openCard } from "./app/card.js";
@@ -44,11 +45,11 @@ export function startMap(root) {
   };
   if (!gpuOk()) fallback();
   else {
-    Promise.all([import("./scene.js"), import("./stars-scene.js"), import("./galaxy-scene.js"), import("./bh-view.js")])
-      .then(([{ createScene }, { createStarsScene }, { createGalaxyScene }, { createBhView }]) => {
+    Promise.all([import("./scene.js"), import("./stars-scene.js"), import("./galaxy-scene.js"), import("./bh-view.js"), import("./group-scene.js"), import("./cosmos-scene.js")])
+      .then(([{ createScene }, { createStarsScene }, { createGalaxyScene }, { createBhView }, { createGroupScene }, { createCosmosScene }]) => {
         if (dead) return;
         try {
-          impl = run(root, { createScene, createStarsScene, createGalaxyScene, createBhView }, fallback);
+          impl = run(root, { createScene, createStarsScene, createGalaxyScene, createBhView, createGroupScene, createCosmosScene }, fallback);
         } catch (err) {
           console.warn("3D map disabled:", err?.message);
           fallback();
@@ -65,7 +66,7 @@ export function startMap(root) {
   };
 }
 
-function run(root, { createScene, createStarsScene, createGalaxyScene, createBhView }, onLost) {
+function run(root, { createScene, createStarsScene, createGalaxyScene, createBhView, createGroupScene, createCosmosScene }, onLost) {
   const mqMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const scaleTo = new URLSearchParams(location.search).get("scale") === "true" ? 1 : 0;
   const ctx = createState({ reduced: mqMotion.matches, clock: createClock(new Date()), scaleTo });
@@ -85,30 +86,40 @@ function run(root, { createScene, createStarsScene, createGalaxyScene, createBhV
   const solar = createScene(ui.canvas, { date: ctx.clock.date });
   // ระดับคุณภาพของแผนที่ (ดาราจักร + หลุมดำ) ลดเองเมื่อเฟรมช้า
   ctx.tier = mapTier({ width: innerWidth, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, reducedMotion: ctx.reduced });
-  let starsSc, galSc;
+  let starsSc, galSc, groupSc, cosSc;
   try {
     starsSc = createStarsScene(ui.canvas2, { date: ctx.clock.date, systems: SYSTEMS });
     galSc = createGalaxyScene(ui.canvas3, { dests: GALAXY_DESTS, tier: ctx.tier });
+    // ชั้นนอก: ตัววาดของสองฉากนี้สร้างเมื่อเห็นครั้งแรก
+    groupSc = createGroupScene(ui.canvas5, { dests: GROUP_DESTS, tier: ctx.tier, onFail: () => ctx.dead || onLost(true) });
+    cosSc = createCosmosScene(ui.canvas6, { dests: COSMOS_DESTS, tier: ctx.tier, onFail: () => ctx.dead || onLost(true) });
   } catch (err) {
     solar.dispose();
     starsSc?.dispose();
+    galSc?.dispose();
+    groupSc?.dispose();
     throw err;
   }
   ctx.solar = solar;
   ctx.starsSc = starsSc;
   ctx.galSc = galSc;
-  ctx.scs = { solar, stars: starsSc, galaxy: galSc };
-  ctx.cvs = { solar: ui.canvas, stars: ui.canvas2, galaxy: ui.canvas3 };
+  ctx.scs = { solar, stars: starsSc, galaxy: galSc, group: groupSc, cosmos: cosSc };
+  ctx.cvs = { solar: ui.canvas, stars: ui.canvas2, galaxy: ui.canvas3, group: ui.canvas5, cosmos: ui.canvas6 };
   // ชั้น galaxy: ป้าย "You are here" ที่ดวงอาทิตย์ (กด = กลับระบบสุริยะ เหมือนป้าย Solar System ในชั้นดาว)
   const home = { ...STAR_DESTS.find((d) => d.id === "solar-system"), name: "You are here", you: true };
   // กดป้าย = เลือก (ผ่าน pickLbl: ไม่นับนิ้วที่ยกหลังบีบ)
   const lblPick = (id) => pickLbl(ctx, id);
+  // กลุ่มท้องถิ่น: ป้ายทางช้างเผือก (กด = ไปชั้นนั้น); เมฆแมเจลแลนมีป้ายในชั้นทางช้างเผือกแล้ว
+  const milky = { ...home, id: GALAXY_OV, name: "Milky Way" };
+  const spots = (ds) => ds.filter((d) => d.kind !== "region");
   const catOf = (L) => (id) => (CAT.get(id)?.layer === L ? CAT.get(id) : null);
   ctx.lbls = {
     solar: createLabels(ui.labels, DESTINATIONS, lblPick),
     stars: createLabels(ui.labels2, STAR_DESTS, lblPick, true, catOf("stars")),
     // bright-stars = จุดชม ไม่ใช่วัตถุ (มีป้าย "You are here" แล้ว); วงระยะมีป้ายแต่กดไม่ได้
     galaxy: createLabels(ui.labels3, [...GALAXY_DESTS.filter((d) => d.kind !== "region"), home, ...RING_LABELS], lblPick, true, catOf("galaxy")),
+    group: createLabels(ui.labels5, [milky, ...spots(GROUP_DESTS), ...OUTER_RINGS.group], lblPick, true),
+    cosmos: createLabels(ui.labels6, [home, ...spots(COSMOS_DESTS), ...OUTER_RINGS.cosmos], lblPick, true),
   };
   if (ctx.S) { solar.setScale(ctx.S); ui.setTrue(true); }
   // ซูมทะลุ: นับก้าวที่ขอบ + คำใบ้ (ซ่อนเองหลังไม่มีอินพุต 1.5 วิ)
@@ -146,6 +157,8 @@ function testHook(ctx) {
     get pose() { const p = act(ctx).pose(); const u = act(ctx).camera.up; return { ...p, up: { x: u.x, y: u.y, z: u.z } }; },
     // ใจกลางดาราจักรบนจอ (px ใน canvas) + ขนาด canvas
     proj(id) { const p = galSc.project(id); return { x: p.x, y: p.y, front: p.front }; }, // วัตถุชั้น galaxy บนจอ
+    oproj(id) { const p = act(ctx).project(id); return { x: p.x, y: p.y, front: p.front }; }, // วัตถุของชั้นที่ใช้อยู่
+    get lines() { return scs.cosmos.lines; }, get ngc() { return ctx.cats.ngc?.state ?? "idle"; },
     sproj(id) { const p = starsSc.project(id); return { x: p.x, y: p.y, front: p.front }; }, // วัตถุชั้นดาวบนจอ (รวมดาวแคตตาล็อก)
     get core() { const p = galSc.project(GALAXY_OV); return { x: p.x, y: p.y, w: galSc.size?.w ?? cvs.galaxy.clientWidth, h: galSc.size?.h ?? cvs.galaxy.clientHeight }; },
     get bhEl() { return ctx.bhv && !ctx.bhDead ? ctx.bhv.el : null; },

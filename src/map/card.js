@@ -128,6 +128,20 @@ function galaxyCard(dest) {
   };
 }
 
+// การ์ดชั้นนอกทางช้างเผือก: ระยะเป็นล้านปีแสง (ค่าในเปเปอร์เป็นหมายเหตุ)
+const mlyText = (v) => `${v.toLocaleString("en-US", { maximumFractionDigits: v < 10 ? 2 : v < 100 ? 1 : 0 })} million light-years`;
+function outerCard(dest) {
+  const v = dest.distanceLy;
+  const pc = dest.mpc < 1 ? `${nf(dest.mpc * 1000)} kpc` : `${dest.mpc} Mpc`;
+  const row = dest.kind === "region"
+    ? { key: "dist", label: "Distance from the Sun", value: dest.span ?? "The Sun lies inside it" }
+    : { key: "dist", label: "Distance from the Sun", value: v < 1e6 ? ly(Math.round(v / 1000) * 1000) : mlyText(v / 1e6), note: pc };
+  return {
+    id: dest.id, name: dest.name, type: dest.type, rows: [row, ...(dest.rows ?? [])],
+    facts: dest.facts, sources: dest.sources, readMore: null, replay: false, note: dest.note ?? null,
+  };
+}
+
 const SMALL_KINDS = new Set(["dwarf", "asteroid", "comet"]);
 const tinyAtTrue = (d) => d.radiusKm / AU_KM < TRUE_MIN; // ถูกบังคับขนาดต่ำสุดตอนสเกลจริง
 const parentName = (id) => PLANETS.find((p) => p.id === id)?.name ?? (id === "pluto" ? "Pluto" : id);
@@ -154,6 +168,7 @@ export function cardInfo(dest, date, sbdb = null, trueScale = false) {
   if (dest.kind === "catalog") return catCard(dest);
   if (dest.layer === "stars") return starCard(dest);
   if (dest.layer === "galaxy") return galaxyCard(dest);
+  if (dest.layer === "group" || dest.layer === "cosmos") return outerCard(dest);
   const rows = [distRow(dest, date)];
   if (dest.radiusKm) rows.push({ key: "radius", label: "Radius", value: `${fx(dest.radiusKm)} km` });
   const live = liveRow(dest, sbdb);
