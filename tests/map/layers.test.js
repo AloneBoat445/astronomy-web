@@ -18,8 +18,10 @@ describe("layers", () => {
       solar: { unit: "AU", extent: 50 },
       stars: { unit: "ly", extent: 100 },
       galaxy: { unit: "ly", extent: 60000 },
+      group: { unit: "Mly", extent: 4 },
+      cosmos: { unit: "Mly", extent: 300 },
     });
-    expect(ORDER).toEqual(["solar", "stars", "galaxy"]);
+    expect(ORDER).toEqual(["solar", "stars", "galaxy", "group", "cosmos"]);
   });
   it("converts distances", () => {
     expect(toLayer(AU_PER_LY, "solar", "stars")).toBeCloseTo(1, 12);
@@ -186,11 +188,11 @@ describe("canvasAlpha", () => {
     }
   });
   it("in a fade: lower canvas opaque, upper canvas carries its weight (either direction)", () => {
-    expect(canvasAlpha({ a: "solar", b: "stars", m: 0.3 })).toEqual({ solar: 1, stars: 0.3, galaxy: 0 });
-    expect(canvasAlpha({ a: "galaxy", b: "stars", m: 0.3 })).toEqual({ solar: 0, stars: 1, galaxy: 0.7 });
-    expect(canvasAlpha({ a: "stars", b: "galaxy", m: 0 })).toEqual({ solar: 0, stars: 1, galaxy: 0 });
+    expect(canvasAlpha({ a: "solar", b: "stars", m: 0.3 })).toMatchObject({ solar: 1, stars: 0.3, galaxy: 0, group: 0, cosmos: 0 });
+    expect(canvasAlpha({ a: "galaxy", b: "stars", m: 0.3 })).toMatchObject({ solar: 0, stars: 1, galaxy: 0.7 });
+    expect(canvasAlpha({ a: "stars", b: "galaxy", m: 0 })).toMatchObject({ solar: 0, stars: 1, galaxy: 0 });
     // ชั้นบนทึบเต็มแล้ว ไม่ต้องวาดชั้นล่าง
-    expect(canvasAlpha({ a: "stars", b: "galaxy", m: 1 })).toEqual({ solar: 0, stars: 0, galaxy: 1 });
+    expect(canvasAlpha({ a: "stars", b: "galaxy", m: 1 })).toMatchObject({ solar: 0, stars: 0, galaxy: 1 });
   });
   const far = { target: { x: 1, y: 0, z: 0 }, dist: 0.001 };
   const gal = { target: { x: 0, y: 0, z: 26700 }, dist: 120000 };

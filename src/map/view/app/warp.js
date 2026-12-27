@@ -12,15 +12,16 @@ import { OVERVIEW } from "../../stars.js";
 import { LY_KM, formatDistance, formatIn } from "../../units.js";
 import { bhIn } from "./bh.js";
 import { hint, openCard } from "./card.js";
-import { arriveDist, endAe, galOv, limits, overview, starsOv, upOf } from "./framing.js";
+import { arriveDist, endAe, limits, outOv, overview, upOf } from "./framing.js";
 import { setAlpha, setLayer, showOnly } from "./layers.js";
 import { setClock } from "./loop.js";
-import { AZ0, EL, LS, OVS, REPLAY_DIST, SGR, act, find, lay, posIn, size, spinOn } from "./state.js";
+import { AZ0, EL, LS, OVS, REPLAY_DIST, OUTER, SGR, act, find, lay, posIn, size, spinOn } from "./state.js";
 
+const OV_NAME = { solar: "Solar System", stars: "Nearby stars", galaxy: "Milky Way", group: "Local Group", cosmos: "Laniakea" };
 // ---- warp ----
 export const viewAt = (w, k) => warpView(w.d0, w.d1, w.up0, w.up1, k);
 // ระยะภาพรวมของชั้น (ปลายทาง goOv): คิดใหม่ได้ทุกเฟรม เพราะการ์ดที่กำลังปิดยังบังกรอบตอนเริ่ม warp
-export function ovOf(ctx, id) { return id === GALAXY_OV ? galOv(ctx) : id === OVERVIEW ? starsOv(ctx) : overview(ctx); }
+export function ovOf(ctx, id) { return arriveDist(ctx, id === "sun" ? "solar-system" : id); }
 // fit = ระยะปลายทางคือระยะถึง (อัปเดตได้ถ้าสลับสเกลกลางทาง); ov = ปลายทางคือภาพรวมของชั้น (ovOf ทุกเฟรม)
 // ข้ามชั้นได้: เริ่มจากท่าปัจจุบันของชั้นที่ใช้งาน (กดใหม่กลางทาง = แผนใหม่จากตรงนั้น)
 export function goTo(ctx, id, dist, fit = false, ov = false) {
@@ -54,6 +55,7 @@ export function goTo(ctx, id, dist, fit = false, ov = false) {
 
 // card = false: ไปถึงโดยไม่เปิดการ์ด (ย้อนรอยด้วยการซูม) — ปุ่มข้อมูลยังเปิดเองได้
 export function select(ctx, id, card = true) {
+  if (OVS.has(id)) return goLayer(ctx, lay(id)); // ป้าย Milky Way ในกลุ่มท้องถิ่น = ไปชั้นทางช้างเผือก
   const d = find(id);
   if (!d) return;
   const { ui } = ctx;
@@ -118,8 +120,9 @@ export function stepWarp(ctx, dt) {
   ui.setFade(c.reduced ? p.fade : 0); // ครอสเฟดจริงไม่ทำจอมืด
 
   // ระยะจริงระหว่างสองเป้า (ไม่ใช่ระยะที่วาด) + ส่วนที่เดินทางไปแล้ว; ชั้นดาวบอกเป็นปีแสง
-  const total = dist3(w.src ?? kmOf(ctx, w.srcId), kmOf(ctx, w.toId));
-  const name = find(w.toId)?.name ?? (w.toId === GALAXY_OV ? "Milky Way" : "Nearby stars");
+  // ภาพรวม/บริเวณของชั้นนอกไม่มีจุดเดียวให้วัด: แสดงแค่ชื่อ
+  const total = [w.srcId, w.toId].some(vague) ? 0 : dist3(w.src ?? kmOf(ctx, w.srcId), kmOf(ctx, w.toId));
+  const name = find(w.toId)?.name ?? OV_NAME[lay(w.toId)];
   ui.setReadout(
     total > 0 ? `${name} · ${formatDistance(total)}` : name, // จุดชมที่ดวงอาทิตย์: ไม่มีระยะเดินทางให้บอก
     total > 0 ? `${formatIn(total * crossDone(c, w.t), p.layer)} travelled` : "",
@@ -127,6 +130,7 @@ export function stepWarp(ctx, dt) {
   if (w.t >= c.duration) arrive(ctx);
 }
 
+const vague = (id) => OUTER.has(lay(id)) && (OVS.has(id) || find(id)?.kind === "region");
 // ตำแหน่งจริง (กม.) ของปลายทาง warp; ภาพรวม Milky Way = ใจกลางดาราจักร
 export function kmOf(ctx, id) {
   return id === GALAXY_OV ? { x: CENTRE.x * LY_KM, y: CENTRE.y * LY_KM, z: CENTRE.z * LY_KM } : realKm(find(id), ctx.clock.date);
@@ -146,6 +150,7 @@ export function arrive(ctx) {
   if (w.to === "solar" && w.toId !== "solar-system" && ctx.S !== ctx.scaleTo) ctx.glide = { id: w.toId, d0: end.dist, s0: ctx.S };
   const [mn, mx] = limits(ctx, w.toId);
   sc.rest(mn, mx, spinOn(ctx));
+  if (OUTER.has(w.to)) ctx.outDist = outOv(ctx, w.to);
   ui.setReadout(null);
   ctx.lastWhere = 0; // ตัวบอกระยะตอนพักขึ้นทันทีเฟรมนี้
   ui.setFade(0);
@@ -169,7 +174,7 @@ export function goOv(ctx, r) {
   ctx.ui.setSelected(ctx.sel);
   for (const L of LS) ctx.scs[L].setSelected(ctx.sel);
   ctx.ui.hideCard(!r);
-  const id = r === GALAXY_OV ? GALAXY_OV : r ? OVERVIEW : "sun";
+  const id = r ?? "sun";
   goTo(ctx, id, ovOf(ctx, id), false, true);
 }
 // แถบสเกล / ซูมทะลุ → ภาพรวมของชั้น L (ลิงก์ตามไปด้วย; ระบบสุริยะ = ไม่มี #)
@@ -205,6 +210,7 @@ export function startAt(ctx) {
   else ui.hideCard(!r);
   const [mn, mx] = limits(ctx, ctx.cam);
   scs[L].rest(mn, mx, spinOn(ctx));
+  if (OUTER.has(L)) ctx.outDist = outOv(ctx, L);
   if (L === "galaxy" && ctx.cam === SGR) bhIn(ctx, true); // ลิงก์ตรง: เปิดหลุมดำเลยที่ 2.4 AU
   ui.setSelected(ctx.sel);
   for (const k of LS) scs[k].setSelected(ctx.sel);

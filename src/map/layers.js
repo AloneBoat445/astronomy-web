@@ -1,4 +1,4 @@
-// ชั้นของแผนที่ (solar = AU, stars = ly, galaxy = ly) — คณิตล้วน ไม่มี Three.js
+// ชั้นของแผนที่ (solar = AU, stars/galaxy = ly, group/cosmos = ล้านปีแสง) — คณิตล้วน ไม่มี Three.js
 // ดวงอาทิตย์เป็นจุดกำเนิดของทุกชั้น
 import { planWarp, poseAt, warpDuration } from "./warp.js";
 import { AU_PER_LY, AU_KM, LY_KM } from "./units.js";
@@ -8,26 +8,30 @@ export const LAYERS = {
   solar: { unit: "AU", extent: 50 },
   stars: { unit: "ly", extent: 100 },
   galaxy: { unit: "ly", extent: 60000 },
+  group: { unit: "Mly", extent: 4 },
+  cosmos: { unit: "Mly", extent: 300 },
 };
 
 // ลำดับชั้นจากในสุดไปนอกสุด
-export const ORDER = ["solar", "stars", "galaxy"];
-// ระยะส่งต่อระหว่างชั้นที่ติดกัน (หน่วยของชั้นใน): 2,000 AU และ 2,000 ly
-const HAND = { "solar|stars": 2000, "stars|galaxy": 2000 };
+export const ORDER = ["solar", "stars", "galaxy", "group", "cosmos"];
+// ระยะส่งต่อระหว่างชั้นที่ติดกัน (หน่วยของชั้นใน): 2,000 AU, 2,000 ly, 400,000 ly, 20 ล้านปีแสง
+const HAND = { "solar|stars": 2000, "stars|galaxy": 2000, "galaxy|group": 400000, "group|cosmos": 20 };
+const PER_AU = { AU: 1, ly: AU_PER_LY, Mly: AU_PER_LY * 1e6 }; // หนึ่งหน่วย = กี่ AU
 
 const LEG_S = 1.2; // วินาทีต่อชั้นที่ข้าม
 const MAX_S = 7;
 const REDUCED_S = 0.8;
 const FADE_S = 0.4; // ช่วงครอสเฟดรอบจุดส่งต่อ
 const SUN = { x: 0, y: 0, z: 0 };
-const FLOOR = { solar: 1e-7, stars: 1e-12, galaxy: 1e-9 };
-const FAR = { solar: 500, stars: 1000, galaxy: 1e7 };
+const FLOOR = { solar: 1e-7, stars: 1e-12, galaxy: 1e-9, group: 1e-6, cosmos: 1e-5 };
+const FAR = { solar: 500, stars: 1000, galaxy: 1e7, group: 200, cosmos: 1e4 };
 
 // แปลงระยะกล้องข้ามหน่วย (หน่วยเดียวกัน = 1:1)
 export function toLayer(dist, from, to) {
   const a = LAYERS[from].unit, b = LAYERS[to].unit;
   if (a === b) return dist;
-  return a === "AU" ? dist / AU_PER_LY : dist * AU_PER_LY;
+  if (a === "AU" && b === "ly") return dist / AU_PER_LY;
+  return dist * (PER_AU[a] / PER_AU[b]);
 }
 
 // ระยะส่งต่อระหว่างชั้น a|b แปลงเป็นหน่วยของชั้น layer
@@ -226,7 +230,7 @@ export function convertPose(p, from, to) {
   return { target: { x: p.target.x * k, y: p.target.y * k, z: p.target.z * k }, dist: p.dist * k };
 }
 
-const KM = { solar: AU_KM, stars: LY_KM, galaxy: LY_KM };
+const KM = { solar: AU_KM, stars: LY_KM, galaxy: LY_KM, group: LY_KM * 1e6, cosmos: LY_KM * 1e6 };
 const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 // ส่วนของทางที่เป้าเลื่อนไปแล้ว (0..1) นับเป็นกม.จริงของทุกขา
@@ -255,8 +259,8 @@ export function srcKm(pose, layer) {
 }
 
 export function realKm(dest, date) {
-  if (!dest || dest.kind === "anchor") return O();
-  if (dest.layer === "stars" || dest.layer === "galaxy") {
+  if (!dest || dest.kind === "anchor" || dest.kind === "region") return O(); // จุดชม/บริเวณที่เราอยู่ข้างใน
+  if (dest.layer !== "solar" && LAYERS[dest.layer]) {
     const s = dest.layer === "stars" ? dest.system ?? dest : dest; // ดาวแคตตาล็อกมี pos/distanceLy เอง
     const p = s.pos, r = Math.hypot(p.x, p.y, p.z);
     const k = r > 0 ? (s.distanceLy * LY_KM) / r : 0;

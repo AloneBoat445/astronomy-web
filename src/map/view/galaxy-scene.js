@@ -16,9 +16,10 @@ import { mapTier } from "../../lib/quality.js";
 import { rng } from "../rng.js";
 import { glowTex } from "./mesh.js";
 import { createRig } from "./rig.js";
+import { createCloudPass } from "./cloud-pass.js";
 import { createCygnus } from "./cygnus-view.js";
 import { GLOW_STOPS, createNebula, softDot } from "./nebula-view.js";
-import { NEBULA, NEB_BIG, fadeFor } from "../nebula.js";
+import { NEBULA, fadeFor } from "../nebula.js";
 
 const U = DISC_LY / 10; // 1 หน่วย mockup (รัศมีดิสก์ = 10) = 5,000 ly
 const BLUE = 0x8fb0db; // --blue ใน MASTER.md: ดวงอาทิตย์ "you are here" + จุดที่เลือก
@@ -403,6 +404,8 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   // ดิสก์ไม่หมุนเอง (แขนต้องผ่านดวงอาทิตย์ตลอด) — กล้องหมุนช้า ๆ ผ่าน rest()
   function spin(dt) { cyg?.tick(dt); }
 
+  const clouds = createCloudPass(renderer, scene, camera);
+
   let shown = true;
   // ซูมใกล้ใจกลาง: หรี่ sprite แสงนวลและดาวใจกลาง (คำนวณระยะเดียวต่อเฟรม)
   function nearDim() {
@@ -423,6 +426,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
     cyg?.update(camera, rig.h);
     fadeFar();
     dimMarks();
+    clouds.render(nebs, rig.w * pr, rig.h * pr, T.nebScale);
     if (T.bloom && comp) comp.render();
     else renderer.render(scene, camera);
   }
@@ -442,6 +446,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
     for (const x of disposables) x.dispose?.();
     for (const n of nebs) n.dispose();
     cyg?.dispose();
+    clouds.dispose();
     for (const g of discGeo) g.dispose();
     if (comp) { bloom.dispose(); out.dispose(); comp.dispose(); } // คืน render target ของ bloom
     renderer.dispose();
@@ -453,7 +458,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
     get fov() { return camera.fov; },
     setDate() {}, setScale() {}, pos, place, rest, follow, pose, resize, setShift, project, pick, setSelected, spin, render, dispose, setUp,
     setVisible, setOpacity, extent, setTier, setCatalog,
-    get nebBig() { return nebs.some((n) => n.px >= NEB_BIG); }, // มีเนบิวลาใหญ่บนจอ
+    get nebBig() { return nebs.some((n) => n.big); }, // มีเนบิวลาใหญ่บนจอ
     get tier() { return { ...T }; },
     get size() { return { w: rig.w, h: rig.h }; },
   };

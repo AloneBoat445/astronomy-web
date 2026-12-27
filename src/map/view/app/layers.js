@@ -1,11 +1,12 @@
 // แสดง/ซ่อนชั้น, ความทึบของ canvas, ชั้นที่ใช้งาน
 import { canvasAlpha } from "../../layers.js";
-import { loadCat } from "./catalog.js";
+import { loadCat, loadGalaxies } from "./catalog.js";
 import { LS } from "./state.js";
 
 // ---- แสดง/ซ่อนชั้น ----
 export function setVis(ctx, L, on) {
   if (on && L !== "solar") loadCat(ctx);
+  if (on && L === "cosmos") loadGalaxies(ctx);
   if (ctx.vis[L] === on) return;
   ctx.vis[L] = on;
   ctx.scs[L].setVisible(on);

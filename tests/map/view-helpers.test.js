@@ -233,7 +233,7 @@ describe("layerGroup", () => {
 describe("listGroups", () => {
   const g = listGroups(ALL);
   it("adds Nearby stars after Interstellar visitors, then the Milky Way", () => {
-    expect(g.map((x) => x.title)).toEqual(["Star", "Planets", "Dwarf planets", "Moons", "Asteroids", "Comets", "Interstellar visitors", "Nearby stars", "Milky Way"]);
+    expect(g.map((x) => x.title)).toEqual(["Star", "Planets", "Dwarf planets", "Moons", "Asteroids", "Comets", "Interstellar visitors", "Nearby stars", "Milky Way", "Local Group", "Nearby universe"]);
     const solar = g.slice(0, 7).flatMap((x) => x.items.map((i) => i.id));
     expect(solar.sort()).toEqual(DESTINATIONS.map((d) => d.id).sort());
   });
@@ -459,7 +459,7 @@ function fakeDom() {
 
 describe("SCALE_NAME", () => {
   it("names the three layers", () => {
-    expect(SCALE_NAME).toEqual({ solar: "Solar System scale", stars: "Stellar neighbourhood scale", galaxy: "Galactic scale" });
+    expect(SCALE_NAME).toEqual({ solar: "Solar System scale", stars: "Stellar neighbourhood scale", galaxy: "Galactic scale", group: "Local Group scale", cosmos: "Supercluster scale" });
   });
 });
 
@@ -474,9 +474,9 @@ describe("whereCard", () => {
   });
   afterEach(() => off());
   it("lists the three layers and marks the current one with aria-current", () => {
-    expect(layerBtns().map((b) => b.attrs["data-layer"])).toEqual(["solar", "stars", "galaxy"]);
+    expect(layerBtns().map((b) => b.attrs["data-layer"])).toEqual(["solar", "stars", "galaxy", "group", "cosmos"]);
     w.set("stars");
-    expect(layerBtns().map((b) => b.getAttribute("aria-current"))).toEqual([null, "true", null]);
+    expect(layerBtns().map((b) => b.getAttribute("aria-current"))).toEqual([null, "true", null, null, null]);
     expect(cls("m-wsc").textContent).toContain("Stellar neighbourhood scale");
     expect(cls("m-wsc").textContent).toContain("Change scale");
   });
@@ -535,7 +535,9 @@ describe("view span", () => {
     expect(spanText(0.634, "AU")).toBe("View spans 0.63 AU");
     expect(spanText(NaN, "AU")).toBeNull();
     expect(spanText(0, "ly")).toBeNull();
-    expect(SPAN_UNIT).toEqual({ solar: "AU", stars: "ly", galaxy: "ly", bh: "AU" });
+    expect(SPAN_UNIT).toEqual({ solar: "AU", stars: "ly", galaxy: "ly", group: "million ly", cosmos: "million ly", bh: "AU" });
+    expect(spanText(3.62, "million ly")).toBe("View spans 3.6 million ly");
+    expect(spanText(0.24, "million ly")).toBe("View spans 240,000 ly");
   });
 });
 

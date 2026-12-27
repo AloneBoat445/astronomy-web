@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DESTINATIONS, ALL, STAR_DESTS, GALAXY_DESTS, findDestination, searchDestinations } from "../../src/map/search.js";
+import { DESTINATIONS, ALL, STAR_DESTS, GALAXY_DESTS, GROUP_DESTS, COSMOS_DESTS, findDestination, searchDestinations } from "../../src/map/search.js";
 import { PLANETS } from "../../src/map/data/planets.js";
 import { VISITORS } from "../../src/map/data/visitors.js";
 
@@ -57,7 +57,7 @@ describe("search — nearby stars", () => {
   it("ids are unique across layers and every star destination is findable", () => {
     const ids = ALL.map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ALL).toHaveLength(DESTINATIONS.length + STAR_DESTS.length + GALAXY_DESTS.length);
+    expect(ALL).toHaveLength(DESTINATIONS.length + STAR_DESTS.length + GALAXY_DESTS.length + GROUP_DESTS.length + COSMOS_DESTS.length);
     expect(findDestination("proxima-cen-b")).toBeNull(); // ค่าเริ่มต้นยังเป็นชั้นสุริยะ
     expect(findDestination("proxima-cen-b", ALL).kind).toBe("exoplanet");
     for (const d of ALL) expect(d.sources.length, d.id).toBeGreaterThan(0);

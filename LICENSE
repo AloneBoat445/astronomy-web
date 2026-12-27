@@ -23,9 +23,12 @@ its own terms. This notice does not claim it. In particular:
   - Data from NASA Open APIs (APOD, NeoWs), NASA/JPL Solar System Dynamics, the NASA
     Exoplanet Archive (Caltech/IPAC) and Launch Library 2 (The Space Devs). APOD images
     marked with a copyright belong to their owners.
+  - Star data derived from the HYG Database v4.2 (public/data/hyg-stars.json,
+    public/data/hyg-bright.json) and galaxy data derived from OpenNGC
+    (public/data/ngc-galaxies.json), both licensed under CC BY-SA 4.0. See the
+    notices next to those files.
   - Open-source libraries listed in package.json, under their own licences, including
-    Astro (MIT), three.js (MIT), Vitest (MIT) and GSAP (GreenSock Standard "no charge"
-    licence).
+    Astro (MIT), three.js (MIT) and Vitest (MIT).
   - Fonts served by Google Fonts: Archivo and IBM Plex Sans (SIL Open Font License 1.1).
 
 For permission requests, contact the copyright holder through GitHub:

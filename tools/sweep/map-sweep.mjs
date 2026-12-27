@@ -294,7 +294,7 @@ async function open(page, id) {
 
 // ปลายทางของการปีน (สเปกจาก Task 4): null = ไม่มีที่ให้ไป
 function climbGoal(stops, layer, cam, dir) {
-  const order = ["solar", "stars", "galaxy"];
+  const order = Object.keys(stops); // เรียงจากในไปนอก
   const ov = cam === stops[layer] || (layer === "solar" && cam === "solar-system"); // solar-system = ภาพรวมระบบสุริยะ
   if (ov) {
     const to = order[order.indexOf(layer) + (dir === "out" ? 1 : -1)];
@@ -407,7 +407,7 @@ try {
     // solar-system (ป้ายในชั้นดาว) ลิงก์ตรงไปภาพรวมระบบสุริยะ (route.js layerOf)
     ...m.dests.map((d) => ({ id: d.id, name: d.name, layer: d.id === "solar-system" ? "solar" : d.layer, cam: d.id, link: d.id, pick: true, ov: d.id === m.stops.solar })),
     { id: m.stops.stars, layer: "stars", cam: m.stops.stars, link: m.stops.stars, pick: false, ov: true },
-    { id: m.stops.galaxy, layer: "galaxy", cam: m.stops.galaxy, link: m.stops.galaxy, pick: false, ov: true },
+    ...["galaxy", "group", "cosmos"].map((L) => ({ id: m.stops[L], layer: L, cam: m.stops[L], link: m.stops[L], pick: false, ov: true })),
   ];
   if (only) list = list.filter((d) => only.includes(d.id));
   list.stops = m.stops;

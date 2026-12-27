@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ภาพตัวอย่างชั้นนอกดาราจักร</title>
+<meta name="claude:search" content="Interactive 3D mockup of the outer layers of a space map: the Local Group, the Andromeda Galaxy, nearby real galaxies out to 100 million light-years, and the Laniakea supercluster with flowing lines. Tabs switch scenes; drag to turn, scroll or pinch to zoom.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Noto+Sans+Thai:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--void:#07080b;--plate:#101217;--edge:#262a33;--ink:#ece6da;--dust:#9a9488;--disc:#e3a15c;--on-disc:#1a1206;--blue:#8fb0db}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100vh;height:100dvh;background:var(--void);color:var(--ink);font:400 16px/1.55 Inter,"Noto Sans Thai",sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+nav{position:fixed;inset:0 0 auto;padding:12px 16px;display:flex;gap:6px;overflow-x:auto;z-index:5;scrollbar-width:none}
+button{font:inherit;font-size:15px;color:var(--ink);background:rgba(16,18,23,.88);border:1px solid var(--edge);border-radius:999px;min-height:44px;padding:0 16px;cursor:pointer;white-space:nowrap;flex:none}
+button[aria-pressed=true]{background:var(--disc);border-color:var(--disc);color:var(--on-disc)}
+button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+section{position:fixed;left:16px;bottom:16px;width:min(27em,calc(100% - 32px));padding:14px 16px;background:rgba(16,18,23,.88);border:1px solid var(--edge);border-radius:2px;z-index:5}
+h1{font-size:20px;font-weight:500;line-height:1.3;margin:0 0 4px}
+p{margin:0;font-size:15px;color:var(--dust)}
+#ab{margin-top:10px;display:flex;gap:6px;flex-wrap:wrap}#ab[hidden]{display:none}
+#lb span{position:fixed;left:0;top:0;font-size:13px;white-space:nowrap;pointer-events:none;text-shadow:0 0 4px var(--void),0 0 8px var(--void);z-index:3}
+#lb .o{color:var(--disc);font-size:14px}#lb .r{color:var(--dust)}#lb .s{color:var(--blue)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="ภาพสามมิติ ลากเพื่อหมุน เลื่อนเพื่อซูม"></canvas>
+<nav id="tabs"></nav>
+<div id="lb" aria-hidden="true"></div>
+<section><h1 id="h">กำลังโหลด</h1><p id="n">กำลังเตรียมภาพสามมิติ</p>
+<div id="ab" hidden><button id="a1" aria-pressed="false">แบบ ก: เส้นไหลอย่างเดียว</button><button id="a2" aria-pressed="true">แบบ ข: เส้นไหลและกาแล็กซีจริง</button></div></section>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+// พิกัดซูเปอร์กาแล็กติก หน่วยล้านปีแสง (แกน z ของข้อมูล = ขึ้นบนจอ)
+const D = {"lg": [["Large Magellanic Cloud", -0.11, -0.08, -0.09, 2], ["Small Magellanic Cloud", -0.14, -0.14, -0.05, 1.5], ["NGC 6822", -0.58, -0.67, 1.37, 1.2], ["IC 10", 2.08, -0.2, 0.68, 1.2], ["IC 1613", 1.16, -2.08, -0.07, 1.2], ["WLM", 0.41, -2.98, 0.43, 1.1], ["Leo A", 0.8, 2.2, -1.13, 0.7], ["Leo I", 0.01, 0.68, -0.47, 0.6], ["Leo II", 0.03, 0.66, -0.19, 0.5], ["Fornax Dwarf", -0.03, -0.4, -0.23, 0.7], ["Sculptor Dwarf", -0.03, -0.28, -0.05, 0.5], ["Draco Dwarf", 0.13, 0.13, 0.18, 0.4], ["Sextans Dwarf", -0.06, 0.22, -0.18, 0.4], ["Phoenix Dwarf", -0.37, -1.29, -0.51, 0.5], ["Pegasus Dwarf", 1.6, -2.21, 1.24, 0.8], ["Cetus Dwarf", 0.59, -2.38, 0.16, 0.6], ["Tucana Dwarf", -1.93, -2.12, -0.05, 0.5], ["NGC 185", 1.87, -0.56, 0.5, 0.9], ["NGC 147", 2.14, -0.64, 0.61, 0.9]], "at": [["Great Attractor (Norma)", -216.13, -31.1, 26.85, 11, 1], ["Centaurus Cluster", -152.7, 66.7, -33.69, 2.5, 1], ["Hydra Cluster", -108.27, 92.96, -109.71, 1.8, 1], ["Virgo Cluster", -12.02, 52.6, -2.2, 1.1, 1], ["Pavo-Indus", -177.0, -84.82, 38.42, 1, 1], ["Perseus Cluster", 227.36, -48.99, -59.21, 7, 0], ["", 199.21, -93.05, -7.61, 3.5, 0], ["Coma Cluster", 2.08, 316.65, 46.11, 8, 0], ["Shapley Supercluster", -556.45, 335.59, -15.46, 30, 0], ["", -96.92, 310.54, 379.69, 12, 0]], "m31": [2.27, -1.0, 0.55], "m33": [2.33, -1.43, -0.0], "gn": [0.0, 0.9939, 0.1101], "near": [["Virgo Cluster (M87)", -12.03, 52.6, -2.21], ["Fornax Cluster", -6.06, -46.34, -42.25], ["Whirlpool Galaxy", 8.63, 25.3, 8.34], ["Sombrero Galaxy", -18.4, 24.69, -3.61], ["Pinwheel Galaxy", 8.63, 17.36, 8.07], ["Centaurus A", -11.58, 4.27, -1.13], ["Bode's Galaxy", 8.89, 7.76, 0.12], ["Sculptor Galaxy", 0.31, -11.35, -0.99]]};
+const W = (a) => new THREE.Vector3(a[0], a[2], -a[1]);
+const $ = (i) => document.getElementById(i), V = (x, y, z) => new THREE.Vector3(x, y, z);
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const renderer = new THREE.WebGLRenderer({ canvas: $("c"), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+renderer.setClearColor(new THREE.Color().setRGB(.00016, .00021, .0005, THREE.LinearSRGBColorSpace), 1);
+let sd = 7; const rnd = () => ((sd = (sd * 16807) % 2147483647) - 1) / 2147483646, g3 = () => rnd() + rnd() + rnd() - 1.5;
+
+const tex = (stops) => { const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  stops.forEach(([o, a]) => r.addColorStop(o, `rgba(255,255,255,${a})`)); g.fillStyle = r; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const DOT = tex([[0, 1], [.25, .6], [1, 0]]), GLOW = tex([[0, 1], [.08, .75], [.2, .2], [.4, .06], [.65, .015], [1, 0]]);
+const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
+function points(P, C, size) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ size, map: DOT, vertexColors: true, sizeAttenuation: false, ...add })); p.frustumCulled = false; return p; }
+function sky(scene, r, n = 1500) { const P = [], C = []; for (let i = 0; i < n; i++) { const u = rnd() * 2 - 1, a = rnd() * 6.283, s = Math.sqrt(1 - u * u), b = .05 + rnd() ** 4 * .35, w = rnd(); P.push(s * Math.cos(a) * r, u * r, s * Math.sin(a) * r); C.push(b * (.8 + w * .4), b * .92, b * (1.2 - w * .4)); } scene.add(points(P, C, 2)); }
+function sprite(hex, size, at, op = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: hex, opacity: op, ...add })); s.scale.setScalar(size); s.position.copy(at); return s; }
+const NOISE = `float h3(vec3 p){ p = fract(p*.3183099+.1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+  float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+    return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+               mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+  float fbm(vec3 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*n3(p); p=p*2.03+vec3(1.7,9.2,3.1); a*=.5; } return s; }`;
+
+// ---------- กาแล็กซีกังหันสามมิติ: เดินลำแสงในแผ่นบาง รัศมี 1 (ดาวเก่าอุ่น + แขนดาวใหม่ฟ้า + เลนฝุ่นบังแสง) ----------
+function galaxy(scene, at, R, normal, { arms = 2, pitch = 4.2, ring = 0, bulge = 1, warm = 1, gain = 1, steps = 60, bar = 0, seed = 0 } = {}) {
+  const g = new THREE.Group(); g.position.copy(at); g.scale.setScalar(R); g.quaternion.setFromUnitVectors(V(0, 1, 0), normal.clone().normalize());
+  const m = new THREE.ShaderMaterial({ uniforms: { cam: { value: V(0, 0, 0) } }, side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: `varying vec3 vL; void main(){ vL = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `uniform vec3 cam; varying vec3 vL;` + NOISE + `
+      const float H = .17;
+      void samp(vec3 p, out vec3 e, out float x){ e = vec3(0.); x = 0.; float r = length(p.xz), y = abs(p.y); if (r > 1.) return;
+        float a = atan(p.z, p.x), ph = ${arms.toFixed(1)}*a - ${pitch.toFixed(2)}*${arms.toFixed(1)}*log(r+.04), ed = 1.-smoothstep(.62,1.,r);
+        vec3 q = vec3(p.x, p.y*2.5, p.z) + ${seed.toFixed(1)};
+        float n = fbm(q*5.), f = fbm(q*17.+n*2.);
+        float arm = pow(.5+.5*cos(ph + (n-.47)*5.), 2.2), thin = exp(-y/.016), fat = exp(-y/.045);
+        float ri = ${ring.toFixed(2)}*exp(-pow((r-.52)/.085,2.));
+        float disk = exp(-r*3.1), inn = smoothstep(.06,.22,r);
+        float young = (arm*.9 + ri*.9 + .06)*thin*inn*ed*(.18+disk)*pow(f*1.75,3.);
+        float hii = smoothstep(.70,.80,fbm(q*30.+7.))*(arm+ri)*thin*inn*ed;
+        float old = disk*fat*ed*(.55+.5*n);
+        float bl = exp(-length(vec3(p.x*${(1 - bar * .45).toFixed(2)}, p.y*1.45, p.z*${(1 + bar * .5).toFixed(2)}))*17.)*${bulge.toFixed(2)};
+        e = vec3(1.,.70,.42)*old*${(2.6 * warm).toFixed(2)} + vec3(.36,.55,1.)*young*17. + vec3(1.,.20,.36)*hii*2.2 + vec3(1.,.66,.36)*bl*3.4;
+        float ln = pow(.5+.5*cos(ph + 1.15 + (n-.47)*6.), 3.);
+        x = (ln*1.2 + ri*.7 + .15)*exp(-y/.009)*smoothstep(.04,.13,r)*(1.-smoothstep(.6,.95,r))*pow(f*1.8,2.6)*95.; e *= ${gain.toFixed(2)}; }
+      void main(){ vec3 d = normalize(vL-cam); float b = dot(cam,d), h = b*b-dot(cam,cam)+1.; if (h<0.) discard; h = sqrt(h);
+        float t0 = max(-b-h,0.), t1 = -b+h; float iy = abs(d.y)<1e-4 ? 1e4 : 1./d.y, u = (-H-cam.y)*iy, v = (H-cam.y)*iy; t0 = max(t0,min(u,v)); t1 = min(t1,max(u,v)); if (t1<=t0) discard;
+        float dt = (t1-t0)/float(${steps}), j = h3(vec3(gl_FragCoord.xy*.731,3.17)), T = 1.; vec3 c = vec3(0.);
+        for (int i=0;i<${steps};i++){ vec3 e; float x; samp(cam+d*(t0+(float(i)+j)*dt), e, x); c += T*e*dt; T *= exp(-x*dt); if (T<.02) break; }
+        gl_FragColor = vec4(c, T);
+        #include <colorspace_fragment>
+      }` });
+  const s = new THREE.Mesh(new THREE.SphereGeometry(1.03, 32, 16), m); s.frustumCulled = false; g.add(s); scene.add(g); g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert(); s.onBeforeRender = (_, __, c) => { m.uniforms.cam.value.copy(c.position).applyMatrix4(inv); m.uniformsNeedUpdate = true; }; s.renderOrder = 1; return g;
+}
+// กาแล็กซีแคระ: กลุ่มดาวฟุ้งเล็ก ๆ
+function dwarf(scene, at, r, blue) { const n = 160, P = [], C = [], k = V(1, .5 + rnd() * .4, .6 + rnd() * .4); for (let i = 0; i < n; i++) { const b = .06 + rnd() ** 2 * .3, w = blue ? rnd() : .15; P.push(at.x + g3() * r * k.x * .8, at.y + g3() * r * k.y * .8, at.z + g3() * r * k.z * .8); C.push(b * (1 - w * .35), b * .85, b * (.65 + w * .6)); }
+  scene.add(points(P, C, 1.8), sprite(blue ? 0x9db8ff : 0xffd9b0, r * 5, at, .5)); }
+function ringSet(v, list, unit) { const G = new THREE.Group(); for (const r of list) { const p = []; for (let i = 0; i <= 180; i++) p.push(V(Math.cos(i / 90 * Math.PI) * r, 0, Math.sin(i / 90 * Math.PI) * r)); G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(p), new THREE.LineBasicMaterial({ color: 0x8fb0db, transparent: true, opacity: .22, depthWrite: false }))); v.labels.push([V(r * .707, 0, r * .707), `${r}${unit}`, "r", 50]); } v.scene.add(G); }
+function view(o) { const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(45, 1, o.near, o.far); cam.position.copy(o.from); if (innerWidth < innerHeight) cam.position.sub(o.target ?? V(0, 0, 0)).multiplyScalar(1.35).add(o.target ?? V(0, 0, 0)); return { labels: [], bloom: .35, spin: .3, target: V(0, 0, 0), ...o, scene, cam }; }
+
+// กาแล็กซีจริงจากแคตตาล็อก OpenNGC: [x, y, z, ความสว่างแท้ 0–9, ชนิด 0 รี/1 กังหัน/2 กังหันหลวม]
+const GAL = await (await fetch("gal.json")).json();
+function field(scene, rMax, k, pow, dim = 1) { const P = [], C = [], S = [], col = [0xffc58f, 0xf2ead8, 0x9fc0ff].map((h) => new THREE.Color(h));
+  for (const [x, y, z, m, t] of GAL) { const p = W([x, y, z]); if (p.length() > rMax) continue; const c = col[t]; P.push(p.x, p.y, p.z); C.push(c.r * dim, c.g * dim, c.b * dim); S.push((1.6 + m ** 1.5 * .55) * k); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("c", new THREE.Float32BufferAttribute(C, 3)); g.setAttribute("s", new THREE.Float32BufferAttribute(S, 1));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ ...add, uniforms: { map: { value: GLOW }, pr: { value: renderer.getPixelRatio() }, d0: { value: pow } },
+    vertexShader: `attribute vec3 c; attribute float s; varying vec3 v; varying float a; uniform float pr, d0; void main(){ v = c; vec4 p = modelViewMatrix*vec4(position,1.); float k = clamp(pow(d0/-p.z,.7),.35,3.5); a = clamp(k,.45,1.); gl_PointSize = s*k*pr*1.5; gl_Position = projectionMatrix*p; }`,
+    fragmentShader: `varying vec3 v; varying float a; uniform sampler2D map; void main(){ gl_FragColor = vec4(v*texture2D(map,gl_PointCoord).a*a,1.);
+      #include <colorspace_fragment>
+    }` })); m.frustumCulled = false; scene.add(m); return m; }
+
+// ---------- ฉาก ----------
+const M31 = W(D.m31), M33 = W(D.m33), MWN = W(D.gn), UP = V(0, 1, 0);
+const tilt = (at, inc, spin) => { const n = at.clone().normalize(), s = n.clone().cross(UP).normalize().applyAxisAngle(n, spin); return n.applyAxisAngle(s, inc); }; // แกนหมุนเอียงจากแนวมองเห็นของเรา
+const make = {
+  group() { const mid = M31.clone().multiplyScalar(.5), v = view({ near: .002, far: 90, from: mid.clone().add(V(1.1, 1.5, 3.1)), target: mid, min: .25, max: 9, bloom: .3 }); sky(v.scene, 40);
+    ringSet(v, [1, 2, 3], " ล้านปีแสง");
+    galaxy(v.scene, V(0, 0, 0), .19, MWN, { arms: 2, pitch: 4.6, bar: 1, bulge: .8, gain: .8, steps: 44 }); galaxy(v.scene, M31, .27, tilt(M31, 1.34, .9), { ring: 1, pitch: 6.5, bulge: 1.15, gain: .8, steps: 44, seed: 3 }); galaxy(v.scene, M33, .11, tilt(M33, .95, .3), { arms: 2, pitch: 3, bulge: .15, warm: .6, gain: 1.1, steps: 36, seed: 8 });
+    v.labels.push([V(0, .02, 0), "Milky Way", "s", -9], [M31, "Andromeda Galaxy", "o", -8], [M33, "Triangulum Galaxy", "o", -7]);
+    for (const [n, x, y, z, s] of D.lg) { const p = W([x, y, z]); dwarf(v.scene, p, .016 + s * .012, s > 1); v.labels.push([p, n, "", 5 - s]); } return v; },
+  andromeda() { const v = view({ near: .005, far: 90, from: V(.5, .56, 1.85), min: .35, max: 7, bloom: .32, spin: .25 }); sky(v.scene, 40, 2600);
+    galaxy(v.scene, V(0, 0, 0), 1, V(0, 1, 0), { ring: 1, pitch: 6.5, bulge: 1.1, gain: 1.15, steps: 80, seed: 3 });
+    const P = [], C = []; for (let i = 0; i < 9000; i++) { const r = -Math.log(1 - rnd() * .97) * .26, a = rnd() * 6.283, b = .03 + rnd() ** 5 * .5, w = rnd(); if (r > 1.05) continue; P.push(Math.cos(a) * r, g3() * .02, Math.sin(a) * r); C.push(b * (.75 + w * .3), b * .88, b * (1.15 - w * .35)); }
+    for (let i = 0; i < 700; i++) { const r = .15 + rnd() ** 1.5 * 1.1, u = rnd() * 2 - 1, a = rnd() * 6.283, s = Math.sqrt(1 - u * u), b = .05 + rnd() ** 3 * .3; P.push(s * Math.cos(a) * r, u * r, s * Math.sin(a) * r); C.push(b, b * .85, b * .65); }
+    const st = points(P, C, 1.7); st.renderOrder = 2; v.scene.add(st);
+    const blob = (at, r, n, sy) => { const p = [], c = []; for (let i = 0; i < n; i++) { const q = rnd() ** 1.8 * r, u = rnd() * 2 - 1, a = rnd() * 6.283, s = Math.sqrt(1 - u * u), b = .05 + rnd() ** 3 * .28; p.push(at.x + s * Math.cos(a) * q, at.y + u * q * sy, at.z + s * Math.sin(a) * q * .6); c.push(b, b * .82, b * .6); } const o = points(p, c, 1.7); o.renderOrder = 2; const g = sprite(0xffd2a0, r * 2.6, at, .55); g.renderOrder = 2; v.scene.add(o, g); };
+    const a = V(.30, -.16, .42), b = V(-.52, .26, -.34); blob(a, .06, 500, .9); blob(b, .12, 900, .5); v.labels.push([a, "M32", ""], [b, "M110", ""], [V(0, 0, 0), "Andromeda Galaxy", "o", -9]); return v; },
+  nearby() { const v = view({ near: .1, far: 900, from: V(-34, 46, 84), target: V(-8, 6, -18), min: 6, max: 260, bloom: .3, spin: .3 }); sky(v.scene, 420); field(v.scene, 105, 1, 60); ringSet(v, [25, 50, 75], " ล้านปีแสง");
+    v.scene.add(sprite(0x8fb0db, 3, V(0, 0, 0))); v.labels.push([V(0, 0, 0), "Milky Way", "s", -9]); D.near.forEach(([n, x, y, z], i) => { const p = W([x, y, z]), cl = /Cluster/.test(n); v.scene.add(sprite(cl ? 0xe3a15c : 0xf2ead8, cl ? 9 : 2.6, p, cl ? .4 : .9)); v.labels.push([p, n, cl ? "o" : "", i - 8]); }); return v; },
+  laniakea() { const GA = W(D.at[0].slice(1)), c = GA.clone().multiplyScalar(.62), v = view({ near: 1, far: 5000, from: c.clone().add(V(90, 520, 430)), target: c, min: 60, max: 1500, bloom: .42, spin: .35 }); sky(v.scene, 2400);
+    // สนามการไหล: ผลรวมแรงดึงของกระจุกใหญ่ตำแหน่งจริง → ปล่อยเส้นจากจุดสุ่ม ดูว่าไหลไปจบที่ไหน; จบที่แอ่งเดียวกับเรา = ลาเนียเคีย
+    const A = D.at.map(([n, x, y, z, m, i]) => ({ p: W([x, y, z]), m, i, s: i ? 1300 : 900 })), f = V(0, 0, 0), q = V(0, 0, 0);
+    // คลื่นความหนาแน่น (ภาพประกอบ) ทำให้เส้นรวมเป็นสายธารเหมือนใยเอกภพ แทนที่จะพุ่งตรงเข้าหาจุดเดียว
+    sd = 503; // ลายที่เส้นจากทางช้างเผือกไหลถึงใจกลางแอ่ง (ตามผลวิจัย: เราอยู่ในลาเนียเคีย)
+    const wave = Array.from({ length: 16 }, () => { const u = rnd() * 2 - 1, a = rnd() * 6.283, z = Math.sqrt(1 - u * u), k = 6.283 / (85 + rnd() * 130); return { k: V(z * Math.cos(a), u, z * Math.sin(a)).multiplyScalar(k), f: rnd() * 6.283 }; }), GAd = (p) => p.distanceTo(GA);
+    const flow = (p) => { f.set(0, 0, 0); for (const a of A) { q.copy(a.p).sub(p); const d = q.lengthSq() + a.s; f.addScaledVector(q, a.m / (d * Math.sqrt(d)) * 1e4); }
+      f.normalize(); q.set(0, 0, 0); for (const w of wave) q.addScaledVector(w.k, Math.cos(w.k.dot(p) + w.f)); return f.addScaledVector(q, 10 * Math.min(1, (GAd(p) / 170) ** 2)); };
+    const edge = (p) => p.distanceTo(c) + 34 * Math.sin(p.x * .017 + 1) * Math.sin(p.z * .015) + 22 * Math.sin(p.y * .03); // ขอบบ้านไม่กลมเป๊ะ
+    const P = [], C = [], U = [], O = [], hp = []; let home = 0;
+    const cin = [0x7a3512, 0xe3a15c, 0xfff0d6].map((h) => new THREE.Color(h)), cout = [0x14264d, 0x3a5fa8, 0x9db8ff].map((h) => new THREE.Color(h)), cc = new THREE.Color();
+    for (let i = 0; i < 3200; i++) { const u = rnd() * 2 - 1, a = rnd() * 6.283, s = Math.sqrt(1 - u * u), r = Math.cbrt(rnd()) * 430, p = i ? V(s * Math.cos(a) * r, u * r * .75, s * Math.sin(a) * r).add(c) : V(0, 0, 0), L = [p.clone()];
+      for (let k = 0; k < 190; k++) { const w = flow(p).clone().normalize(), h = p.clone().addScaledVector(w, 1.7); p.addScaledVector(flow(h).normalize(), 3.4); L.push(p.clone()); if (k > 14 && p.distanceTo(L[L.length - 13]) < 16) { L.length -= 11; break; } if (A.some((x) => x.p.distanceToSquared(p) < 90 && x.m > 3)) break; }
+      const inn = L.at(-1).distanceTo(GA) < 75; if (!i) L.forEach((x, k) => { hp.push(x.x, x.y, x.z); }); if (inn) home++; else if (rnd() > .42) continue; if (L.length < 6) continue; if (inn ? edge(L[0]) > 262 : edge(L[0]) < 250 && L[0].distanceTo(c) < 200) continue; const col = inn ? cin : cout, off = rnd() * 9;
+      for (let k = 1; k < L.length; k++) for (const j of [k - 1, k]) { const e = j / (L.length - 1); P.push(L[j].x, L[j].y, L[j].z); cc.copy(e < .7 ? col[0] : col[1]).lerp(e < .7 ? col[1] : col[2], e < .7 ? e / .7 : (e - .7) / .3); const b = (inn ? .20 : .11) * Math.min(1, j / 8) * (i ? 1 : 3) * (.12 + .88 * Math.min(1, (inn ? GAd(L[j]) : L[j].distanceTo(L.at(-1))) / 120)); C.push(cc.r * b, cc.g * b, cc.b * b); U.push(j * .06 + off); O.push(i ? 0 : 1); } }
+    v.scene.add(points(hp, hp.map((_, k) => [.3, .6, 1][k % 3]), 5)); v.home = home; v.end = hp.length ? Math.hypot(hp.at(-3) - GA.x, hp.at(-2) - GA.y, hp.at(-1) - GA.z) : -1; v.n = hp.length / 3; const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("c", new THREE.Float32BufferAttribute(C, 3)); g.setAttribute("u", new THREE.Float32BufferAttribute(U, 1)); g.setAttribute("o", new THREE.Float32BufferAttribute(O, 1));
+    const t = { value: 0 }; const ln = new THREE.LineSegments(g, new THREE.ShaderMaterial({ ...add, uniforms: { t }, vertexShader: `attribute vec3 c; attribute float u, o; varying vec3 v; varying float w, h; void main(){ v = c; w = u; h = o; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader: `uniform float t; varying vec3 v; varying float w, h; void main(){ float k = pow(.5+.5*cos((w - t*.35)*2.1), 10.); gl_FragColor = vec4(mix(v, vec3(.35,.6,1.)*.8, h*.7)*(.75+2.2*k), 1.);
+        #include <colorspace_fragment>
+      }` })); ln.frustumCulled = false; v.scene.add(ln); v.tick = (x) => { t.value = x; };
+    v.gal = field(v.scene, 560, .55, 420, .5); v.scene.add(sprite(0xffc27a, 110, GA, .3), sprite(0x8fb0db, 26, V(0, 0, 0)));
+    v.labels.push([V(0, 0, 0), "You are here", "s", -9]); D.at.forEach(([n, x, y, z, , i], k) => { if (!n) return; const p = W([x, y, z]); if (k) v.scene.add(sprite(i ? 0xffc98a : 0x9db8ff, i ? 34 : 60, p, .35)); v.labels.push([p, n, i ? "o" : "", k - 8]); }); return v; },
+};
+const INFO = {
+  group: ["Local Group", "กลุ่มดาราจักรท้องถิ่น", "เพื่อนบ้านของทางช้างเผือก ตำแหน่งและระยะตามจริง ส่วนกาแล็กซีวาดใหญ่กว่าจริงราว 4 เท่าให้มองเห็น"],
+  andromeda: ["Andromeda", "ดาราจักรแอนโดรเมดา", "กาแล็กซีใหญ่ที่ใกล้เราที่สุด ราว 2.5 ล้านปีแสง มีเลนฝุ่นมืดพาดแขนและกาแล็กซีบริวารสองแห่ง ลองหมุนดูด้านข้าง"],
+  nearby: ["Nearby galaxies", "กาแล็กซีใกล้เรา", "กาแล็กซีจริงในระยะราว 100 ล้านปีแสง สีส้มคือดาวแก่ สีฟ้าคือยังสร้างดาวใหม่ กลุ่มแน่นคือกระจุกดาราจักรหญิงสาว ข้อมูลจากแคตตาล็อก OpenNGC (CC BY-SA 4.0)"],
+  laniakea: ["Laniakea", "ลาเนียเคีย", "บ้านหลังใหญ่ของเรา กว้างราว 520 ล้านปีแสง เส้นทองคือทิศที่กาแล็กซีไหลไปรวมกัน จุดฟ้าคือเส้นทางของเรา เส้นน้ำเงินไหลไปหาเพื่อนบ้าน ตำแหน่งกระจุกเป็นของจริง ส่วนเส้นเป็นภาพประกอบ"],
+};
+// ---------- วาด ----------
+const comp = new EffectComposer(renderer), rp = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera()), bl = new UnrealBloomPass(new THREE.Vector2(256, 256), .4, .5, .35);
+comp.addPass(rp); comp.addPass(bl); comp.addPass(new OutputPass());
+const built = {}; let cur, ctl, id, rings = true, raf = 0, t0 = performance.now();
+function show(k) { if (!INFO[k]) k = "group"; id = k; cur = built[k] ??= make[k](); ctl?.dispose();
+  ctl = new OrbitControls(cur.cam, $("c")); Object.assign(ctl, { enableDamping: !still, enablePan: false, minDistance: cur.min, maxDistance: cur.max, autoRotate: !still && cur.spin > 0, autoRotateSpeed: cur.spin }); ctl.target.copy(cur.target);
+  ctl.addEventListener("start", () => { ctl.autoRotate = false; });
+  rp.scene = cur.scene; rp.camera = cur.cam; bl.strength = cur.bloom;
+  $("h").textContent = INFO[k][1]; $("n").textContent = INFO[k][2]; $("ab").hidden = k !== "laniakea";
+  for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.k === k);
+  $("lb").replaceChildren(...cur.labels.map(([, s, c]) => Object.assign(document.createElement("span"), { textContent: s, className: c }))); size(); }
+function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); comp.setPixelRatio(renderer.getPixelRatio()); comp.setSize(w, h); cur.cam.aspect = w / h; cur.cam.fov = w < h ? 62 : 45; cur.cam.setViewOffset(w, h, w > 900 ? -w * .06 : 0, h * (w > 900 ? .02 : .1), w, h); }
+const pv = V(0, 0, 0);
+function labels() { const box = document.querySelector("section").getBoundingClientRect(), used = [[box.left, box.top, box.right, box.bottom], [0, 0, innerWidth, 64]];
+  const L = cur.labels.map((l, i) => [l, i]).sort((a, b) => (a[0][3] ?? 0) - (b[0][3] ?? 0));
+  for (const [[p, s, c], i] of L) { const e = $("lb").children[i]; pv.copy(p).project(cur.cam); let ok = pv.z < 1 && Math.abs(pv.x) < 1 && Math.abs(pv.y) < 1;
+    const x = (pv.x + 1) / 2 * innerWidth + 10, y = (1 - pv.y) / 2 * innerHeight - 10, r = [x - 4, y, x + s.length * 7.4 + 4, y + 20];
+    if (ok && (r[2] > innerWidth || used.some((u) => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1]))) ok = false;
+    e.style.visibility = ok ? "" : "hidden"; if (ok) { used.push(r); e.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; } } }
+function draw() { const t = still ? 8 : (performance.now() - t0) / 1000; ctl.update(); cur.tick?.(t); if (cur.gal) cur.gal.visible = rings; comp.render(); labels(); }
+function loop() { raf = document.hidden ? 0 : requestAnimationFrame(loop); if (!window.__hold) draw(); }
+$("tabs").replaceChildren(...Object.entries(INFO).map(([k, [s]]) => { const b = document.createElement("button"); b.textContent = s; b.dataset.k = k; b.onclick = () => { history.replaceState(null, "", "#" + k); show(k); }; return b; }));
+const ab = (on) => { rings = on; $("a1").setAttribute("aria-pressed", !on); $("a2").setAttribute("aria-pressed", on); };
+$("a1").onclick = () => ab(false); $("a2").onclick = () => ab(true);
+addEventListener("resize", size); addEventListener("hashchange", () => show(location.hash.slice(1)));
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !raf) loop(); });
+window.__m = { show, draw, get cur() { return cur; } };
+show(location.hash.slice(1)); loop();
+</script>
+</body>
+</html>

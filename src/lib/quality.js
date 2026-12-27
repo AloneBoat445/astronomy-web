@@ -44,12 +44,13 @@ export function nextAction(q, next) {
 // ---------- คุณภาพชั้นแผนที่ (ดาราจักร + หลุมดำ Sgr A*) ----------
 // bloomRes = สเกลความละเอียด bloom, stars = จำนวนดาว, bhSteps = ก้าวแสง, bhScale = สเกล canvas หลุมดำ
 // เครื่องเล็ก/อ่อน (จอ < 640 หรือ แกน ≤ 4 หรือไม่รู้ค่า) เริ่มต่ำ; กลางเริ่มกลาง; แรงเริ่มสูงสุด
-const MAP_TOP = { bloomRes: 1, bloom: true, stars: 150000, bhSteps: 260, bhScale: 0.75, nebSteps: 72 };
-const MAP_MID = { bloomRes: 0.75, bloom: true, stars: 100000, bhSteps: 180, bhScale: 0.6, nebSteps: 56 };
-const MAP_LOW = { bloomRes: 0.5, bloom: true, stars: 60000, bhSteps: 120, bhScale: 0.5, nebSteps: 40 };
+const MAP_TOP = { bloomRes: 1, bloom: true, stars: 150000, bhSteps: 260, bhScale: 0.75, nebSteps: 72, nebScale: 0.75 };
+const MAP_MID = { bloomRes: 0.75, bloom: true, stars: 100000, bhSteps: 180, bhScale: 0.6, nebSteps: 56, nebScale: 0.6 };
+const MAP_LOW = { bloomRes: 0.5, bloom: true, stars: 60000, bhSteps: 120, bhScale: 0.5, nebSteps: 40, nebScale: 0.5 };
 // ค่าต่ำสุดของแต่ละขั้น (stars ไม่ต่ำกว่า 60,000)
 const MAP_FLOOR = { bloomRes: 0.5, bhSteps: 120, bhScale: 0.5, stars: 60000 };
-const NEB_STEPS = [40, 24, 16]; // ก้าวแสงของเนบิวลา: ลดทีละขั้น
+// เนบิวลา: ลดทีละขั้น — ความละเอียดก่อน (เมฆนุ่ม แทบไม่เห็นต่าง) แล้วค่อยลดก้าวแสง (เริ่มเห็นเม็ด)
+const NEB_DOWN = [["nebScale", 0.5], ["nebSteps", 40], ["nebSteps", 24], ["nebScale", 0.35], ["nebSteps", 16]];
 const MAP_SLOW_MS = 33; // ≈ 30 fps
 
 export function mapTier({ width = 0, cores = 4 } = {}) {
@@ -62,13 +63,14 @@ export function mapTier({ width = 0, cores = 4 } = {}) {
 // ขั้นที่อยู่ต่ำสุดแล้วข้ามไปขั้นถัดไป; ไม่มีอะไรให้ลด = คืนอ็อบเจกต์เดิม
 // hasBh = false (ไม่มีหลุมดำให้วาด) → ข้ามขั้นของหลุมดำ (ลดไปก็ไม่ช่วยเฟรมของดาราจักร)
 const BH_KEYS = new Set(["bhSteps", "bhScale"]);
-export function stepDownMap(t, avgMs, { hasBh = true, neb = false } = {}) {
+export function stepDownMap(t, avgMs, { hasBh = true, neb = false, disc = true } = {}) {
   if (avgMs <= MAP_SLOW_MS) return t;
-  // เนบิวลาใหญ่บนจอ = ตัวกินแรงหลัก → ลดก้าวของมันก่อน
-  const ns = neb ? NEB_STEPS.find((n) => n < t.nebSteps) : null;
-  if (ns) return { ...t, nebSteps: ns };
+  // เนบิวลาใหญ่บนจอ = ตัวกินแรงหลัก → ลดของมันก่อน
+  const d = neb ? NEB_DOWN.find(([k, v]) => t[k] > v) : null;
+  if (d) return { ...t, [d[0]]: d[1] };
   for (const k of ["bloomRes", "bhSteps", "bhScale", "stars"]) {
     if (!hasBh && BH_KEYS.has(k)) continue;
+    if (!disc && k === "stars") continue; // ชั้นนอก: ไม่มีดิสก์ดาวให้ลด
     if (t[k] > MAP_FLOOR[k]) return { ...t, [k]: MAP_FLOOR[k] };
   }
   if (t.bloom) return { ...t, bloom: false };

@@ -1,0 +1,20 @@
+ngc-galaxies.json — galaxy data derived from OpenNGC
+
+Source:  OpenNGC by Mattia Verga
+         https://github.com/mattiaverga/OpenNGC
+Licence: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+         https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes made: only galaxies with a redshift were kept, within 560 million
+light-years, without the ten galaxies that this site draws separately and
+without repeated entries. Distances were worked out from the redshift (75 km/s
+per megaparsec, corrected by 300 km/s for the motion of the Local Group);
+galaxies in the Virgo, Fornax, Coma and Perseus clusters were placed at the
+cluster's distance with a made-up depth. Positions were converted to ecliptic
+coordinates. Only position, a rough true brightness and a simplified type were
+kept. Built by tools/catalog/build-galaxies.mjs.
+
+This data file (public/data/ngc-galaxies.json) is licensed under CC BY-SA 4.0,
+separately from the rest of the Astronomy Web site, whose code and content are
+not covered by this licence. If you reuse or adapt this file, you must give
+credit to OpenNGC and share your changes under the same licence.

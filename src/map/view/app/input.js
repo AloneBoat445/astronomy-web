@@ -269,7 +269,7 @@ export function bindInput(ctx) {
     vis: h(onVis), motion: h(onMotion), lost: h(onLostCtx), restored: h(onRestoredCtx),
   };
   const H = ctx.h;
-  ctx.LBLS = [ui.labels, ui.labels2, ui.labels3, ui.labels4];
+  ctx.LBLS = [ui.labels, ui.labels2, ui.labels3, ui.labels4, ui.labels5, ui.labels6];
   for (const n of ctx.LBLS) n.addEventListener("wheel", H.lblWheel, { passive: false });
   for (const L of LS) {
     const c = cvs[L];

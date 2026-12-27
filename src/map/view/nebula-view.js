@@ -2,7 +2,7 @@
 // วาดด้านหลัง (BackSide) → ใช้ได้ทั้งนอกและในเมฆ; รังสี = กล้อง → จุดบนผิว
 // ไกล/เล็กกว่าไม่กี่ px = ไม่วาด (เหลือจุดเรืองเดิมของจุดหมาย)
 import * as THREE from "three";
-import { screenPx, fadeFor, stepsFor, pleiadesStars, MAX_STEPS } from "../nebula.js";
+import { screenPx, fadeFor, stepsFor, pleiadesStars, MAX_STEPS, NEB_BIG } from "../nebula.js";
 import { rng } from "../rng.js";
 
 // oct = จำนวนชั้นของ noise (เมฆใหม่ใช้ 4 ตาม mockup)
@@ -56,7 +56,9 @@ const SAMP = {
       s = smin(s, cone(p, vec3(.02,-.95,.1), vec3(.07,.13,.12), .15,.055), .07);
       s = smin(s, cone(p, vec3(.36,-.95,-.05), vec3(.33,-.13,0.), .13,.045), .07); return s; }
     float sd(vec3 p){ float s = body(p); if (s > .22) return s; return s + (fbm(p*vec3(5.,3.6,5.))-.47)*.3 + (fbm(p*13.)-.47)*.09; }
-    void samp(vec3 p, out vec3 e, out float x){ float r = length(p) + (fbm(p*2.6+9.)-.47)*.55, sh = smoothstep(.95,.4,r)*smoothstep(1.,.85,length(p)), s = sd(p);
+    void samp(vec3 p, out vec3 e, out float x){ float r = length(p) + (fbm(p*2.6+9.)-.47)*.55, sh = smoothstep(.95,.4,r)*smoothstep(1.,.85,length(p));
+      e = vec3(0.); x = 0.; if (sh <= 0.) return;                // นอกเมฆ: ไม่ต้องคิดเสา
+      float s = sd(p);
       float g = fbm(p*2.2+4.), w = fbm(p*5.+g*2.);
       vec3 hz = mix(vec3(.75,.20,.07), vec3(.05,.36,.42), smoothstep(-.55,.45,p.y+(g-.5)*.8));
       e = hz * sh * (.15 + 1.5*pow(max(g*1.1+w*.6-.45,0.),1.6)); x = .25*sh;
@@ -145,7 +147,8 @@ export function createNebula(id, at, k, view) {
   const mat = new THREE.ShaderMaterial({
     uniforms: u, vertexShader: VERT, fragmentShader: frag(k.kind), side: THREE.BackSide,
     transparent: true, depthWrite: false, depthTest: false,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, // ไม่แตะความทึบของ canvas
   });
   const geo = new THREE.SphereGeometry(1.03, 32, 16); // ใหญ่กว่าทรงกลม ray นิดหน่อย (ผิวหลายเหลี่ยมไม่ตัดขอบ)
   const mesh = new THREE.Mesh(geo, mat);
@@ -208,5 +211,5 @@ export function createNebula(id, at, k, view) {
     geo.dispose(); mat.dispose(); sg.dispose(); tex.dispose(); halo.dispose();
     for (const m of mats) m.dispose();
   }
-  return { root, update, dispose, get px() { return px; } };
+  return { root, mesh, update, dispose, get big() { return px >= NEB_BIG; }, get px() { return px; } };
 }

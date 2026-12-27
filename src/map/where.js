@@ -14,11 +14,12 @@ export function bhSpan(dist, W, H) {
   return (dist * W) / (BH_FOCAL * base);
 }
 
-// หน่วยของชั้น: สุริยะ/หลุมดำ = AU, ดาวใกล้/Milky Way = ly
-export const SPAN_UNIT = { solar: "AU", stars: "ly", galaxy: "ly", bh: "AU" };
+// หน่วยของชั้น: สุริยะ/หลุมดำ = AU, ดาวใกล้/Milky Way = ly, ชั้นนอก = ล้านปีแสง
+export const SPAN_UNIT = { solar: "AU", stars: "ly", galaxy: "ly", group: "million ly", cosmos: "million ly", bh: "AU" };
 
 // ข้อความ (ตัวเลขสองหลักสำคัญ ไม่แสร้งแม่น); ไม่มีค่า = null (ไม่แสดงบรรทัด)
 export function spanText(v, unit) {
   if (!Number.isFinite(v) || v <= 0 || !unit) return null;
+  if (unit === "million ly" && v < 1) return spanText(v * 1e6, "ly");
   return `View spans ${v.toLocaleString("en-US", { maximumSignificantDigits: 2 })} ${unit}`;
 }

@@ -5,9 +5,11 @@ import { ovLimits } from "../../galaxy-geom.js";
 import { GALAXY_OV } from "../../galaxy.js";
 import { CYGNUS } from "../../cygnus.js";
 import { isCatId } from "../../catalog.js";
+import { OV_OF } from "../../edge.js";
 import { NEBULA, nebulaLimits } from "../../nebula.js";
+import { OUT_UP, elevation, outerAe, outerExtent, outerLimits } from "../../outer.js";
 import { EDGE_LY, OVERVIEW } from "../../stars.js";
-import { EL, GAL_AE, GAL_EL, GAL_UP, LIT_KINDS, OV_ALL, OV_PAD, OV_PTS, SYS_R, WORLD_UP, act, find, lay, sid, size } from "./state.js";
+import { EL, GAL_AE, GAL_EL, GAL_UP, LIT_KINDS, OUTER, OVS, OV_ALL, OV_PAD, OV_PTS, SYS_R, WORLD_UP, act, find, lay, sid, size } from "./state.js";
 
 // ---- จัดกรอบ ----
 // ภาพรวมทั้งระบบ พอดีกับพื้นที่ที่แผงไม่บัง
@@ -50,12 +52,20 @@ export function galOvFit(ctx) {
   return ctx.ovFit;
 }
 export function galOv(ctx) { return galOvFit(ctx).dist; }
+// ชั้นนอกทางช้างเผือก (group/cosmos): ภาพรวมกับจุดหมายใช้กฎเดียวกัน
+export function outFit(ctx, id, ins) {
+  const { w, h } = size(ctx), L = lay(id), d = find(id), ae = outerAe(id, L, d);
+  const el = d?.viewDir ? 17 : elevation(dirFrom(ae.az, ae.el));
+  return overviewDist(outerExtent(id, d), ctx.scs[L].fov, w, h, ins, el);
+}
+export const outOv = (ctx, L) => outFit(ctx, OV_OF[L], ctx.ui.insets);
 // ระยะถึง (หน่วยของชั้นของ id); ชั้นดาว: ทั้งระบบ / ดาวเคราะห์ + ดาวแม่ พอดีพื้นที่ที่การ์ดไม่บัง
 export function arriveDist(ctx, id) {
   if (id === "solar-system") return overview(ctx);
   if (id === OVERVIEW) return starsOv(ctx);
   if (id === GALAXY_OV) return galOv(ctx);
   if (lay(id) === "galaxy") return galFit(ctx, id, ctx.ui.cardInsets);
+  if (OUTER.has(lay(id))) return outFit(ctx, id, OVS.has(id) ? ctx.ui.insets : ctx.ui.cardInsets);
   const d = find(id);
   if (d?.layer !== "stars") return arrivalDist(d, ctx.S);
   const { w, h } = size(ctx);
@@ -64,6 +74,7 @@ export function arriveDist(ctx, id) {
 // ขอบเขตซูม (กฎชั้นสุริยะอยู่ใน bodies.js)
 export function limits(ctx, id) {
   if (id === GALAXY_OV) return ovLimits(galOv(ctx), galOvFit(ctx).all); // ซูมออกสุด = เห็นเมฆแมเจลแลนนอกดิสก์
+  if (OUTER.has(lay(id))) return outerLimits(id, arriveDist(ctx, id), find(id));
   if (lay(id) === "stars" || lay(id) === "galaxy") {
     if (id === OVERVIEW) return [0.02 * starsOv(ctx), starsEdge(ctx)];
     const a = arriveDist(ctx, id);
@@ -122,8 +133,9 @@ export function arriveAz(ctx, id, az) {
 // มุมกล้องตอนถึง {az, el}: ชั้น galaxy = มุมคงที่จากขั้วดาราจักร; ชั้นอื่น = el ปกติ, az ตามกฎของวัตถุ (fit) หรือคงเดิม
 export function endAe(ctx, id, az, fit) {
   if (lay(id) === "galaxy") return GAL_AE;
+  if (OUTER.has(lay(id))) return outerAe(id, lay(id), find(id));
   return { az: fit ? arriveAz(ctx, id, az) : az, el: EL };
 }
 // แกนขึ้นของชั้น: galaxy = ขั้วเหนือดาราจักร, ชั้นอื่น = ขั้วเหนือ ecliptic
 // ระหว่าง warp ทิศกล้อง + แกนขึ้นมาจาก warpView: ไล่มุมรอบแกนขึ้นที่หมุนตาม → ไม่ข้ามขั้ว (ภาพไม่หมุนพลิก)
-export const upOf = (L) => (L === "galaxy" ? GAL_UP : WORLD_UP);
+export const upOf = (L) => (L === "galaxy" ? GAL_UP : OUTER.has(L) ? OUT_UP : WORLD_UP);
