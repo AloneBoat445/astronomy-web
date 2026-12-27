@@ -1,5 +1,12 @@
 [
   {
+    "name": "(2019 YP3)",
+    "diameterMax": 43.0566244241,
+    "missKm": 7844567.704106455,
+    "hazardous": false,
+    "date": "2027-01-02"
+  },
+  {
     "name": "5693 (1993 EA)",
     "diameterMax": 2618.4240349208,
     "missKm": 7939188.102565076,
@@ -47,12 +54,5 @@
     "missKm": 25486311.88234251,
     "hazardous": false,
     "date": "2026-12-28"
-  },
-  {
-    "name": "(2004 XO29)",
-    "diameterMax": 380.2243960879,
-    "missKm": 28424826.804625627,
-    "hazardous": false,
-    "date": "2027-01-01"
   }
 ]
