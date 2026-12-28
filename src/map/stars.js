@@ -220,6 +220,7 @@ const DWARF = { M: "Red dwarf", K: "Orange dwarf", G: "Yellow dwarf" };
 export function starType(sp) {
   const s = String(sp ?? "");
   const L = letter(s);
+  if (/^\s*[LTY]\d/.test(s)) return "Brown dwarf";
   if (!L) return /^\s*D/.test(s) ? "White dwarf" : "Star";
   const c = /(?:^|[^A-Za-z])(III|II|IV|VI|V|I)(?:ab|a|b)?(?![A-Za-z])/.exec(s)?.[1];
   if (c === "I") return L === "M" ? "Red supergiant" : `${L}-type supergiant`;

@@ -88,9 +88,11 @@ export function decorStars(n, seed) {
   return out;
 }
 
+const OV_LY = 15;
 // รัศมีภาพรวมชั้น (ly): ครอบทุกระบบยกเว้นดาวขอบ
 export function overviewR(systems) {
   let m = 0;
-  for (const s of systems ?? []) if (!s.edge) m = Math.max(m, Math.hypot(s.pos.x, s.pos.y, s.pos.z));
+  // ภาพรวมจัดกรอบแค่ย่านใกล้: ดาวเด่นที่ไกลกว่านี้ยังอยู่ในฉาก ซูมออกแล้วเห็น
+  for (const s of systems ?? []) if (!s.edge && s.distanceLy <= OV_LY) m = Math.max(m, Math.hypot(s.pos.x, s.pos.y, s.pos.z));
   return Math.max(1, 1.1 * m);
 }

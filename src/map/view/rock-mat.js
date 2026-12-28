@@ -1,5 +1,5 @@
 // ผิวดวงจันทร์ ดาวเคราะห์แคระ ดาวเคราะห์น้อย และดวงอาทิตย์: ทรงเรียบ + shader (สี/รูปทรงจาก rocks.js)
-// แสงมาจากดวงอาทิตย์ที่จุดกำเนิด เหมือน planet-mat.js
+// คิดแสงในพิกัดกล้อง (sun อัปเดตก่อนวาดแต่ละครั้งด้วย lit): ใช้ได้ทั้งระบบสุริยะและระบบดาวที่อยู่ไกลหลายสิบปีแสง
 import * as THREE from "three";
 import { isLumpy, lookOf, shapeRadius } from "../rocks.js";
 
@@ -13,8 +13,8 @@ const NOISE = `
 `;
 
 const VERT = `varying vec3 vP; varying vec3 vN; varying vec3 vW;
-  void main(){ vP = position; vN = normalize(mat3(modelMatrix)*normal); vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz;
-    gl_Position = projectionMatrix*viewMatrix*w; }`;
+  void main(){ vP = position; vN = normalize(normalMatrix*normal); vec4 w = modelViewMatrix*vec4(position,1.); vW = w.xyz; // พิกัดกล้อง
+    gl_Position = projectionMatrix*w; }`;
 
 // พิกัดผิว p: y = ขั้วเหนือ (ทรงกลมของ Three); หลุม = แอ่ง + ขอบนูน กระจายสามขนาด
 const FRAG = NOISE + `
@@ -36,7 +36,7 @@ const FRAG = NOISE + `
     if (mode == 8) h += .02*pits(p*1.7, 9.);
     return h; }
   void main(){
-    vec3 p = normalize(vP), Ng = normalize(vN), L = normalize(sun - vW), V = normalize(cameraPosition - vW);
+    vec3 p = normalize(vP), Ng = normalize(vN), L = normalize(sun - vW), V = normalize(-vW);
     // นูนต่ำจากความสูง: ลาดเอียงคิดในพิกัดผิว แล้วเอียงเวกเตอร์ตั้งฉาก
     float e = .006, h0 = rough(p); vec3 T = normalize(cross(p, abs(p.y) > .9 ? vec3(1.,0.,0.) : vec3(0.,1.,0.))), Q = cross(p, T);
     float gx = (rough(normalize(p + T*e)) - h0)/e, gy = (rough(normalize(p + Q*e)) - h0)/e;
@@ -76,10 +76,18 @@ const FRAG = NOISE + `
     #include <colorspace_fragment>
   }`;
 
+// ให้ mesh รับแสงจากจุด at (พิกัดโลก; ไม่ส่ง = จุดกำเนิด)
+const O = new THREE.Vector3();
+export function lit(mesh, at = O) {
+  mesh.onBeforeRender = (r, s, cam) => mesh.material.uniforms.sun.value.copy(at).applyMatrix4(cam.matrixWorldInverse);
+  return mesh;
+}
+
 const seedOf = (id) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 997, 7) / 9.97; // 0..100
 
-export function rockMat(id) {
-  const k = lookOf(id);
+// look = [สว่าง, มืด, หลุม, ความถี่] กำหนดเองได้ (ดาวเคราะห์นอกระบบ)
+export function rockMat(id, look) {
+  const k = look ? { a: look[0], b: look[1], craters: look[2], scale: look[3], mode: 0 } : lookOf(id);
   return new THREE.ShaderMaterial({
     uniforms: {
       A: { value: new THREE.Color(k.a) }, B: { value: new THREE.Color(k.b) }, cr: { value: k.craters }, sc: { value: k.scale },
@@ -116,10 +124,10 @@ export function rockGeo(id, r, w, h) {
 
 // สามระดับ: ใกล้ละเอียด ไกลหยาบ (ระยะกล้องเทียบรัศมี r)
 const LEVELS = [[72, 48, 0], [28, 18, 30], [12, 8, 120]];
-export function rockLod(id, r, keep, mat = keep(rockMat(id))) {
+export function rockLod(id, r, keep, mat = keep(rockMat(id)), at) {
   const lod = new THREE.LOD();
   for (const [w, h, k] of LEVELS) {
-    const m = new THREE.Mesh(keep(rockGeo(id, r, w, h)), mat);
+    const m = lit(new THREE.Mesh(keep(rockGeo(id, r, w, h)), mat), at);
     m.userData.id = id;
     lod.addLevel(m, k * r);
   }
@@ -130,7 +138,7 @@ export function rockLod(id, r, keep, mat = keep(rockMat(id))) {
 const STAR_F = NOISE + `
   uniform vec3 A; uniform float t, spots, grain; varying vec3 vP; varying vec3 vN; varying vec3 vW;
   void main(){
-    vec3 p = normalize(vP); float mu = max(dot(normalize(vN), normalize(cameraPosition - vW)), 0.);
+    vec3 p = normalize(vP); float mu = max(dot(normalize(vN), normalize(-vW)), 0.);
     float g = fbm(p*grain + vec3(0.,t*.05,0.) + fbm(p*grain*.4 - t*.03)*1.6), m = fbm(p*grain*.22 + t*.012);
     float lat = abs(p.y), s = ss(.80,.87, n3(p*9.+4.)*.86 + .16*n3(p*34.)) * ss(.60,.42,lat) * ss(.03,.12,lat) * spots;
     vec3 c = A * (.72 + .70*g + .30*(m-.5)) * (1. - .75*s);
@@ -143,5 +151,24 @@ export function starMat(hex, time, { spots = 1, grain = 16 } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: { A: { value: new THREE.Color(hex) }, t: time, spots: { value: spots }, grain: { value: grain } },
     vertexShader: VERT, fragmentShader: STAR_F,
+  });
+}
+
+// ดาวเคราะห์แก๊ส/มีเมฆหนา (นอกระบบ): แถบตามละติจูด กระแสบิด หมอกที่ขอบ
+const GAS_F = NOISE + `
+  uniform vec3 A, B; uniform float bands, t, seed; uniform vec3 sun; varying vec3 vP; varying vec3 vN; varying vec3 vW;
+  void main(){
+    vec3 p = normalize(vP), N = normalize(vN), L = normalize(sun - vW), V = normalize(-vW);
+    float w = fbm(vec3(p.x*3., p.y*9., p.z*3.) + seed + t*.02), y = p.y + (w-.5)*.16, b = .5 + .5*sin(y*bands*3.14 + seed), f = fbm(vec3(p.x*7., p.y*26., p.z*7.) + seed);
+    vec3 c = mix(B, A, clamp(b*.75 + f*.5 - .12, 0., 1.)); c = mix(c, A*1.1, ss(.6,.95,abs(p.y))*.4);
+    float mu = max(dot(N,V),0.), d = max(dot(N,L),0.);
+    vec3 col = c*(.02 + 1.0*d)*(.5 + .5*pow(mu,.4)) + A*pow(1.-mu,3.5)*ss(-.2,.5,dot(N,L))*.45;
+    gl_FragColor = vec4(col, 1.);
+    #include <colorspace_fragment>
+  }`;
+export function gasMat(id, a, b, bands, time) {
+  return new THREE.ShaderMaterial({
+    uniforms: { A: { value: new THREE.Color(a) }, B: { value: new THREE.Color(b) }, bands: { value: bands }, t: time, seed: { value: seedOf(id) }, sun: { value: new THREE.Vector3() } },
+    vertexShader: VERT, fragmentShader: GAS_F,
   });
 }

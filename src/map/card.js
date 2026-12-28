@@ -70,6 +70,7 @@ const catCard = (dest) => ({
 
 // การ์ดชั้นดาวใกล้: ระบบดาว / ดาวเคราะห์นอกระบบ / จุดกลับบ้าน
 function starCard(dest) {
+  if (dest.kind === "region") return { id: dest.id, name: dest.name, type: dest.type, rows: [{ key: "dist", label: "Where", value: dest.span }], facts: dest.facts, sources: dest.sources, readMore: null, replay: false, note: dest.note };
   const s = dest.system;
   const rows = [];
   let note = null;

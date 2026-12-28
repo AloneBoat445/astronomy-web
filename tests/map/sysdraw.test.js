@@ -112,7 +112,7 @@ describe("LOD", () => {
     expect(lodDist(20)).toBeCloseTo(20 * lodDist(1), 15);
   });
   it("hides every system's details from the layer overview distance", () => {
-    for (const s of SYSTEMS) expect(lodDist(systemDraw(s).extent)).toBeLessThan(0.05);
+    for (const s of SYSTEMS) expect(lodDist(systemDraw(s).extent)).toBeLessThan(0.2);
   });
   it("showDetail is true inside the threshold only", () => {
     expect(showDetail(lodDist(1) * 0.99, 1)).toBe(true);
@@ -171,9 +171,9 @@ describe("decorStars", () => {
 });
 
 describe("overviewR", () => {
-  it("covers every named system except the edge star", () => {
+  it("covers the nearest systems (≤ 15 ly) and leaves the far famous ones outside", () => {
     const R = overviewR(SYSTEMS);
-    const far = Math.max(...SYSTEMS.filter((s) => !s.edge).map((s) => Math.hypot(s.pos.x, s.pos.y, s.pos.z)));
+    const far = Math.max(...SYSTEMS.filter((s) => !s.edge && s.distanceLy <= 15).map((s) => Math.hypot(s.pos.x, s.pos.y, s.pos.z)));
     expect(R).toBeGreaterThan(far);
     expect(R).toBeLessThan(EDGE_LY / 2);
     expect(overviewR([])).toBeGreaterThan(0);

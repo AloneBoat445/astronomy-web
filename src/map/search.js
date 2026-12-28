@@ -3,13 +3,17 @@ import { DESTINATIONS as BASE } from "./data/destinations.js";
 import { SOLAR_MORE } from "./data/solar-more.js";
 import { STARS, mergeSystems, starDestinations } from "./stars.js";
 import { galaxyDestinations } from "./galaxy.js";
+import { FAMOUS_PLANETS, FAMOUS_STARS, OORT } from "./data/famous.js";
 import { cosmosDestinations, groupDestinations } from "./outer.js";
 import exo from "../data/exoplanets.json";
 
 export const DESTINATIONS = [...BASE, ...SOLAR_MORE]; // ชั้นสุริยะ
 // ชั้นดาวใกล้: ดาวรวมมา + ดาวเคราะห์จาก archive
-export const SYSTEMS = mergeSystems(STARS, exo);
-export const STAR_DESTS = starDestinations(SYSTEMS);
+// (ดาวเคราะห์ของดาวเด่นที่ข้อมูลรายวันมีแล้ว ใช้ของรายวัน)
+const daily = new Set(exo.map((p) => p.hostStar));
+export const SYSTEMS = mergeSystems([...STARS, ...FAMOUS_STARS], [...exo, ...FAMOUS_PLANETS.filter((p) => !daily.has(p.hostStar))]);
+const [sun, ...others] = starDestinations(SYSTEMS);
+export const STAR_DESTS = [sun, OORT, ...others]; // เมฆออร์ตอยู่ถัดจากระบบสุริยะ
 // ชั้น Milky Way
 export const GALAXY_DESTS = galaxyDestinations();
 // ชั้นนอกทางช้างเผือก: กลุ่มท้องถิ่น + เอกภพใกล้เรา (ลาเนียเคีย)

@@ -177,8 +177,8 @@ describe("shipped catalogue vs curated stars", () => {
   it("search finds named stars first, and unnamed ones by HIP number", () => {
     const ds = kept.map(catDest);
     addCatalog(ds, named(ds, pack));
-    expect(searchCatalog("vega")[0].name).toBe("Vega");
-    expect(searchCatalog("HIP 91262")[0].name).toBe("Vega");
+    expect(searchCatalog("pollux")[0].name).toBe("Pollux");
+    expect(searchCatalog("HIP 37826")[0].name).toBe("Pollux");
     expect(searchCatalog("")).toEqual([]);
   });
   it("reads catalogue spectral shorthand and constellation codes", () => {

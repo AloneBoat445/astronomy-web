@@ -241,7 +241,7 @@ describe("listGroups", () => {
     const n = g[9].items;
     expect(n.map((i) => i.id)).toEqual(STAR_DESTS.map((d) => d.id));
     expect(n[0]).toMatchObject({ id: "solar-system", sub: false });
-    const sys = STAR_DESTS.filter((d) => d.kind !== "exoplanet");
+    const sys = STAR_DESTS.filter((d) => d.system && d.kind !== "exoplanet");
     const dist = sys.map((d) => d.system.distanceLy);
     expect([...dist].sort((a, b) => a - b)).toEqual(dist);
     n.forEach((it, i) => {
