@@ -1,0 +1,193 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Slingshot (mockup)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/700.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/500.css">
+<style>
+:root{--void:#07080b;--plate:#101217;--edge:#262a33;--ink:#ece6da;--dust:#9a9488;--disc:#e3a15c;--on:#1a1206;--blue:#8fb0db}*{box-sizing:border-box}[hidden]{display:none!important}html{color-scheme:dark}
+body{margin:0;background:var(--void);color:var(--ink);font:400 1rem/1.5 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(100% - 2rem,1240px);margin:0 auto;padding:1.2rem 0 2rem}h1,h2{font-family:Archivo,system-ui,sans-serif;font-weight:700;line-height:1.1;margin:0}h1{font-size:clamp(1.7rem,4vw,2.4rem)}h2{font-size:1.5rem}p{margin:0}
+.top{display:flex;flex-wrap:wrap;gap:.4rem 2rem;justify-content:space-between;align-items:end;margin-bottom:.9rem}.hud{display:flex;flex-wrap:wrap;gap:.2rem 1.4rem;color:var(--dust)}.hud b{color:var(--ink);font-weight:500}
+.stage{position:relative;border:1px solid var(--edge);border-radius:2px;overflow:hidden;aspect-ratio:16/9;max-height:calc(100vh - 190px);width:100%}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}canvas:focus-visible{outline:2px solid var(--blue);outline-offset:-3px}
+.under{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;margin-top:.8rem;min-height:44px}.under p{max-width:70ch}#say{color:var(--disc)}.muted{color:var(--dust);font-size:.9rem}
+#card{position:absolute;left:50%;top:50%;translate:-50% -50%;width:min(88%,24rem);background:color-mix(in srgb,var(--plate) 92%,transparent);border:1px solid var(--edge);border-radius:2px;padding:1.4rem 1.6rem;display:grid;gap:.6rem;justify-items:start}
+button{min-height:44px;padding:0 1.3rem;border-radius:999px;border:1px solid var(--disc);background:var(--void);color:var(--disc);font:500 .95rem "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}button:hover{background:var(--disc);color:var(--on)}button:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+@media(max-width:760px){main{padding-top:.8rem}.stage{aspect-ratio:9/14;max-height:calc(100svh - 215px)}.hud{font-size:.9rem;gap:.1rem 1rem}}
+</style></head><body><main>
+<div class="top"><div><p class="muted">Mockup, not on the site yet</p><h1>Slingshot</h1></div><div class="hud"><span>Level <b id="lv"></b></span><span>Score <b id="sc"></b></span><span>Tries <b id="tr"></b></span><span>Stars <b id="st"></b></span></div></div>
+<div class="stage"><canvas id="game" tabindex="0" aria-label="Slingshot game. Left and right arrows aim, up and down set power, space launches."></canvas><div id="card" hidden><h2 id="won"></h2><p id="got"></p><p class="muted" id="fact"></p><button id="next"></button></div></div>
+<div class="under"><p><b id="name"></b>. <span id="hint"></span> <span id="say" role="status"></span></p><button id="skip" hidden>Skip this level</button></div>
+<p class="muted">Pull back anywhere and let go to launch. Keyboard: arrows aim and set power, Shift for small steps, Space launches. Bring the probe to the station and collect the stars on the way.</p>
+</main><script>
+// ฟิสิกส์ของเกม: แรงโน้มถ่วงแบบนิวตันจากดาวหลายดวง (ดาวเคลื่อนที่ตามวงที่กำหนด)
+// ใช้จำนวนก้าวเต็ม ผลจึงเหมือนเดิมทุกครั้งที่ยิงแบบเดิม
+const W = 1600, H = 900, DT = 1 / 120, MAX_STEPS = 120 * 14, MARGIN = 260, GRAB = 36, PROBE_R = 9;
+const bodyAt = (b, step) => {
+  if (!b.orbit) return b;
+  const a = b.orbit.phase + (b.orbit.turn * step * DT * 2 * Math.PI) / b.orbit.period;
+  return { ...b, x: b.orbit.x + Math.cos(a) * b.orbit.r, y: b.orbit.y + Math.sin(a) * b.orbit.r };
+};
+const launch = (level, angle, speed, step0) => ({ x: level.from[0], y: level.from[1], vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, step: step0, start: step0, got: [false, false, false], end: null });
+// เดินหนึ่งก้าว (แก้ p ตรง ๆ)
+function advance(level, p) {
+  if (p.end) return p;
+  let ax = 0, ay = 0;
+  for (const b0 of level.bodies) {
+    const b = bodyAt(b0, p.step), dx = b.x - p.x, dy = b.y - p.y, d2 = dx * dx + dy * dy, d = Math.sqrt(d2);
+    if (d < b.r + PROBE_R * 0.6) { p.end = b.kind === "hole" ? "swallowed" : "crash"; return p; }
+    const g = b.mu / (d2 * d); ax += dx * g; ay += dy * g;
+  }
+  p.vx += ax * DT; p.vy += ay * DT; p.x += p.vx * DT; p.y += p.vy * DT; p.step++;
+  (level.stars ?? []).forEach((s, i) => { if (!p.got[i] && Math.hypot(s[0] - p.x, s[1] - p.y) < GRAB) p.got[i] = true; });
+  if (Math.hypot(level.to[0] - p.x, level.to[1] - p.y) < level.toR) p.end = "home";
+  else if (p.x < -MARGIN || p.x > W + MARGIN || p.y < -MARGIN || p.y > H + MARGIN) p.end = "lost";
+  else if (p.step - p.start >= MAX_STEPS) p.end = "late";
+  return p;
+}
+const fly = (level, angle, speed, step0 = 0) => { const p = launch(level, angle, speed, step0); while (!p.end) advance(level, p); return p; };
+// คะแนนต่อด่าน: ผ่าน 1000 หักครั้งละ 100 (ไม่ต่ำกว่า 400) + ละอองดาวชิ้นละ 200
+const levelScore = (tries, stars) => Math.max(400, 1100 - 100 * tries) + 200 * stars;
+
+// ด่าน: mu = แรงดึง, r = รัศมี, orbit = วงที่เคลื่อนที่ (period วินาที, turn ทิศ)
+const LEVELS = [
+  { name: "First push", hint: "Pull back and let go. The planet bends your path.", from: [170, 620], to: [1400, 600], toR: 62, max: 430, bodies: [{ kind: "rock", x: 800, y: 330, r: 74, mu: 9e6 }] },
+  { name: "In the way", hint: "You cannot fly through it. Let it pull you around.", from: [170, 450], to: [1420, 450], toR: 54, max: 430, bodies: [{ kind: "gas", x: 800, y: 450, r: 104, mu: 1.5e7 }] },
+  { name: "Around the back", hint: "The station hides behind the planet.", from: [180, 760], to: [1180, 640], toR: 46, max: 420, bodies: [{ kind: "ice", x: 960, y: 520, r: 92, mu: 1.7e7 }, { kind: "rock", x: 760, y: 800, r: 60, mu: 3e6 }] },
+  { name: "Two pulls", hint: "Leave one planet, fall toward the next.", from: [160, 220], to: [1440, 230], toR: 48, max: 400, bodies: [{ kind: "rock", x: 620, y: 300, r: 78, mu: 1.1e7 }, { kind: "gas", x: 1080, y: 560, r: 96, mu: 1.5e7 }] },
+  { name: "Moving moon", hint: "Timing matters now. Watch the moon.", from: [160, 460], to: [1420, 300], toR: 48, max: 420, bodies: [{ kind: "gas", x: 840, y: 470, r: 86, mu: 1.3e7 }, { kind: "moon", r: 34, mu: 2.4e6, orbit: { x: 840, y: 470, r: 230, period: 7, phase: 0.6, turn: 1 } }] },
+  { name: "Slingshot", hint: "Your engine is too weak on its own. Pass close behind the moving planet and steal some of its speed.", from: [560, 640], to: [1430, 220], toR: 96, max: 365, preview: 2.4, bodies: [{ kind: "sun", x: 420, y: 470, r: 70, mu: 2.1e7 }, { kind: "ice", r: 50, mu: 1.1e7, orbit: { x: 420, y: 470, r: 520, period: 11, phase: -0.9, turn: 1 } }], fact: "Voyager 2 did this for real, at Jupiter, Saturn and Uranus." },
+  { name: "Double star", hint: "Two suns circle each other. Slip past while the gap is open.", from: [150, 450], to: [1450, 450], toR: 50, max: 430, bodies: [{ kind: "sun", r: 62, mu: 1.1e7, orbit: { x: 800, y: 450, r: 170, period: 6, phase: 0, turn: 1 } }, { kind: "blue", r: 54, mu: 9e6, orbit: { x: 800, y: 450, r: 200, period: 6, phase: Math.PI, turn: 1 } }] },
+  { name: "The dark one", hint: "The station is behind a wall of rock. Let the black hole throw you back.", from: [420, 230], to: [420, 740], toR: 50, max: 460, preview: 1.6, bodies: [{ kind: "hole", x: 1010, y: 470, r: 46, mu: 3.4e7 }, { kind: "rock", x: 430, y: 450, r: 90, mu: 1.2e6 }, { kind: "moon", x: 180, y: 470, r: 56, mu: 1.2e6 }], fact: "Real stars swing around our galaxy's black hole like this." },
+];
+
+const SOLVED = [{"stars":[[517,732],[832,759],[1118,711]],"solution":[0.39269908169872414,199.1086956521739,0]},{"stars":[[520,624],[850,678],[1146,596]],"solution":[0.5235987755982988,308.47826086956525,0]},{"stars":[[460,535],[741,401],[1022,414]],"solution":[5.523967082562053,218.2173913043478,0]},{"stars":[[524,85],[856,70],[1157,124]],"solution":[5.838126347921032,388.69565217391306,0]},{"stars":[[492,245],[821,153],[1131,199]],"solution":[5.602506898901798,253.82608695652178,315]},{"stars":[[305,332],[634,78],[1027,82]],"solution":[2.9845130209103035,344.3695652173913,1155]},{"stars":[[435,90],[846,53],[1200,193]],"solution":[4.9218284906240095,162.65217391304347,540]},{"stars":[[884,237],[1085,540],[776,731]],"solution":[5.942846103040692,213,0]}];
+"use strict";
+const cv = document.getElementById("game"), g = cv.getContext("2d"), $ = (id) => document.getElementById(id);
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const INK = "#ece6da", DUST = "#9a9488", DISC = "#e3a15c", BLUE = "#8fb0db", VOID = "#07080b";
+SOLVED.forEach((s, i) => (LEVELS[i].stars = s.stars));
+let n = 0, L = LEVELS[0], step = 0, acc = 0, last = 0, tries = 0, total = 0, best = [], mode = "aim";
+let aim = { a: 0, p: 0.6 }, drag = null, probe = null, trail = [], ghost = [], bits = [], pulse = 0, taken = [false, false, false], view = null, grid = null;
+
+// ---------- มุมมอง: จอแนวตั้งหมุนโลก 90 องศา (ยิงจากล่างขึ้นบน) ----------
+function resize() {
+  const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2), tall = h > w;
+  cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+  const s = tall ? Math.min(w / H, h / W) : Math.min(w / W, h / H);
+  view = { w, h, d, tall, s, ox: (w - (tall ? H : W) * s) / 2, oy: (h - (tall ? W : H) * s) / 2 }; grid = null;
+}
+const applyView = (c) => { const { d, tall, s, ox, oy } = view; tall ? c.setTransform(0, -s * d, s * d, 0, ox * d, (oy + W * s) * d) : c.setTransform(s * d, 0, 0, s * d, ox * d, oy * d); };
+const toWorld = (px, py) => { const { tall, s, ox, oy } = view, x = (px - ox) / s, y = (py - oy) / s; return tall ? [W - y, x] : [x, y]; };
+
+// ---------- ภาพดาว (วาดครั้งเดียวเก็บไว้) ----------
+const hash = (x, y) => { let v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, e = y - j, u = f * f * (3 - 2 * f), v = e * e * (3 - 2 * e); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
+const fbm = (x, y) => { let a = 0.5, s = 0; for (let i = 0; i < 5; i++) { s += a * noise(x, y); x = x * 2.03 + 3.1; y = y * 2.03 + 1.7; a *= 0.5; } return s; };
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const LOOK = {
+  rock: (u, v) => { const f = fbm(u * 2.6 + 4, v * 2.6), c = fbm(u * 7, v * 7 + 9); return mix([78, 58, 48], [186, 142, 108], Math.min(1, Math.max(0, f * 1.7 - 0.35 + c * 0.25))); },
+  gas: (u, v) => { const w = fbm(u * 2.4, v * 5) * 0.5, b = 0.5 + 0.5 * Math.sin((v + w * 0.34) * 17), k = fbm(u * 3 + w * 3, v * 16); return mix(mix([148, 98, 62], [226, 196, 154], b), [246, 232, 208], k * 0.45); },
+  ice: (u, v) => { const f = fbm(u * 2.2 + 8, v * 3.4 + fbm(u * 4, v * 4)); return mix([66, 92, 118], [206, 222, 232], Math.min(1, Math.max(0, f * 2 - 0.55))); },
+  moon: (u, v) => { const f = fbm(u * 3 + 2, v * 3), c = Math.abs(fbm(u * 9, v * 9) - 0.5); return mix([84, 82, 80], [188, 184, 176], Math.min(1, f * 1.3 - c)); },
+};
+const sprites = {};
+function sprite(kind) {
+  if (sprites[kind]) return sprites[kind];
+  const S = 256, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d"), im = x.createImageData(S, S);
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const a = (i + 0.5) / S * 2 - 1, b = (j + 0.5) / S * 2 - 1, r2 = a * a + b * b; if (r2 > 1) continue;
+    const z = Math.sqrt(1 - r2), u = Math.atan2(a, z), v = Math.asin(b), sun = kind === "sun" || kind === "blue"; let col;
+    if (sun) { const f = fbm(u * 6 + 3, v * 6), k = fbm(u * 14, v * 14); col = mix(kind === "sun" ? [226, 132, 58] : [120, 156, 214], kind === "sun" ? [255, 238, 204] : [240, 247, 255], Math.min(1, f * 0.9 + k * 0.5)).map((q) => q * (0.62 + 0.42 * z)); }
+    else { const li = Math.max(0, -0.56 * a - 0.46 * b + 0.69 * z), rim = Math.pow(1 - z, 3) * 0.16; col = LOOK[kind](u, v).map((q, t) => q * (0.05 + 1.08 * Math.pow(li, 0.85)) + rim * [120, 140, 170][t] * (li + 0.15)); }
+    const o = (j * S + i) * 4; im.data[o] = col[0]; im.data[o + 1] = col[1]; im.data[o + 2] = col[2]; im.data[o + 3] = 255 * Math.min(1, (1 - Math.sqrt(r2)) * S * 0.5);
+  }
+  x.putImageData(im, 0, 0); return (sprites[kind] = c);
+}
+
+// ---------- ตารางอวกาศที่บุ๋มลงรอบมวล ----------
+function drawGrid(c, bodies) {
+  const G = 50, bend = (x, y) => { let X = x, Y = y; for (const b of bodies) { const dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) + 1, k = Math.min(0.82, (b.mu / 1e7) * 7600 / (d * d + 5200)); X += dx * k; Y += dy * k; } return [X, Y]; };
+  c.lineWidth = 1.2; c.strokeStyle = "rgba(143,176,219,.24)"; c.beginPath();
+  for (let x = -200; x <= W + 200; x += G) for (let y = -200; y <= H + 200; y += 25) { const [a, b] = bend(x, y); y === -200 ? c.moveTo(a, b) : c.lineTo(a, b); }
+  for (let y = -200; y <= H + 200; y += G) for (let x = -200; x <= W + 200; x += 25) { const [a, b] = bend(x, y); x === -200 ? c.moveTo(a, b) : c.lineTo(a, b); }
+  c.stroke();
+}
+function backdrop(bodies) {
+  const moving = L.bodies.some((b) => b.orbit); if (grid && !moving) return g.setTransform(1, 0, 0, 1, 0, 0), g.drawImage(grid, 0, 0);
+  const c = moving ? g : (grid = Object.assign(document.createElement("canvas"), { width: cv.width, height: cv.height })).getContext("2d");
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = VOID; c.fillRect(0, 0, cv.width, cv.height); applyView(c);
+  for (let i = 0; i < 260; i++) { const x = hash(i, n) * 2000 - 200, y = hash(i + 0.5, n) * 1300 - 200, m = hash(i, 7); c.fillStyle = m > 0.8 ? "rgba(200,214,240,.75)" : "rgba(236,226,206,.38)"; const r = 0.7 + m * m * 1.5; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+  drawGrid(c, bodies); if (!moving) backdrop(bodies);
+}
+function drawBody(b) {
+  const R = b.r;
+  if (b.kind === "hole") {
+    const h = g.createRadialGradient(b.x, b.y, R * 0.9, b.x, b.y, R * 3.6); h.addColorStop(0, "rgba(227,161,92,.55)"); h.addColorStop(0.25, "rgba(200,96,44,.22)"); h.addColorStop(1, "rgba(200,96,44,0)"); g.fillStyle = h; g.beginPath(); g.arc(b.x, b.y, R * 3.6, 0, 7); g.fill();
+    g.save(); g.translate(b.x, b.y); g.rotate(-0.3); for (let i = 0; i < 26; i++) { const q = 1.35 + i * 0.07; g.strokeStyle = `rgba(${255 - i * 3},${214 - i * 5},${160 - i * 5},${0.34 * (1 - i / 27)})`; g.lineWidth = R * 0.07; g.beginPath(); g.ellipse(0, 0, R * q * 1.35, R * q * 0.36, 0, 0, 7); g.stroke(); }
+    g.fillStyle = "#000"; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.strokeStyle = "rgba(255,226,184,.95)"; g.lineWidth = 2.4; g.beginPath(); g.arc(0, 0, R * 1.06, 0, 7); g.stroke();
+    for (let i = 0; i < 14; i++) { const q = 1.35 + i * 0.09; g.strokeStyle = `rgba(255,${222 - i * 7},${170 - i * 8},${0.5 * (1 - i / 15)})`; g.lineWidth = R * 0.09; g.beginPath(); g.ellipse(0, 0, R * q * 1.35, R * q * 0.36, 0, 0.06, Math.PI - 0.06); g.stroke(); } g.restore(); return;
+  }
+  if (b.kind === "sun" || b.kind === "blue") { const col = b.kind === "sun" ? "255,186,110" : "160,192,240", h = g.createRadialGradient(b.x, b.y, R * 0.8, b.x, b.y, R * 3); h.addColorStop(0, `rgba(${col},.5)`); h.addColorStop(0.3, `rgba(${col},.14)`); h.addColorStop(1, `rgba(${col},0)`); g.fillStyle = h; g.beginPath(); g.arc(b.x, b.y, R * 3, 0, 7); g.fill(); }
+  g.save(); g.translate(b.x, b.y); if (view.tall) g.rotate(Math.PI / 2); g.drawImage(sprite(b.kind), -R, -R, 2 * R, 2 * R); g.restore();
+}
+const line = (pts, style, w, dash) => { if (pts.length < 2) return; g.strokeStyle = style; g.lineWidth = w; g.setLineDash(dash ?? []); g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); g.setLineDash([]); };
+function drawStation(t) {
+  const [x, y] = L.to, r = L.toR; g.save(); g.translate(x, y);
+  const h = g.createRadialGradient(0, 0, 0, 0, 0, r * 1.5); h.addColorStop(0, "rgba(227,161,92,.20)"); h.addColorStop(1, "rgba(227,161,92,0)"); g.fillStyle = h; g.beginPath(); g.arc(0, 0, r * 1.5, 0, 7); g.fill();
+  g.strokeStyle = DISC; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.rotate(calm ? 0 : t * 0.25);
+  g.lineWidth = 7; g.strokeStyle = INK; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(0, 0, r * 0.62, i * Math.PI / 2 + 0.22, (i + 1) * Math.PI / 2 - 0.22); g.stroke(); }
+  g.lineWidth = 3; g.strokeStyle = DUST; for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(r * 0.16, 0); g.lineTo(r * 0.56, 0); g.stroke(); } g.fillStyle = INK; g.beginPath(); g.arc(0, 0, r * 0.17, 0, 7); g.fill(); g.restore();
+  if (pulse > 0) { g.strokeStyle = `rgba(227,161,92,${pulse})`; g.lineWidth = 4; g.beginPath(); g.arc(x, y, r + (1 - pulse) * 150, 0, 7); g.stroke(); }
+}
+function drawStar(s, i, t) {
+  if (taken[i]) return; const k = calm ? 1 : 1 + 0.12 * Math.sin(t * 2.4 + i * 2), R = 17 * k; g.save(); g.translate(s[0], s[1]);
+  const h = g.createRadialGradient(0, 0, 0, 0, 0, 34); h.addColorStop(0, "rgba(236,230,218,.35)"); h.addColorStop(1, "rgba(236,230,218,0)"); g.fillStyle = h; g.beginPath(); g.arc(0, 0, 34, 0, 7); g.fill();
+  g.fillStyle = INK; g.beginPath(); for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4, q = j % 2 ? R * 0.24 : R; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); } g.closePath(); g.fill(); g.restore();
+}
+function drawProbe(x, y, a) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = INK; g.beginPath(); g.moveTo(17, 0); g.lineTo(-10, 9); g.lineTo(-5, 0); g.lineTo(-10, -9); g.closePath(); g.fill(); g.fillStyle = DISC; g.beginPath(); g.arc(-8, 0, 3.4, 0, 7); g.fill(); g.restore(); }
+
+const speedOf = (p) => L.max * (0.2 + 0.8 * p);
+function draw(now) {
+  const t = now / 1000, bodies = L.bodies.map((b) => bodyAt(b, step)); backdrop(bodies); applyView(g); g.lineCap = g.lineJoin = "round";
+  for (const b of L.bodies) if (b.orbit) { g.strokeStyle = "rgba(154,148,136,.22)"; g.lineWidth = 1.5; g.setLineDash([4, 10]); g.beginPath(); g.arc(b.orbit.x, b.orbit.y, b.orbit.r, 0, 7); g.stroke(); g.setLineDash([]); }
+  line(ghost, "rgba(154,148,136,.34)", 2, [3, 9]); bodies.forEach(drawBody); drawStation(t); L.stars.forEach((s, i) => drawStar(s, i, t));
+  for (let i = 1; i < trail.length; i++) { const k = i / trail.length; g.strokeStyle = `rgba(227,161,92,${k * k * 0.95})`; g.lineWidth = 1 + 3.4 * k; g.beginPath(); g.moveTo(...trail[i - 1]); g.lineTo(...trail[i]); g.stroke(); }
+  if (mode === "aim") {
+    const p = launch(L, aim.a, speedOf(aim.p), step), dots = []; const m = Math.round((L.preview ?? 1.05) * 120); for (let i = 1; i <= m && !p.end; i++) { advance(L, p); if (i % 9 === 0) dots.push([p.x, p.y]); }
+    dots.forEach(([x, y], i) => { g.fillStyle = `rgba(236,230,218,${0.85 * (1 - i / (dots.length + 1))})`; g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); });
+    const [x, y] = L.from; g.strokeStyle = "rgba(154,148,136,.5)"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 30, 0, 7); g.stroke(); g.strokeStyle = DISC; g.lineWidth = 5; g.beginPath(); g.arc(x, y, 30, aim.a - aim.p * Math.PI, aim.a + aim.p * Math.PI); g.stroke();
+    if (drag) line([[x, y], [x - Math.cos(aim.a) * (40 + 180 * aim.p), y - Math.sin(aim.a) * (40 + 180 * aim.p)]], "rgba(227,161,92,.55)", 2, [6, 7]); drawProbe(x, y, aim.a);
+  } else if (probe && !probe.end) drawProbe(probe.x, probe.y, Math.atan2(probe.vy, probe.vx));
+  for (const b of bits) { g.fillStyle = `rgba(${b.c},${b.life})`; g.beginPath(); g.arc(b.x, b.y, b.r * b.life, 0, 7); g.fill(); }
+}
+
+// ---------- การเล่น ----------
+function hud() { $("lv").textContent = `${n + 1} of ${LEVELS.length}`; $("sc").textContent = total; $("tr").textContent = tries; $("st").textContent = `${taken.filter(Boolean).length} of 3`; $("skip").hidden = tries < 6 || mode === "won"; }
+function load(i) { n = i; L = LEVELS[i]; step = 0; tries = 0; trail = []; ghost = []; bits = []; taken = [false, false, false]; mode = "aim"; grid = null; const a = Math.atan2(L.to[1] - L.from[1], L.to[0] - L.from[0]); aim = { a, p: 0.6 }; $("name").textContent = L.name; $("hint").textContent = L.hint; $("card").hidden = true; hud(); }
+const spray = (x, y, c, k, v) => { if (!calm) for (let i = 0; i < k; i++) { const a = Math.random() * 6.28, q = v * (0.2 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, r: 2 + Math.random() * 4, c, life: 1 }); } };
+function fire() { if (mode !== "aim") return; tries++; probe = launch(L, aim.a, speedOf(aim.p), step); taken = [false, false, false]; trail = [[probe.x, probe.y]]; mode = "fly"; $("say").textContent = ""; hud(); }
+const SAY = { crash: "Too close. You hit it.", swallowed: "The black hole kept you.", lost: "Lost in deep space.", late: "Out of time." };
+function finish() {
+  ghost = trail.filter((_, i) => i % 2 === 0);
+  if (probe.end === "home") {
+    mode = "won"; pulse = 1; const s = taken.filter(Boolean).length, pts = levelScore(tries, s); total += pts; spray(...L.to, "227,161,92", 40, 160);
+    $("won").textContent = n === LEVELS.length - 1 ? "You made it through" : "Home"; $("got").textContent = `${tries} ${tries === 1 ? "try" : "tries"}, ${s} of 3 stars: ${pts} points.` + (n === LEVELS.length - 1 ? ` Final score: ${total}.` : ""); $("fact").textContent = L.fact ?? ""; $("next").textContent = n === LEVELS.length - 1 ? "Play again" : "Next level"; setTimeout(() => { $("card").hidden = false; $("next").focus({ preventScroll: true }); }, calm ? 0 : 700);
+  } else { if (probe.end === "crash") spray(probe.x, probe.y, "236,200,160", 46, 220); $("say").textContent = SAY[probe.end]; mode = "aim"; trail = []; taken = [false, false, false]; }
+  hud();
+}
+function next() { $("card").hidden = true; if (n === LEVELS.length - 1) { total = 0; load(0); } else load(n + 1); }
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (document.hidden) return; acc += dt;
+  while (acc >= DT) { acc -= DT;
+    if (mode === "fly") { const had = taken.join(); advance(L, probe); step = probe.step; taken = [...probe.got]; if (taken.join() !== had) { spray(probe.x, probe.y, "236,230,218", 14, 90); hud(); } if (probe.step % 2 === 0) { trail.push([probe.x, probe.y]); if (trail.length > 420) trail.shift(); } if (probe.end) finish(); } else step++; }
+  for (const b of bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt * 1.1; } bits = bits.filter((b) => b.life > 0); pulse = Math.max(0, pulse - dt * 0.9); draw(now);
+}
+const point = (e) => { const b = cv.getBoundingClientRect(); return toWorld(e.clientX - b.left, e.clientY - b.top); };
+cv.addEventListener("pointerdown", (e) => { if (mode !== "aim" || !e.isPrimary) return; drag = point(e); try { cv.setPointerCapture(e.pointerId); } catch {} });
+cv.addEventListener("pointermove", (e) => { if (!drag) return; const p = point(e), dx = drag[0] - p[0], dy = drag[1] - p[1], d = Math.hypot(dx, dy); if (d > 12) aim = { a: Math.atan2(dy, dx), p: Math.min(1, (d - 12) / 300) }; });
+cv.addEventListener("pointerup", (e) => { if (!drag) return; const p = point(e), d = Math.hypot(drag[0] - p[0], drag[1] - p[1]); drag = null; if (d > 24) fire(); });
+cv.addEventListener("pointercancel", () => (drag = null));
+cv.addEventListener("keydown", (e) => { const k = e.key, f = e.shiftKey ? 0.2 : 1; if (mode !== "aim") return;
+  if (k === "ArrowLeft") aim.a -= 0.0175 * f; else if (k === "ArrowRight") aim.a += 0.0175 * f; else if (k === "ArrowUp") aim.p = Math.min(1, aim.p + 0.02 * f); else if (k === "ArrowDown") aim.p = Math.max(0, aim.p - 0.02 * f); else if (k === " " || k === "Enter") fire(); else return; e.preventDefault(); });
+$("next").addEventListener("click", () => { next(); cv.focus({ preventScroll: true }); }); $("skip").addEventListener("click", () => next()); addEventListener("resize", resize);
+resize(); load(0); requestAnimationFrame(frame);
+window.__sling = { load, fireAt(a, v, s) { step = s; aim = { a, p: (v / L.max - 0.2) / 0.8 }; fire(); }, get mode() { return mode; }, get total() { return total; }, set aim(v) { aim = v; }, set step(v) { step = v; } };
+
+</script></body></html>

@@ -33,7 +33,7 @@ const CLEAN = [
   "src/components/SbdbPanel.astro", "src/components/ScaleLevel.astro", "src/pages/about.astro",
   "src/pages/credits.astro", "src/pages/scale.astro", "src/pages/explore/index.astro",
   "src/pages/explore/[slug].astro", "src/pages/news/index.astro", "src/pages/news/[slug].astro",
-  "src/pages/games/index.astro", "src/pages/games/meteor.astro",
+  "src/pages/games/index.astro", "src/pages/games/meteor.astro", "src/pages/games/slingshot.astro",
   "src/pages/map.astro", "src/map/view/ui.js",
   "src/pages/explore/falling-into-a-black-hole.astro", "src/story/fall/text.js", "src/lib/stories.js",
   "src/pages/explore/the-life-of-a-star.astro", "src/story/star/text.js", "src/story/story.css",

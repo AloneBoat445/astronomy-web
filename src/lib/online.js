@@ -24,9 +24,9 @@ export const worldTop = async (game, get) => listOf(await call(`?game=${encodeUR
 export const beginPlay = async (game, get) => (await post("/start", { game }, get))?.play ?? null;
 
 // ส่งคะแนน คืน { top, name } หรือ { error } หรือ null
-export async function sendScore({ game, play, name, score }, get) {
+export async function sendScore({ game, play, name, score, proof }, get) {
   if (!play) return null;
-  const r = await post("", { game, play, name, score }, get);
+  const r = await post("", { game, play, name, score, proof }, get);
   const top = listOf(r);
   return top ? { top, name: r.name } : r?.error ? { error: r.error } : null;
 }

@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { handleScores, network } from "../../worker/scores.js";
 import worker from "../../worker/index.js";
 import { maxScore } from "../../src/games/meteor/limits.js";
+import { replay } from "../../src/games/sling/rules.js";
+import solutions from "../games/sling-solutions.json";
 import { fakeD1 } from "./d1.js";
 
 const SITE = "https://site.test", T0 = 1_800_000_000_000, MIN = 60_000;
@@ -45,8 +47,19 @@ describe.skipIf(!has)("online scores", () => {
     expect((await post("/start", { game: "toString" })).status).toBe(404);
     expect((await post("/start", "{")).status).toBe(400);
     expect((await post("/start", "null")).status).toBe(400);
-    expect((await post("/start", JSON.stringify({ game: "meteor", x: "a".repeat(2000) }))).status).toBe(400);
+    expect((await post("/start", JSON.stringify({ game: "meteor", x: "a".repeat(3000) }))).status).toBe(400);
     expect((await handleScores(new Request(`${SITE}/api/scores`, { method: "DELETE" }), db, T0)).status).toBe(405);
+  });
+  it("slingshot: replays the shots and takes only the score they really give", async () => {
+    const proof = solutions.map((s) => ({ ...s, n: 1 })), { score, ms } = replay(proof);
+    const game = "slingshot", play = async () => (await (await post("/start", { game })).json()).play;
+    const go = async (body, now = T0 + ms) => (await post("", { game, play: await play(), name: "Ann", score, proof, ...body }, { now })).status;
+    expect(await go({ score: score + 100 })).toBe(422);
+    expect(await go({ proof: undefined })).toBe(422);
+    expect(await go({}, T0 + ms - 5000)).toBe(422); // เร็วกว่าเวลาบินจริง
+    expect(await go({})).toBe(200);
+    // รอบของเกมอื่นใช้ไม่ได้
+    expect((await post("", { game, play: await begin(), name: "Ann", score, proof }, { now: T0 + ms })).status).toBe(409);
   });
   it("limits how many plays one person starts, not other people", async () => {
     // ส่งคะแนนแล้วก็ยังนับเป็นหนึ่งรอบ

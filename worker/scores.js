@@ -3,16 +3,25 @@
 //         3) หนึ่งรอบส่งได้ครั้งเดียว 4) จำกัดจำนวนรอบต่อหนึ่งที่อยู่เน็ต
 // ไม่เก็บที่อยู่ IP: เก็บรหัสย่อที่ผสมค่าลับสุ่มใหม่ทุกวัน ค่าลับวันเก่าถูกลบ จึงย้อนกลับไม่ได้
 import { maxScore } from "../src/games/meteor/limits.js";
+import { replay } from "../src/games/sling/rules.js";
 import { publicName } from "../src/lib/names.js";
 
-const GAMES = { meteor: { limit: maxScore } };
+// ตรวจว่าคะแนนเป็นไปได้: ms = เวลาที่เล่นจริง (server จับเอง)
+const GAMES = {
+  meteor: (body, ms) => body.score <= maxScore(ms),
+  // เหวี่ยงยาน: ยิงซ้ำทุกด่านแล้วคะแนนต้องตรง และเล่นนานพอกับเวลาบิน
+  slingshot(body, ms) {
+    const run = replay(body.proof);
+    return run !== null && run.score === body.score && run.ms <= ms;
+  },
+};
 const TOP = 10; // แสดง
 const KEEP = 100; // เก็บต่อเกม
 const PLAY_MS = 2 * 60 * 60 * 1000; // รอบเล่นหมดอายุใน 2 ชั่วโมง
 const GRACE_MS = 2000; // เผื่อเวลาเน็ต
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_PLAYS = 200; // รอบต่อที่อยู่เน็ตต่อ 10 นาที (โรงเรียน/หอพักใช้ร่วมกันหลายคน)
-const MAX_BODY = 1024;
+const MAX_BODY = 2048;
 
 const TABLES = [
   "CREATE TABLE IF NOT EXISTS plays (id TEXT PRIMARY KEY, game TEXT NOT NULL, who TEXT NOT NULL, started INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)",
@@ -97,7 +106,7 @@ async function submit(db, body, now) {
   const row = await db.prepare("UPDATE plays SET used = 1 WHERE id = ? AND game = ? AND used = 0 RETURNING started").bind(play, game).first();
   if (!row) return fail("play not found", 409);
   const ms = now - row.started;
-  if (ms > PLAY_MS || score > GAMES[game].limit(ms + GRACE_MS)) return fail("score not possible", 422);
+  if (ms > PLAY_MS || !GAMES[game](body, ms + GRACE_MS)) return fail("score not possible", 422);
   const name = publicName(body.name);
   // ไม่ติดอันดับที่เก็บ → ไม่ต้องเขียนฐานข้อมูล
   const last = await db.prepare("SELECT score FROM scores WHERE game = ? ORDER BY score DESC, id LIMIT 1 OFFSET ?").bind(game, KEEP - 1).first();
