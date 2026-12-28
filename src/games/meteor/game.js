@@ -70,7 +70,9 @@ export function startMeteorGame(root) {
     raf = requestAnimationFrame(frame);
   }
 
+  let over = -1e4; // เวลาที่จบเกม: นิ้วที่ยังพิมพ์รัวอยู่ต้องไม่ไปกดเริ่มใหม่
   function play() {
+    if (performance.now() - over < 900) return;
     state = createState(); fx = createFx(); clock = 0;
     board.begin();
     playing = true;
@@ -85,6 +87,7 @@ export function startMeteorGame(root) {
 
   function gameOver() {
     playing = false;
+    over = performance.now();
     root.classList.remove("play");
     resize();
     ui.final.textContent = state.score;
@@ -148,7 +151,10 @@ export function startMeteorGame(root) {
     if (document.hidden) cancelAnimationFrame(raf);
     else { last = performance.now(); raf = requestAnimationFrame(frame); }
   });
-  addEventListener("resize", resize);
+  addEventListener("resize", () => {
+    resize();
+    if (playing && finger) root.scrollIntoView({ block: "start", behavior: "instant" }); // หมุนจอระหว่างเล่น
+  });
 
   resize(); hud();
 }

@@ -2,15 +2,33 @@
 import { declutter, labelPriority, labelSpots } from "../declutter.js";
 import { el } from "./ui.js";
 
+// พื้นที่แตะของป้ายที่อยู่ชิดกันซ้อนกันบนจอสัมผัส → ใช้ป้ายที่กรอบตัวอักษรใกล้นิ้วที่สุด (boxes = [{ id, x, y, w, h }])
+export function nearestLabel(boxes, x, y) {
+  let best = null, bd = Infinity;
+  for (const b of boxes) {
+    const d = Math.hypot(Math.max(b.x - x, 0, x - b.x - b.w), Math.max(b.y - y, 0, y - b.y - b.h));
+    if (d < bd) { bd = d; best = b.id; }
+  }
+  return best;
+}
+
 // dests = จุดหมายของชั้นนี้ (หนึ่งชุดป้ายต่อหนึ่งชั้น); diag = ลองวางป้ายมุมทแยงด้วย
 // extra(id) = จุดหมายที่ไม่มีป้ายประจำ (ดาวแคตตาล็อก): สร้างป้ายให้เฉพาะตอนถูกเลือก
 export function createLabels(layer, dests, onPick, diag = false, extra = () => null) {
   const parents = new Map(dests.filter((d) => d.kind === "moon" && d.parent).map((d) => [d.id, d.parent]));
+  const tapped = (e, id) => {
+    if (!e.detail) return id; // กดจากคีย์บอร์ด/โปรแกรมอ่านจอ: ไม่มีตำแหน่ง
+    const boxes = items.filter((it) => it.node.tagName === "BUTTON" && !it.node.classList.contains("off")).map((it) => {
+      const r = it.node.getBoundingClientRect();
+      return { id: it.id, x: r.left, y: r.top, w: r.width, h: r.height };
+    });
+    return nearestLabel(boxes, e.clientX, e.clientY) ?? id;
+  };
   const make = (d) => {
     const cls = `m-label k-${d.kind}`;
     const node = d.kind === "ring" ? el("span", { class: cls, "aria-hidden": "true" }, d.name) : el( // วงระยะ = ข้อความ กดไม่ได้
       "button",
-      { type: "button", class: `${cls}${d.you ? " you" : ""}`, tabindex: "-1", "data-id": d.id, onclick: () => onPick(d.id) },
+      { type: "button", class: `${cls}${d.you ? " you" : ""}`, tabindex: "-1", "data-id": d.id, onclick: (e) => onPick(tapped(e, d.id)) },
       d.label ?? d.name,
     );
     layer.append(node);

@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { swipeCard } from "../src/map/view/ui.js";
 import { pickDot } from "../src/map/frame.js";
+import { nearestLabel } from "../src/map/view/labels.js";
 import { ROWS } from "../src/games/meteor/keys.js";
 import { onDown, onTDown, onTMove, onTUp, onUp, pickLbl } from "../src/map/view/app/input.js";
 
@@ -22,6 +23,16 @@ describe("tapping a dot", () => {
   it("a finger reaches a little further than a mouse", () => {
     expect(pickDot(dots, 120, 100, 14)).toBeNull();
     expect(pickDot(dots, 120, 100, 14 + 10)).toBe("mars");
+  });
+});
+
+describe("labels whose tap areas overlap", () => {
+  const boxes = [{ id: "milky-way", x: 0, y: 0, w: 80, h: 19 }, { id: "andromeda", x: 0, y: 21, w: 120, h: 19 }];
+  it("picks the one whose text is under or closest to the finger", () => {
+    expect(nearestLabel(boxes, 40, 15)).toBe("milky-way");
+    expect(nearestLabel(boxes, 40, 26)).toBe("andromeda");
+    expect(nearestLabel(boxes, 40, -6)).toBe("milky-way");
+    expect(nearestLabel([], 0, 0)).toBeNull();
   });
 });
 

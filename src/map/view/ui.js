@@ -398,9 +398,9 @@ export function buildUi(root, h) {
   const narrow = () => !!mq?.matches;
   const mqFinger = globalThis.matchMedia?.("(pointer: coarse)");
   const finger = () => !!mqFinger?.matches;
-  // แป้นพิมพ์บนจอบังด้านล่าง: แผงค้นหาหดให้พอดีส่วนที่เห็น
+  // แป้นพิมพ์บนจอบังด้านล่าง: แผงค้นหาหดให้พอดีส่วนที่เห็น (ไม่นับการซูมหน้า)
   const vv = globalThis.visualViewport;
-  const onKb = () => hud.style.setProperty("--kb", `${Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`);
+  const onKb = () => hud.style.setProperty("--kb", `${vv.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`);
   vv?.addEventListener("resize", onKb);
   vv?.addEventListener("scroll", onKb);
   setPanel(false); // เริ่มพับทุกชั้น ทุกขนาดจอ
@@ -413,6 +413,7 @@ export function buildUi(root, h) {
     if (slashKey(e)) {
       e.preventDefault();
       setPanel(true, true);
+      search.focus(); // มีคีย์บอร์ดจริง: พิมพ์ต่อได้เลย แม้เป็นจอสัมผัส
     } else if (e.key === "Escape" && !panel.hidden) {
       e.stopPropagation();
       setPanel(false, true);
