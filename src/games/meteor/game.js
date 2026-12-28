@@ -37,6 +37,7 @@ export function startMeteorGame(root) {
   let fx = createFx();    // อนุภาคและเอฟเฟกต์ทั้งหมด
   let muzzle = { x: 0, y: 0 }; // จุดยิงเลเซอร์บนดาวเคราะห์
   let world = null;       // Top 10 ออนไลน์ (null = ใช้ไม่ได้ → แสดงของเครื่องนี้)
+  let kept = null;        // รอบที่เก็บในเครื่องไปแล้ว
   let round = null;       // รหัสรอบเล่นจาก server (Promise)
 
   function draw() {
@@ -56,13 +57,18 @@ export function startMeteorGame(root) {
   // เก็บในเครื่องก่อนเสมอ แล้วค่อยส่งขึ้นตารางออนไลน์
   async function save(rawName, score, play) {
     const name = cleanName(rawName);
-    submitScore(GAME, name, score);
+    if (kept !== play) submitScore(GAME, name, score); // กดส่งซ้ำไม่เก็บซ้ำ
+    kept = play;
     ui.form.hidden = true;
     renderBoard({ name, score });
-    if (!world) return;
-    ui.saved.textContent = "Sending your score...";
-    const res = await sendScore({ game: GAME, play: await play, name, score });
+    const ticket = await play; // server ให้รหัสรอบมา = ตารางออนไลน์เปิดอยู่ แม้โหลดตารางไม่ทันตอนแรก
+    if (!ticket && !world) return;
+    const same = () => round === play && !playing; // ยังอยู่หน้าจบเกมรอบเดิม
+    if (same()) ui.saved.textContent = "Sending your score...";
+    const res = await sendScore({ game: GAME, play: ticket, name, score });
     if (res?.top) world = res.top;
+    if (!same()) return renderBoard();
+    if (!res && ticket) ui.form.hidden = false; // เน็ตหลุด: ให้กดส่งใหม่ได้
     ui.saved.textContent = !res?.top ? "Saved on this device. The world board did not take it this time."
       : res.top.some((e) => e.name === res.name && e.score === score) ? "You are on the world board!" : "Sent. Not in the top 10 yet.";
     renderBoard({ name: res?.name ?? name, score });

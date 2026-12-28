@@ -1,6 +1,6 @@
 // ต่อหน้าบทความหลุมดำเข้ากับการเลื่อน ปุ่ม และภาพ
 import { mixLog } from "../scroll.js";
-import { createStage, choices, fill, toTop } from "../stage.js";
+import { createStage, choices, fill, put, toTop } from "../stage.js";
 import { createFallView } from "./view.js";
 import { tideG } from "./physics.js";
 import { HOLES, START_R, readout, storyText, signalText, bodyPull } from "./text.js";
@@ -16,13 +16,13 @@ export function initFall(root) {
 
   function show(dark) {
     const { mass } = HOLES[hole];
-    for (const [k, v] of Object.entries(readout(r, mass))) $(k).textContent = v;
+    for (const [k, v] of Object.entries(readout(r, mass))) put($(k), v);
     const pull = bodyPull(tideG(r, mass));
     body.style.opacity = pull * (1 - dark);
     body.style.transform = `scale(${1 - 0.45 * pull}, ${1 + 1.6 * pull * pull})`;
     // ตกต่อไปแล้ว ข้อความสัญญาณเก่าไม่จริง
     if (sentAt && (dark > 0.5 || Math.abs(Math.log(r / sentAt)) > 0.4)) { msg.hidden = true; sentAt = 0; }
-    torn.hidden = !(hole === "star" && r < START_R * 0.9 && dark < 0.5);
+    torn.hidden = !(hole === "star" && scrollY > innerHeight * 0.2 && dark < 0.5);
   }
 
   const stage = createStage({
@@ -63,7 +63,7 @@ export function initFall(root) {
   $("again").addEventListener("click", toTop);
 
   // ลากเพื่อมองรอบ ๆ (นิ้ว: ซ้ายขวาเท่านั้น ขึ้นลงคือเลื่อนหน้า)
-  root.addEventListener("pointerdown", (e) => { if (e.isPrimary && !e.target.closest(".box, button, a, .end")) drag = [e.clientX, e.clientY]; });
+  root.addEventListener("pointerdown", (e) => { if (e.isPrimary && !e.target.closest(".box, button, a, .end")) { drag = [e.clientX, e.clientY]; root.classList.add("dragging"); } });
   addEventListener("pointermove", (e) => {
     if (!drag) return;
     yawTo -= (e.clientX - drag[0]) * 0.005;
@@ -71,7 +71,7 @@ export function initFall(root) {
     drag = [e.clientX, e.clientY];
     stage.refresh();
   });
-  for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => (drag = null));
+  for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => { drag = null; root.classList.remove("dragging"); });
 
   pick(hole);
   stage.start();

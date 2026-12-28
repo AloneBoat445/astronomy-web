@@ -3,9 +3,10 @@
 // หน่วย: รัศมีชวาร์ซชิลด์ = 1, จานก๊าซอยู่ระนาบ y = 0
 precision highp float;
 uniform vec2 uRes; uniform float uTime, uR, uEdge, uTan; uniform vec2 uShift;
-uniform vec3 uEr, uF, uRt, uUp; uniform sampler2D uPath, uEnd;
+uniform vec3 uEr, uF, uRt, uUp; uniform highp sampler2D uPath, uEnd;
 out vec4 o;
 const float PI=3.14159265, PHIMAX=9.42477796;
+float sq(float x){return x*x;} // pow() ของเลขติดลบไม่มีนิยามใน GLSL
 float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
  return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
@@ -20,13 +21,18 @@ vec3 stars(vec3 d,float px){
    float w=max(.0022,px*.8); vec3 dv=d-s; float b=exp(-dot(dv,dv)/(w*w))*pow((k-.9)/.1,2.);
    c+=b*mix(vec3(1.,.82,.62),vec3(.75,.83,1.),h(cell+3.7))*(1.5-float(l)*.3);}
  }
- vec3 pole=normalize(vec3(.25,.92,-.3)); float band=exp(-pow(dot(d,pole)*3.2,2.));
+ vec3 pole=normalize(vec3(.25,.92,-.3)); float band=exp(-sq(dot(d,pole)*3.2));
  float n=fbm(d*4.+3.), lane=smoothstep(.42,.7,fbm(d*7.+11.));
  c+=vec3(.075,.05,.036)*band*n*n*1.6*(1.-.85*lane)+vec3(.004,.005,.010)*fbm(d*2.);
  return c;
 }
 vec3 tint(float g){ return g>1. ? mix(vec3(1.),vec3(.72,.85,1.25),clamp((g-1.)*.9,0.,1.))
                                : mix(vec3(1.),vec3(1.2,.55,.32),clamp((1.-g)*1.6,0.,1.)); }
+const float LOOP=26.; // วินาทีต่อรอบของลายก๊าซ
+float gas(float ang,float r){
+ vec3 q=vec3(cos(ang)*r,sin(ang)*r,r*.9);
+ return .35+1.1*fbm(q*.6)*(.5+fbm(vec3(q.xy*.35,r*1.4)+7.));
+}
 void main(){
  vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y - uShift;
  vec3 n=normalize(uF+(uRt*uv.x+uUp*uv.y)*2.*uTan);
@@ -47,9 +53,10 @@ void main(){
   vec3 p=r*(cos(phi)*uEr+sin(phi)*t);
   float om=sqrt(.5/(r*r*r)), ly=-b*nrm.y;
   float g=(1./e)/((1.-om*ly)/sqrt(1.-1.5/r));
-  float ang=atan(p.z,p.x)-uTime*om*5.;
-  vec3 q=vec3(cos(ang)*r,sin(ang)*r,r*.9);
-  float s=.35+1.1*fbm(q*.6)*(.5+fbm(vec3(cos(ang)*r*.35,sin(ang)*r*.35,r*1.4)+7.));
+  // วงในหมุนเร็วกว่าวงนอก ลายจึงถูกม้วนละเอียดขึ้นเรื่อย ๆ จนเป็นเม็ดทราย
+  // → ใช้ลายสองชุดสลับกันเด่น ชุดที่ม้วนมากแล้วจางหายก่อนเริ่มใหม่
+  float at=atan(p.z,p.x), c1=fract(uTime/LOOP), c2=fract(c1+.5);
+  float s=mix(gas(at+(c2-.5)*LOOP*om*5.,r),gas(at+(c1-.5)*LOOP*om*5.,r),1.-abs(2.*c1-1.));
   float x=3./r, I=pow(x,1.7)*s*2.3*smoothstep(3.,3.35,r)*(1.-smoothstep(7.5,12.,r));
   I*=clamp(pow(g,2.4),.06,2.2)*.62;
   vec3 dc=mix(vec3(.85,.26,.05),vec3(1.,.62,.26),smoothstep(0.,.55,I));

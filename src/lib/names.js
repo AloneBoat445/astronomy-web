@@ -13,11 +13,15 @@ export function cleanName(raw) {
 }
 
 // คำหยาบที่พบบ่อย: ตารางสาธารณะแสดงเป็น Anon แทน (กันได้บางส่วน ไม่ใช่ทั้งหมด)
-const RUDE = ["fuck", "shit", "cunt", "bitch", "nigg", "fagg", "nazi", "hitler", "penis", "porn", "ควย", "เหี้ย", "เย็ด", "หี", "สัส", "มึง"];
+// ANY = เจอตรงไหนก็ไม่เอา, WORD = ต้องเป็นคำเดี่ยว ๆ (ไม่งั้นชื่อปกติโดนด้วย เช่น Pornchai, Nazim, สัสดี)
+const ANY = ["fuck", "cunt", "bitch", "nigger", "nigga", "faggot", "hitler", "ควย", "เหี้ย", "เย็ด"];
+const WORD = ["shit", "porn", "nazi", "penis", "rape", "fag", "หี", "สัส", "สัตว์นรก", "มึง"];
 const LOOKS = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", $: "s", "!": "i" };
 
 export function publicName(raw) {
   const name = cleanName(raw);
-  const flat = name.toLowerCase().replace(/[013457@$!]/g, (c) => LOOKS[c]).replace(/[\s._\-*]/g, "");
-  return RUDE.some((w) => flat.includes(w)) ? "Anon" : name;
+  const plain = name.toLowerCase().replace(/[013457@$!]/g, (c) => LOOKS[c]);
+  const flat = plain.replace(/[\s._\-*]/g, ""); // f.u c-k → fuck
+  const words = [flat, ...plain.split(/[\s._\-*]+/)];
+  return ANY.some((w) => flat.includes(w)) || WORD.some((w) => words.includes(w)) ? "Anon" : name;
 }

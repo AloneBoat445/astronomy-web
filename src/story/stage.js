@@ -21,7 +21,9 @@ export function createStage({ root, canvas, makeView, place, step, show, draw })
   let still = prefersStill() || Boolean(view?.slow); // ไม่ขยับเอง วาดเฉพาะตอนเลื่อน
   let scale = view?.slow ? 0.5 : Math.min(devicePixelRatio || 1, 1);
   let dark = 0, dirty = true, moving = false, then = 0, frames = 0, slowFrames = 0;
-  root.classList.toggle("no-view", !view);
+  // วาดไม่ได้ (หรือการ์ดจอหลุด) → หน้าใช้ภาพนิ่งแทน
+  function setView(v) { view = v; root.classList.toggle("no-view", !v); }
+  setView(view);
 
   function read() {
     const mids = stops.map((s) => { const b = s.getBoundingClientRect(); return b.top + scrollY + b.height / 2; });
@@ -59,8 +61,8 @@ export function createStage({ root, canvas, makeView, place, step, show, draw })
     measure(dt);
   }
 
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); view = null; });
-  canvas.addEventListener("webglcontextrestored", () => { view = makeView(canvas); dirty = true; });
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); setView(null); });
+  canvas.addEventListener("webglcontextrestored", () => { setView(makeView(canvas)); dirty = true; });
   addEventListener("scroll", read, { passive: true });
   addEventListener("resize", read);
 
@@ -78,6 +80,11 @@ export function choices(root, pick) {
   const buttons = [...root.querySelectorAll("[data-pick]")];
   for (const b of buttons) b.addEventListener("click", () => pick(b.dataset.pick));
   return (id) => buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pick === id)));
+}
+
+// เขียนข้อความเฉพาะเมื่อเปลี่ยนจริง (เรียกทุกเฟรมได้)
+export function put(el, text) {
+  if (el.textContent !== text) el.textContent = text;
 }
 
 // ใส่ข้อความลงช่อง data-v

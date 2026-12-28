@@ -24,8 +24,8 @@ describe("online board from the browser", () => {
 });
 
 describe("names on the public board", () => {
-  it("keeps normal names", () => { for (const n of ["Ann", "โบ๊ท", "Class 101", "🚀 Neil"]) expect(publicName(n)).toBe(n); });
-  it("hides rude names, also when disguised", () => { for (const n of ["FUCK", "sh1t", "f.u.c.k"]) expect(publicName(n)).toBe("Anon"); });
+  it("keeps normal names", () => { for (const n of ["Ann", "โบ๊ท", "Class 101", "🚀 Neil", "Pornchai", "Siriporn", "Nazim", "Sushi Tom", "Yoshi T", "สัสดี", "หีบ", "Ashita"]) expect(publicName(n)).toBe(n); });
+  it("hides rude names, also when disguised", () => { for (const n of ["FUCK", "sh1t", "f.u.c.k", "S H I T", "big porn", "หี"]) expect(publicName(n)).toBe("Anon"); });
   it("removes invisible and direction-changing characters", () => expect(cleanName("A\u202eB\u200b\n")).toBe("AB"));
 });
 

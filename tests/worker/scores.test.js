@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { handleScores } from "../../worker/scores.js";
+import { handleScores, network } from "../../worker/scores.js";
 import worker from "../../worker/index.js";
 import { maxScore } from "../../src/games/meteor/limits.js";
 import { fakeD1 } from "./d1.js";
@@ -14,6 +14,8 @@ const post = (path, body, { now = T0, ip = "1.1.1.1", origin = SITE } = {}) =>
 const top = async () => (await (await handleScores(new Request(`${SITE}/api/scores?game=meteor`), db, T0)).json()).top;
 const begin = async (o) => (await (await post("/start", { game: "meteor" }, o)).json()).play;
 const send = (play, score, o = {}) => post("", { game: "meteor", play, score, name: o.name ?? "Ann" }, { now: T0 + MIN, ...o });
+
+it.runIf(process.env.CI)("CI has SQLite, so the board tests really run", () => expect(has).toBe(true));
 
 describe.skipIf(!has)("online scores", () => {
   it("saves a possible score and shows it", async () => {
@@ -47,7 +49,8 @@ describe.skipIf(!has)("online scores", () => {
     expect((await handleScores(new Request(`${SITE}/api/scores`, { method: "DELETE" }), db, T0)).status).toBe(405);
   });
   it("limits how many plays one person starts, not other people", async () => {
-    for (let i = 0; i < 40; i++) expect(await begin()).toBeTruthy();
+    // ส่งคะแนนแล้วก็ยังนับเป็นหนึ่งรอบ
+    for (let i = 0; i < 200; i++) { const play = await begin(); expect(play).toBeTruthy(); if (i % 2) expect((await send(play, 100)).status).toBe(200); }
     expect((await post("/start", { game: "meteor" })).status).toBe(429);
     expect((await post("/start", { game: "meteor" }, { ip: "2.2.2.2" })).status).toBe(200);
     expect((await post("/start", { game: "meteor" }, { now: T0 + 11 * MIN })).status).toBe(200);
@@ -58,6 +61,29 @@ describe.skipIf(!has)("online scores", () => {
     expect(list).toHaveLength(10);
     expect(list[0]).toEqual({ name: "p6", score: 106 });
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM scores").get().n).toBe(100);
+  });
+  it("treats one IPv6 home as one person", async () => {
+    for (let i = 0; i < 200; i++) await begin({ ip: `2001:db8:1:2::${i.toString(16)}` });
+    expect((await post("/start", { game: "meteor" }, { ip: "2001:db8:1:2:ffff::9" })).status).toBe(429);
+    expect((await post("/start", { game: "meteor" }, { ip: "2001:db8:1:3::9" })).status).toBe(200);
+    expect([network("2001:db8::1"), network("1.2.3.4"), network("::1")]).toEqual(["2001:db8:0:0", "1.2.3.4", "0:0:0:0"]);
+  });
+  it("does not write scores that miss the top hundred", async () => {
+    for (let i = 0; i < 100; i++) await send(await begin({ ip: `8.8.${i}.1` }), 500);
+    const lastId = () => db.raw.prepare("SELECT MAX(id) AS id FROM scores").get().id;
+    const before = lastId();
+    expect((await send(await begin(), 400)).status).toBe(200);
+    expect(lastId()).toBe(before);
+    await send(await begin(), 600);
+    expect((await top())[0].score).toBe(600);
+  });
+  it("uses a new secret every day and deletes the old one", async () => {
+    await begin();
+    const day1 = db.raw.prepare("SELECT * FROM salts").all();
+    await begin({ now: T0 + 24 * 60 * MIN });
+    const day2 = db.raw.prepare("SELECT * FROM salts").all();
+    expect([day1.length, day2.length]).toEqual([1, 1]);
+    expect(day2[0].salt).not.toBe(day1[0].salt);
   });
   it("cleans names and never stores the address", async () => {
     const res = await send(await begin(), 100, { name: "<b>F.u-c k</b>" });

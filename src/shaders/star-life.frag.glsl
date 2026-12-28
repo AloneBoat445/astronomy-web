@@ -3,6 +3,7 @@
 precision highp float;
 uniform vec2 uRes, uShift; uniform float uTime, uS, uRad, uFlash; uniform vec3 uCol; uniform int uKind; // 0 = ดวงอาทิตย์, 1 = ดาวนิวตรอน, 2 = หลุมดำ
 out vec4 o;
+float sq(float x){return x*x;} // pow() ของเลขติดลบไม่มีนิยามใน GLSL
 float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y);}
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
@@ -65,7 +66,7 @@ void main(){
  // 1: ดาวเกิดใหม่ + จานฝุ่น + ลำก๊าซ
  float wp=smoothstep(.35,.95,s)*(1.-smoothstep(1.25,1.75,s));
  if(wp>.01){float ca=cos(.42),sa=sin(.42);vec2 p=mat2(ca,-sa,sa,ca)*uv; float dr=length(vec2(p.x,p.y*4.6));
-  float sw=f2(vec2(dr*26.,3.+.6*sin(ang+6.*dr-uTime*.1))); float dk=smoothstep(.36,.10,dr)*smoothstep(.015,.05,dr);
+  float sw=f2(vec2(dr*26.,3.+.6*sin(ang+6.*dr-uTime*.1))); float dk=(1.-smoothstep(.10,.36,dr))*smoothstep(.015,.05,dr);
   vec3 dc=mix(vec3(.72,.30,.13),vec3(1.,.80,.55),exp(-dr*13.))*(.35+1.1*sw)*(.35+2.2*exp(-dr*9.));
   float cone=abs(p.x)/(.012+.10*abs(p.y)); float kn=.35+1.2*f2(vec2(p.x*9.,abs(p.y)*9.-uTime*.25));
   float jet=exp(-cone*cone*1.6)*exp(-abs(p.y)*4.2)*smoothstep(.01,.05,abs(p.y))*kn;
@@ -74,8 +75,8 @@ void main(){
  // ตัวดาว
  if(uRad>.0035){float big=smoothstep(2.2,2.9,s)*(1.-smoothstep(4.5,5.,s)); float R=uRad*(1.+big*.022*(f2(vec2(cos(ang),sin(ang))*1.6+4.+uTime*.02)-.5)*2.);
   float cut=smoothstep(3.35,3.9,s)*(1.-smoothstep(4.42,4.6,s));
-  float m=smoothstep(R+px,R-px,r); vec3 c=vec3(0.);
-  if(m>0.){c=surface(uv,R,big); if(cut>0.){float x=r/R; c=mix(c,onion(x,ang,uv),cut*smoothstep(.985,.955,x));}}
+  float m=1.-smoothstep(R-px,R+px,r); vec3 c=vec3(0.);
+  if(m>0.){c=surface(uv,R,big); if(cut>0.){float x=r/R; c=mix(c,onion(x,ang,uv),cut*(1.-smoothstep(.955,.985,x)));}}
   float d=max(0.,r-R); vec3 halo=uCol*(.42*exp(-d/(.012+.10*uRad))*(.6+.8*f2(vec2(cos(ang),sin(ang))*(5.-d*4.)+uTime*.03))+.075*exp(-d*5.5));
   float show=smoothstep(1.2,1.8,s); col=mix(col+halo*show*(1.-.35*cut),c,m*show);}
  // 5-6: เปลือกก๊าซที่ระเบิดออก / ที่ดาวค่อย ๆ ปล่อย
@@ -84,8 +85,8 @@ void main(){
   if(q<1.){float z=sqrt(1.-q); vec3 a=vec3(p,z),b=vec3(p,-z);
    if(uKind==0){ vec2 e=mat2(.82,-.57,.57,.82)*p; e.x*=1.16; float th=atan(e.y,e.x); vec2 cs=vec2(cos(th),sin(th));
      float rr=length(e)*(1.+.16*(f3(vec3(cs*1.6,2.))-.47)); float ray=ridge(vec3(cs*7.,rr*1.1)), knot=f3(vec3(cs*3.2,rr*4.)+3.), veil=f3(vec3(e*2.6,ex*2.));
-     float inner=smoothstep(.02,.40,rr)*smoothstep(.72,.46,rr), rim=exp(-pow((rr-.70)/.10,2.)), haze=smoothstep(1.,.62,rr)*smoothstep(.55,.75,rr);
-     col+=fade*(vec3(.13,.30,.33)*inner*(.35+1.1*veil)*(.7+.6*ray)+vec3(.62,.66,.42)*exp(-pow((rr-.56)/.09,2.))*.30*(.5+veil)
+     float inner=smoothstep(.02,.40,rr)*(1.-smoothstep(.46,.72,rr)), rim=exp(-sq((rr-.70)/.10)), haze=(1.-smoothstep(.62,1.,rr))*smoothstep(.55,.75,rr);
+     col+=fade*(vec3(.13,.30,.33)*inner*(.35+1.1*veil)*(.7+.6*ray)+vec3(.62,.66,.42)*exp(-sq((rr-.56)/.09))*.30*(.5+veil)
        +vec3(.88,.33,.17)*rim*(.25+1.25*knot)*(.65+.9*ray)+vec3(.45,.13,.09)*haze*(.3+1.1*ray)*.7); }
    }
   if(uKind!=0){ vec3 hot=mix(vec3(1.,.90,.74),vec3(.95,.38,.15),smoothstep(.12,.6,ex)); float th=ang;
@@ -105,7 +106,7 @@ void main(){
   if(uKind==0) col+=wr*vec3(.80,.89,1.)*(.00016/(r*r+.00003)+.05*exp(-r*30.));
   if(uKind==1){ float a=uTime*.55; vec2 d=normalize(vec2(cos(a),.42*sin(a)+.35)); float al=dot(uv,d),pr=abs(uv.x*d.y-uv.y*d.x);
    float beam=exp(-pow(pr/(.004+.055*abs(al)),2.))*exp(-abs(al)*3.4); col+=wr*vec3(.62,.76,1.)*beam*.75; col+=wr*vec3(.84,.91,1.)*(.00012/(r*r+.00002)+.10*exp(-r*22.)); }
-  if(uKind==2){ float R=.088; col*=1.-bh*smoothstep(R+px*1.5,R-px*1.5,r); col+=bh*vec3(1.,.80,.56)*(exp(-pow((r-R*1.03)/.0022,2.))*.85+.10*exp(-abs(r-R*1.1)*42.)*step(R,r)); }
+  if(uKind==2){ float R=.088; col*=1.-bh*(1.-smoothstep(R-px*1.5,R+px*1.5,r)); col+=bh*vec3(1.,.80,.56)*(exp(-sq((r-R*1.03)/.0022))*.85+.10*exp(-abs(r-R*1.1)*42.)*step(R,r)); }
  }
  col=mix(col,vec3(1.35,1.25,1.1),uFlash);
  col=1.-exp(-col*1.35); o=vec4(pow(col,vec3(.4545))+(h2(gl_FragCoord.xy)-.5)/255.,1.);

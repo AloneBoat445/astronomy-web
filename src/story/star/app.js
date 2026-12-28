@@ -1,5 +1,5 @@
 // ต่อหน้าบทความชีวิตของดาวเข้ากับการเลื่อน ปุ่ม ป้ายชี้ และภาพ
-import { createStage, choices, fill, prefersStill, toTop } from "../stage.js";
+import { createStage, choices, fill, prefersStill, put, toTop } from "../stage.js";
 import { createStarView, layout } from "./view.js";
 import { EARTH_ORBIT, LAST, STARS, fuels, layers, readout, smooth } from "./life.js";
 import { TEXT } from "./text.js";
@@ -61,7 +61,7 @@ export function initStar(root) {
     },
     show() {
       const k = STARS[id], i = Math.min(LAST, Math.round(s));
-      if (i !== shown) { shown = i; for (const [key, v] of Object.entries(readout(k, i))) $(key).textContent = v; }
+      if (i !== shown) { shown = i; for (const [key, v] of Object.entries(readout(k, i))) put($(key), v); }
       placeOverlay(k);
     },
     draw: (view, o) => view.draw({ star: STARS[id], s, calm, ...o }),

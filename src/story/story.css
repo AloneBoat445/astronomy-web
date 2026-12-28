@@ -1,5 +1,6 @@
 /* หน้าตาร่วมของบทความแบบเลื่อน (src/pages/explore ที่ใช้ createStage) */
 .story { --nav: 73px; position: relative; touch-action: pan-y; }
+.story.dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .story [hidden] { display: none !important; }
 /* เริ่มใต้แถบเมนู: ถ้าเมนูทึบทับ canvas เบราว์เซอร์บางตัวตัดภาพด้านล่างหายไป */
 .story > canvas, .story .veil { position: fixed; left: 0; top: var(--nav); z-index: -1; width: 100vw; height: calc(100vh - var(--nav)); height: calc(100lvh - var(--nav)); }

@@ -265,8 +265,8 @@ To turn it on: create a D1 database named `astronomy-scores` in the Cloudflare d
 `wrangler.jsonc` and uncomment that line. The tables are created on the first request.
 
 The server times every game itself, accepts each game once, refuses scores that are not possible in
-that time (`src/games/meteor/limits.js`) and limits games per person. It does not store IP addresses,
-only a short code that changes every day. A determined cheater can still send a believable score;
+that time (`src/games/meteor/limits.js`) and limits games per network address. It does not store IP
+addresses, only a short code mixed with a random secret that is replaced and deleted every day. A determined cheater can still send a believable score;
 to remove one, run `DELETE FROM scores WHERE name = '...'` in the D1 console.
 
 Every push to `main` (including the daily data commit) rebuilds and deploys the site. Work happens
