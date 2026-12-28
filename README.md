@@ -42,7 +42,7 @@ fly through a 3D map of the Solar System and nearby stars.
 | **Falling into a black hole** (`/explore/falling-into-a-black-hole/`) | A scroll story. The view is computed for the falling person (light paths around a non-spinning black hole, traced again at every distance), with three black hole sizes to compare. |
 | **The life of a star** (`/explore/the-life-of-a-star/`) | A scroll story from gas cloud to white dwarf, neutron star or black hole, for three star masses. The whole life is also squeezed into one calendar year. |
 | **News** (`/news/`) | Space news with animations. |
-| **Games** (`/games/`) | Meteor Typing: type the word on each falling meteor before it hits. Local top 10. |
+| **Games** (`/games/`) | Meteor Typing: type the word on each falling meteor before it hits. World top 10 when the online board is on, otherwise a top 10 for this device. |
 | **About, Credits** | Who made it, how, and where the data comes from. |
 
 Small things that make the site feel alive on every page: a faint starfield that moves with scroll
@@ -254,7 +254,20 @@ are in [tools/sweep/README.md](tools/sweep/README.md).
 The site deploys on **Cloudflare Workers** from the `main` branch (Workers Builds):
 
 - Build command: `npm run build`
-- Deploy command: `npx wrangler deploy`
+- Deploy command: `npx wrangler deploy` (settings in `wrangler.jsonc`)
+
+### Online leaderboard
+
+`worker/` answers `/api/scores` and keeps scores in a Cloudflare D1 database. Everything else is still
+plain static files. Without a database the API says "off" and the game shows the scores of this device.
+
+To turn it on: create a D1 database named `astronomy-scores` in the Cloudflare dashboard, put its ID in
+`wrangler.jsonc` and uncomment that line. The tables are created on the first request.
+
+The server times every game itself, accepts each game once, refuses scores that are not possible in
+that time (`src/games/meteor/limits.js`) and limits games per person. It does not store IP addresses,
+only a short code that changes every day. A determined cheater can still send a believable score;
+to remove one, run `DELETE FROM scores WHERE name = '...'` in the D1 console.
 
 Every push to `main` (including the daily data commit) rebuilds and deploys the site. Work happens
 on a feature branch and reaches `main` through a pull request.

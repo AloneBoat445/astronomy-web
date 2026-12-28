@@ -2,7 +2,8 @@
 import { short, medium, long } from "./words.js";
 
 const MAX_DT = 1000;      // กันกรณีสลับแท็บนาน ๆ แล้วกลับมา
-const LEVEL_EVERY = 8;    // ทำลายครบ 8 คำ = ขึ้นเลเวล
+export const LEVEL_EVERY = 8;    // ทำลายครบ 8 คำ = ขึ้นเลเวล
+export const SLOWEST = 0.85; // อุกกาบาตช้าสุด (เท่าของความเร็วเลเวล)
 
 export function createState() {
   return { meteors: [], score: 0, lives: 3, level: 1, over: false, destroyed: 0, spawnIn: 0 };
@@ -21,8 +22,8 @@ export function scoreForWord(word, msLeft) {
   return word.length * 10 + Math.floor(Math.max(0, msLeft) / 100);
 }
 
-const spawnGap = (level) => Math.max(700, 2400 - (level - 1) * 220);
-const baseSpeed = (level) => 0.07 + 0.012 * (level - 1); // สัดส่วนความสูงจอต่อวินาที
+export const spawnGap = (level) => Math.max(700, 2400 - (level - 1) * 220);
+export const baseSpeed = (level) => 0.07 + 0.012 * (level - 1); // สัดส่วนความสูงจอต่อวินาที
 
 // เดินเวลาไป dtMs: อุกกาบาตตก, เสียชีวิตเมื่อถึงพื้น, สร้างอุกกาบาตใหม่
 export function step(state, dtMs, rng = Math.random) {
@@ -46,7 +47,7 @@ export function step(state, dtMs, rng = Math.random) {
       y: 0,
       typed: 0,
       x: 0.08 + rng() * 0.84,
-      speed: baseSpeed(level) * (0.85 + rng() * 0.3),
+      speed: baseSpeed(level) * (SLOWEST + rng() * 0.3),
     });
     spawnIn = spawnGap(level);
   }
