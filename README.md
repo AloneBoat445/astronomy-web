@@ -39,6 +39,7 @@ fly through a 3D map of the Solar System and nearby stars.
 | **Space map** (`/map/`) | A low-poly 3D map. The Solar System with real orbits and a time control, interstellar visitors ('Oumuamua, 3I/ATLAS), a warp to the nearby stars (about 100 light-years) with real exoplanets, the Milky Way with nebulae and a black hole, the Local Group with a 3D Andromeda, and more than 9,000 real galaxies out to our supercluster, Laniakea. Click anything for an info card with its sources. |
 | **Scale** (`/scale/`) | Zoom in from the observable universe to the Milky Way, one level at a time, each with a drawn picture and the facts. |
 | **Explore** (`/explore/`) | Long-form explainers: black holes, Laniakea, 'Oumuamua, wormholes, plus live data panels. |
+| **Falling into a black hole** (`/explore/falling-into-a-black-hole/`) | A scroll story. The view is computed for the falling person (light paths around a non-spinning black hole, traced again at every distance), with three black hole sizes to compare. |
 | **News** (`/news/`) | Space news with animations. |
 | **Games** (`/games/`) | Meteor Typing: type the word on each falling meteor before it hits. Local top 10. |
 | **About, Credits** | Who made it, how, and where the data comes from. |

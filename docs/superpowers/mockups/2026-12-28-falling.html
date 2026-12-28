@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Falling into a black hole (mockup)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/600.css">
+<style>
+:root{--void:#07080b;--plate:rgba(16,18,23,.82);--edge:#262a33;--ink:#ece6da;--dust:#9a9488;--disc:#e3a15c;--on:#1a1206}
+*{box-sizing:border-box}html{color-scheme:dark}
+body{margin:0;background:var(--void);color:var(--ink);font:400 1.0625rem/1.6 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2{font-family:Archivo,system-ui,sans-serif;font-weight:700;line-height:1.08;margin:0 0 .7rem}
+h1{font-size:clamp(2.4rem,6vw,4.4rem)}h2{font-size:clamp(1.5rem,2.6vw,2rem)}
+p{margin:.6rem 0}
+#sky{position:fixed;inset:0;width:100vw;height:100vh;height:100lvh;touch-action:pan-y;cursor:grab}
+#veil{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+main{position:relative;pointer-events:none}
+section{min-height:135vh;display:flex;align-items:center;padding:0 clamp(16px,5vw,64px)}
+section:first-child{min-height:100vh}
+.box{pointer-events:auto;width:min(100%,26rem);background:var(--plate);border:1px solid var(--edge);border-radius:2px;padding:1.3rem 1.5rem}
+.open{background:none;border:0;padding:0;text-shadow:0 1px 12px #000}
+.num{color:var(--disc)}
+#hud{position:fixed;right:16px;bottom:16px;background:var(--plate);border:1px solid var(--edge);border-radius:2px;padding:.7rem .9rem;font-size:.86rem;line-height:1.45;min-width:17rem}
+#hud div{display:flex;justify-content:space-between;gap:1rem}#hud span{color:var(--dust)}
+#hud[hidden],#tools[hidden]{display:none}
+#tools{position:fixed;right:16px;top:14px;display:flex;gap:8px;align-items:center}
+button,.btn{min-height:44px;padding:0 1.2rem;border-radius:999px;border:1px solid var(--disc);background:rgba(7,8,11,.7);color:var(--disc);font:600 .95rem "IBM Plex Sans",system-ui,sans-serif;text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}
+button[aria-pressed="true"],button:hover,.btn:hover{background:var(--disc);color:var(--on)}
+#tag{position:fixed;left:14px;top:14px;font-size:.8rem;color:var(--dust);border:1px solid var(--edge);padding:.15rem .6rem;border-radius:999px;background:#07080b}
+#body{position:fixed;left:50%;top:50%;width:90px;height:180px;margin:-90px 0 0 -45px;opacity:0;pointer-events:none;transform-origin:50% 50%}
+.pick{display:flex;flex-wrap:wrap;gap:6px}.pick button{min-height:40px;padding:0 .9rem;font-size:.85rem}
+#msg,#torn{position:fixed;left:50%;transform:translateX(-50%);margin:0;width:min(92vw,30rem);text-align:center;background:var(--plate);border:1px solid var(--disc);padding:.5rem .9rem;font-size:.9rem;pointer-events:none}
+#msg{top:68px}#torn{bottom:12px;width:min(92vw,24rem);color:var(--disc)}#msg[hidden],#torn[hidden]{display:none}
+@media (max-width:760px){#msg{top:128px}#torn{top:128px;bottom:auto}#msg:not([hidden])~#torn{display:none}}
+.end{min-height:100vh;background:var(--void);pointer-events:auto;padding-block:5rem;justify-content:center}
+.end .box{width:min(100%,40rem);background:none;border:0}
+.end a{color:var(--ink)}.end .btn{color:var(--disc);margin:.5rem .5rem 0 0}.end .btn:hover{color:var(--on)}
+.end li{margin:.3rem 0;font-size:.95rem}
+#fail{position:fixed;inset:auto 16px 16px 16px;display:none}
+@media (max-width:760px){
+  #tag{display:none}
+  section{align-items:flex-end;padding-bottom:12vh}
+  #hud{left:8px;right:8px;top:66px;bottom:auto;min-width:0;font-size:.8rem;padding:.4rem .7rem}
+  #hud div:nth-child(2),#hud div:nth-child(4),#hud div:nth-child(5){display:none}
+  section{padding-bottom:24px}
+  .box{font-size:.97rem}
+}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-label="View of the black hole as you fall"></canvas>
+<svg id="body" viewBox="0 0 90 180" aria-hidden="true"><g fill="none" stroke="#ece6da" stroke-width="5" stroke-linecap="round"><circle cx="45" cy="30" r="16"/><path d="M45 48v62M45 62l-24 30M45 62l24 30M45 110l-18 52M45 110l18 52"/></g></svg>
+<div id="veil"></div>
+<span id="tag">Mockup, not on the site yet</span>
+<p id="torn" hidden>At this size you would already be torn apart here. The view shows what the light does.</p>
+<p id="msg" role="status" hidden></p>
+<div id="tools"><button id="ping">Send a signal</button><button id="back" aria-pressed="false">Look behind you</button></div>
+<main id="story">
+<section data-r="30"><div class="box open"><h1>Falling into a black hole</h1><p>You are about to drop into <span data-v="who"></span>. It holds about <b class="num" data-v="mass"></b> Suns.</p><p class="pick" role="group" aria-label="Size of the black hole"><button data-m="star">10 Suns</button><button data-m="sgr">Milky Way</button><button data-m="m87">M87*</button></p><p>Scroll to fall. Drag sideways to look around.</p></div></section>
+<section data-r="12"><div class="box"><h2>The sky starts to bend</h2><p>The black patch is not the black hole's surface. It is its <b>shadow</b>: every direction from which no light can reach you.</p><p>The bright ring of gas is flat. The arc over the top is its far side, its light bent up and over to your eyes.</p></div></section>
+<section data-r="3"><div class="box"><h2>The last safe orbit</h2><p>At <b class="num">3</b> horizon radii, the innermost stable circle, the ring of gas ends. Any closer and matter cannot keep circling. It spirals in.</p><p>One side of the ring looks brighter because that gas is rushing toward you.</p></div></section>
+<section data-r="1.5"><div class="box"><h2>Where light can circle</h2><p>At <b class="num">1.5</b> radii, gravity is strong enough to bend a beam of light into a circle. In theory you could see the back of your own head.</p><p>Press <b>Look behind you</b>. The stars there are turning dimmer and redder.</p></div></section>
+<section data-r="1"><div class="box"><h2>The horizon</h2><p>Nothing hits you. No wall, no flash. The shadow still fills less than you would expect: about <b class="num">84°</b> across, not the whole sky.</p><p>But you can no longer get out, or send a message out. Your watch says <b class="num" data-v="hz"></b> remain.</p></div></section>
+<section data-r="0.25"><div class="box"><h2>Inside</h2><p>Here space itself flows inward faster than light. The centre is no longer a place in front of you. It is your future, like tomorrow.</p><p>Straight ahead is black. Your view turns sideways, where the outside universe is still visible, squeezed and shifted in colour.</p></div></section>
+<section data-r="0.0225"><div class="box"><h2 data-v="endTitle"></h2><p data-v="endText"></p><p>This stretching has a name: spaghettification. From the moment it reaches 10 times Earth gravity, about a tenth of a second remains, for a black hole of any size.</p></div></section>
+<section class="end"><div class="box">
+<h2>What your friend saw</h2>
+<p>From far away, you never crossed. Your image slowed down, turned red and faded until it was too dim to see. For you the whole fall, from where you started to the centre, took about <b class="num" data-v="all"></b>.</p>
+<p>What happens at the very centre is not known. Our physics stops working there.</p>
+<p><a class="btn" href="https://astronomy-web.boatkonlor445.workers.dev/map#/map/sgr-a-star" target="_blank" rel="noopener">See Sagittarius A* on the map</a><button id="again">Fall again</button></p><p>Try another size, then fall again:</p><p class="pick" role="group" aria-label="Size of the black hole"><button data-m="star">10 Suns</button><button data-m="sgr">Milky Way</button><button data-m="m87">M87*</button></p>
+<h2>What is simplified here</h2>
+<ul><li>The black hole does not spin. The real one probably does.</li><li>You start at rest very far away and fall straight in, with no engines.</li><li>The real gas around Sagittarius A* is faint and puffy. The thin bright ring is an illustration.</li><li>The stars are not a real star map. Brightness changes are toned down so the view stays readable.</li></ul>
+<h2>Sources</h2>
+<ul><li><a href="https://www.mpe.mpg.de/7968905/news20231025" rel="noopener" target="_blank">Max Planck Institute: mass of the Milky Way's black hole</a></li><li><a href="https://eventhorizontelescope.org/" rel="noopener" target="_blank">Event Horizon Telescope: M87*</a></li><li><a href="https://jila.colorado.edu/~ajsh/bh/singularity.html" rel="noopener" target="_blank">A. Hamilton (JILA): falling to the singularity</a></li><li><a href="https://arxiv.org/abs/0903.4717" rel="noopener" target="_blank">Hamilton and Polhemus: the view from inside a black hole</a></li></ul>
+</div></section>
+</main>
+<div id="hud" aria-live="off">
+<div><span>Distance from centre</span><b id="d"></b></div>
+<div><span>In kilometres</span><b id="km"></b></div>
+<div><span>Your watch: time left</span><b id="t"></b></div>
+<div><span>Your clock seen from afar</span><b id="c"></b></div>
+<div><span>Stretch, head to toe</span><b id="g"></b></div>
+</div>
+<p id="fail" class="box">This device cannot draw the 3D view. The story still works.</p>
+<script>
+"use strict";
+// ฟิสิกส์หลุมดำไม่หมุน หน่วยรัศมีชวาร์ซชิลด์ = 1 ผู้ตกเริ่มนิ่งจากที่ไกลมาก
+const BC = 3 * Math.sqrt(3) / 2;           // ระยะเล็งวิกฤต
+let MASS = 4.3e6, RS_KM = 2.953 * MASS, RS_SEC = RS_KM / 299792.458;   // มวล (ดวงอาทิตย์), รัศมี, เวลาแสงข้าม
+function setMass(m) { MASS = m; RS_KM = 2.953 * m; RS_SEC = RS_KM / 299792.458; }
+const PHI_MAX = 3 * Math.PI;
+
+const speed = (r) => Math.sqrt(1 / r);     // เทียบกับผู้ลอยนิ่ง
+const properTime = (r) => (2 / 3) * Math.pow(r, 1.5) * RS_SEC;   // เวลาถึงใจกลาง (วินาที)
+const clockRate = (r) => Math.max(0, 1 - speed(r));              // เพื่อนที่อยู่ไกลเห็น
+const tideG = (r) => { const m = r * RS_KM * 1000; return (2 * 1.32712e20 * MASS * 2) / (m * m * m) / 9.80665; };
+
+// มุมจากทิศชี้ออก ที่ยังเห็นท้องฟ้า (เกินนี้คือเงาดำ)
+function shadowEdge(r) {
+  const v = speed(r);
+  const sees = (p) => {
+    const c = Math.cos(p), e = 1 + v * c;
+    if (e <= 0) return false;
+    const b = r * Math.sin(p) / e;
+    return c + v > 0 ? (r > 1.5 || b < BC) : (r > 1.5 && b > BC);
+  };
+  let lo = 0, hi = Math.PI;
+  for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (sees(m)) lo = m; else hi = m; }
+  return lo;
+}
+
+// แถวตาราง 0..1 → มุมมอง (ให้ขอบเงาอยู่กลางตารางพอดี)
+function rowPsi(s, edge) {
+  if (s < 0.5) { const k = 1 - s * 2; return edge * (1 - k * k); }
+  const k = s * 2 - 1; return edge + (Math.PI - edge) * k * k;
+}
+
+// ยิงแสงย้อนหลังจากกล้อง: เก็บ u=1/r ตามมุม phi และคืนมุมปลายบนฟ้า
+function trace(r0, psi, out, off, n) {
+  const v = speed(r0), sp = Math.max(1e-4, Math.sin(psi));
+  let u = 1 / r0, w = -u * (Math.cos(psi) + v) / sp, phi = 0, end = -1, dead = 0;
+  const step = PHI_MAX / (n - 1);
+  out[off] = u;
+  for (let i = 1; i < n; i++) {
+    let left = step;
+    for (let k = 0; k < 40 && left > 1e-9 && !dead; k++) {
+      const h = Math.min(left, step / 3, 0.08 * (u + 0.05) / (Math.abs(w) + 1e-9) + 2e-5);
+      const f = (x) => -x + 1.5 * x * x;
+      const a1 = w, b1 = f(u);
+      const a2 = w + 0.5 * h * b1, b2 = f(u + 0.5 * h * a1);
+      const a3 = w + 0.5 * h * b2, b3 = f(u + 0.5 * h * a2);
+      const a4 = w + h * b3, b4 = f(u + h * a3);
+      const nu = u + h * (a1 + 2 * a2 + 2 * a3 + a4) / 6;
+      w += h * (b1 + 2 * b2 + 2 * b3 + b4) / 6;
+      if (nu <= 0) { end = phi + h * u / (u - nu); dead = 1; u = 0; }
+      else if (nu > 60) { dead = 2; u = 60; }
+      else u = nu;
+      phi += h; left -= h;
+    }
+    out[off + i] = u;
+  }
+  return end >= 0 ? end : phi;
+}
+
+const N = 256, M = 256;
+const cv = document.getElementById("sky"), $ = (id) => document.getElementById(id);
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const gl = cv.getContext("webgl2", { antialias: false, powerPreference: "high-performance" });
+
+const FRAG = `#version 300 es
+precision highp float;
+uniform vec2 uRes; uniform float uTime, uR, uEdge, uTan; uniform vec2 uShift;
+uniform vec3 uEr, uF, uRt, uUp; uniform sampler2D uPath, uEnd;
+out vec4 o;
+const float PI=3.14159265, PHIMAX=9.42477796;
+float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.03+1.7;a*=.5;}return s;}
+vec3 stars(vec3 d,float px){
+ vec3 c=vec3(0.);
+ for(int l=0;l<3;l++){
+  float sc=34.+float(l)*46.; vec3 cell=floor(d*sc); float k=h(cell+float(l)*13.1);
+  if(k>.9){vec3 s=normalize(cell+.5+(vec3(h(cell+1.3),h(cell+2.9),h(cell+5.1))-.5)*.5);
+   float w=max(.0022,px*.8); vec3 dv=d-s; float b=exp(-dot(dv,dv)/(w*w))*pow((k-.9)/.1,2.);
+   c+=b*mix(vec3(1.,.82,.62),vec3(.75,.83,1.),h(cell+3.7))*(1.5-float(l)*.3);}
+ }
+ vec3 pole=normalize(vec3(.25,.92,-.3)); float band=exp(-pow(dot(d,pole)*3.2,2.));
+ float n=fbm(d*4.+3.), lane=smoothstep(.42,.7,fbm(d*7.+11.));
+ c+=vec3(.075,.05,.036)*band*n*n*1.6*(1.-.85*lane)+vec3(.004,.005,.010)*fbm(d*2.);
+ return c;
+}
+vec3 tint(float g){ return g>1. ? mix(vec3(1.),vec3(.72,.85,1.25),clamp((g-1.)*.9,0.,1.))
+                               : mix(vec3(1.),vec3(1.2,.55,.32),clamp((1.-g)*1.6,0.,1.)); }
+void main(){
+ vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y - uShift;
+ vec3 n=normalize(uF+(uRt*uv.x+uUp*uv.y)*2.*uTan);
+ float c=clamp(dot(n,uEr),-1.,1.), psi=acos(c);
+ vec3 tv=n-c*uEr; float tl=length(tv); vec3 t=tl>1e-5?tv/tl:uUp;
+ float v=sqrt(1./uR), e=1.+v*c;
+ float row = psi<uEdge ? (1.-sqrt(max(0.,1.-psi/uEdge)))*.5 : .5+.5*sqrt((psi-uEdge)/(PI-uEdge));
+ bool sky = psi<uEdge;
+ float rr = sky ? min(row,.5-.5/256.) : max(row,.5+.5/256.);
+ vec3 col=vec3(0.); float a=0.;
+ float phi0=atan(-uEr.y,t.y); phi0=mod(phi0,PI);
+ float b = e>0. ? uR*sin(psi)/e : 0.;
+ vec3 nrm=cross(uEr,t);
+ for(int i=0;i<3;i++){
+  float phi=phi0+float(i)*PI; if(phi>PHIMAX||e<=0.) break;
+  float u=texture(uPath,vec2((phi/PHIMAX*255.+.5)/256.,rr)).r;
+  if(u<=0.) continue; float r=1./u; if(r<3.||r>12.) continue;
+  vec3 p=r*(cos(phi)*uEr+sin(phi)*t);
+  float om=sqrt(.5/(r*r*r)), ly=-b*nrm.y;
+  float g=(1./e)/((1.-om*ly)/sqrt(1.-1.5/r));
+  float ang=atan(p.z,p.x)-uTime*om*5.;
+  vec3 q=vec3(cos(ang)*r,sin(ang)*r,r*.9);
+  float s=.35+1.1*fbm(q*.6)*(.5+fbm(vec3(cos(ang)*r*.35,sin(ang)*r*.35,r*1.4)+7.));
+  float x=3./r, I=pow(x,1.7)*s*2.3*smoothstep(3.,3.35,r)*(1.-smoothstep(7.5,12.,r));
+  I*=clamp(pow(g,2.4),.06,2.2)*.62;
+  vec3 dc=mix(vec3(.85,.26,.05),vec3(1.,.62,.26),smoothstep(0.,.55,I));
+  dc=mix(dc,vec3(1.,.93,.84),smoothstep(.55,1.5,I)); dc*=tint(g);
+  float al=clamp(I*1.2,0.,.95);
+  col+=(1.-a)*dc*I; a+=(1.-a)*al; if(a>.97) break;
+ }
+ if(sky&&e>0.){
+  float fx=clamp(row,0.,.5-.5/256.)*256.-.5; int j=int(max(0.,floor(fx))); float k=clamp(fx-float(j),0.,1.);
+  float end=mix(texelFetch(uEnd,ivec2(j,0),0).r,texelFetch(uEnd,ivec2(min(j+1,127),0),0).r,k);
+  vec3 d=cos(end)*uEr+sin(end)*t;
+  float px=min(length(fwidth(n)),.02), g=1./e;
+  col+=(1.-a)*stars(normalize(d),px)*clamp(pow(g,2.),.05,2.4)*tint(g);
+ }
+ col=1.-exp(-col*1.25);
+ o=vec4(pow(col,vec3(.4545)),1.);
+}`;
+
+let prog, U, pathTex, endTex, scale = Math.min(devicePixelRatio || 1, 1);
+const path = new Float32Array(N * M), ends = new Float32Array(M);
+let lastR = -1, edge = 0;
+function setup() {
+  if (!gl) return false;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, "#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}"));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  U = {};
+  for (const k of ["uRes","uTime","uR","uEdge","uTan","uShift","uEr","uF","uRt","uUp","uPath","uEnd"]) U[k] = gl.getUniformLocation(prog, k);
+  const tex = (unit, filter) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+    for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, filter);
+    for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+    return t; };
+  pathTex = tex(0, gl.LINEAR); endTex = tex(1, gl.NEAREST);
+  gl.uniform1i(U.uPath, 0); gl.uniform1i(U.uEnd, 1);
+  lastR = -1;
+  return true;
+}
+// ตารางเส้นทางแสง คำนวณใหม่เมื่อระยะเปลี่ยนเท่านั้น
+function tables(r) {
+  if (Math.abs(Math.log(r / lastR)) < 0.004) return;
+  lastR = r; edge = shadowEdge(r);
+  const row = new Float32Array(N);
+  for (let j = 0; j < M; j++) { ends[j] = trace(r, rowPsi((j + 0.5) / M, edge), row, 0, N); path.set(row, j * N); }
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pathTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, N, M, 0, gl.RED, gl.FLOAT, path);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, endTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, M, 1, 0, gl.RED, gl.FLOAT, ends);
+}
+
+// เลื่อนหน้า → ระยะจากใจกลาง
+const stops = [...document.querySelectorAll("section[data-r]")], endSec = document.querySelector(".end");
+let target = 30, r = 30, veil = 0;
+function onScroll() {
+  const mid = scrollY + innerHeight / 2;
+  const c = stops.map((s) => s.offsetTop + s.offsetHeight / 2);
+  c[0] = innerHeight / 2;
+  let i = 0; while (i < c.length - 2 && mid > c[i + 1]) i++;
+  let f = Math.min(1, Math.max(0, (mid - c[i]) / (c[i + 1] - c[i])));
+  f = Math.min(1, Math.max(0, (f - 0.12) / 0.76)); f = f * f * (3 - 2 * f);
+  const a = Math.log(+stops[i].dataset.r), b = Math.log(+stops[i + 1].dataset.r);
+  target = Math.exp(a + (b - a) * f);
+  const last = c[c.length - 1];
+  veil = Math.min(1, Math.max(0, (mid - last - innerHeight * 0.3) / (innerHeight * 0.55)));
+  dirty = true;
+}
+const sig = (v) => v >= 10 ? Math.round(v).toLocaleString("en-US") : v >= 1 ? v.toFixed(1) : v.toFixed(2);
+const clock = (s) => s >= 172800 ? sig(s / 86400) + " days" : s >= 5400 ? sig(s / 3600) + " hours" : s > 90 ? Math.round(s / 60) + " min"
+  : s >= 0.05 ? sig(s) + " s" : s >= 1e-3 ? sig(s * 1e3) + " ms" : sig(s * 1e6) + " µs";
+const big = (km) => km >= 1e9 ? sig(km / 1e9) + " billion" : km >= 1e6 ? (km / 1e6).toFixed(1) + " million" : km >= 1000 ? (Math.round(km / (km >= 1e4 ? 1000 : 10)) * (km >= 1e4 ? 1000 : 10)).toLocaleString("en-US") : sig(km);
+function hud(x) {
+  $("d").textContent = (x >= 2 ? x.toFixed(1) : x >= 0.1 ? x.toFixed(2) : x.toFixed(3)) + " × horizon";
+  $("km").textContent = big(x * RS_KM);
+  $("t").textContent = clock(properTime(x));
+  $("c").textContent = x > 1.001 ? Math.round(clockRate(x) * 100) + "% speed" : "no signal";
+  const g = tideG(x);
+  $("g").textContent = (g < 0.01 ? "under 0.01" : g < 1 ? g.toFixed(2) : g < 1e6 ? Math.round(g).toLocaleString("en-US") : "over 1 million") + " g";
+  const k = Math.max(0, Math.min(1, Math.log10(g / 0.3) / Math.log10(10 / 0.3)));   // เริ่มยืดเมื่อแรงเกิน 0.3 g
+  $("body").style.opacity = k * (1 - veil);
+  $("body").style.transform = `scale(${1 - 0.45 * k}, ${1 + 1.6 * k * k})`;
+  $("torn").hidden = !(picked === "star" && veil < 0.5 && scrollY > innerHeight * 0.3);
+  $("veil").style.opacity = veil;
+  const gone = veil > 0.98;
+  $("hud").hidden = gone; $("tools").hidden = gone;
+}
+
+const HOLES = {
+  star: { m: 10, who: "a black hole left behind by a dead star", mass: "10", endTitle: "Long gone", endText: "A hole this small stretches you far harder. The pull passed 10 times Earth gravity while you were still thousands of kilometres out, long before the horizon." },
+  sgr: { m: 4.3e6, who: "Sagittarius A*, the black hole at the centre of our galaxy", mass: "4.3 million", endTitle: "The last tenth of a second", endText: "Gravity pulls your feet harder than your head. Only now does the difference reach 10 times the gravity you feel on Earth, and it keeps climbing." },
+  m87: { m: 6.5e9, who: "M87*, the giant black hole in the first ever black hole picture", mass: "6.5 billion", endTitle: "Still in one piece", endText: "This far in, you feel nothing at all. A giant black hole stretches so gently that you cross the horizon and keep falling for hours, unharmed until almost the very end." },
+};
+let picked = "sgr", msgTimer = 0;
+function pick(id) {
+  picked = id; const h = HOLES[id]; setMass(h.m);
+  const v = { who: h.who, mass: h.mass, endTitle: h.endTitle, endText: h.endText, hz: clock(properTime(1)), all: clock(properTime(30)) };
+  for (const n of document.querySelectorAll("[data-v]")) n.textContent = v[n.dataset.v];
+  for (const b of document.querySelectorAll("[data-m]")) b.setAttribute("aria-pressed", b.dataset.m === id);
+  hud(r); dirty = true;
+}
+// สัญญาณที่ยิงออก: เพื่อนได้รับยาวขึ้น 1/(1-v) เท่า ในขอบฟ้าไม่ถึงเลย
+function ping() {
+  const x = r, box = $("msg");
+  box.textContent = x > 1.001 ? `Your signal gets out. Your friend receives it stretched ${sig(1 / (1 - speed(x)))} times longer, and redder.`
+    : "You aim a signal outward. It never arrives: from the horizon inward, no light gets away.";
+  box.hidden = false; clearTimeout(msgTimer); msgTimer = setTimeout(() => (box.hidden = true), 4500);
+}
+let yaw = 0, pitch = 0, yawT = 0, pitchT = 0, dirty = true, drag = null, ms = 0, then = 0;
+function draw(now) {
+  const W = Math.round(cv.clientWidth * scale), H = Math.round(cv.clientHeight * scale);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; gl.viewport(0, 0, W, H); }
+  tables(r);
+  const el = 0.17, er = [0, Math.sin(el), Math.cos(el)];
+  // ในหลุมดำ สายตาหันไปข้าง ๆ เอง เพราะข้างหน้ามืดสนิท
+  const turn = Math.min(1, Math.max(0, Math.log(1 / r) / Math.log(8)));
+  const look = yaw + turn * 1.45 * Math.max(0, Math.cos(yaw));
+  const cy = Math.cos(look), sy = Math.sin(look), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const f0 = [-er[0], -er[1], -er[2]], r0 = [1, 0, 0];
+  const u0 = [r0[1]*f0[2]-r0[2]*f0[1], r0[2]*f0[0]-r0[0]*f0[2], r0[0]*f0[1]-r0[1]*f0[0]];
+  const f1 = f0.map((v, i) => v * cy + r0[i] * sy), rt = r0.map((v, i) => v * cy - f0[i] * sy);
+  const f = f1.map((v, i) => v * cp + u0[i] * sp), up = u0.map((v, i) => v * cp - f1[i] * sp);
+  const near = Math.min(1, Math.max(0, Math.log(30 / r) / Math.log(30)));
+  const fov = (58 + 42 * near) * Math.PI / 180;
+  const wide = W / H > 1.15;
+  gl.uniform2f(U.uRes, W, H); gl.uniform1f(U.uTime, still ? 40 : 40 + now / 1000);
+  gl.uniform1f(U.uR, r); gl.uniform1f(U.uEdge, edge);
+  gl.uniform1f(U.uTan, Math.tan(fov / 2) * Math.max(1, 0.85 * H / W));
+  gl.uniform2f(U.uShift, wide ? 0.2 * Math.max(0, Math.cos(yaw)) * (1 - turn) : 0, wide ? 0 : 0.17);
+  gl.uniform3fv(U.uEr, er); gl.uniform3fv(U.uF, f); gl.uniform3fv(U.uRt, rt); gl.uniform3fv(U.uUp, up);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+let ok = false, frames = 0, slow = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (document.hidden || veil >= 1 && !dirty) return;
+  const moving = Math.abs(Math.log(target / r)) > 0.002 || Math.abs(yawT - yaw) + Math.abs(pitchT - pitch) > 0.002;
+  if (!dirty && !moving && (still || now - then < 32)) return;
+  const dt = now - then; then = now;
+  r = still ? target : Math.exp(Math.log(r) + (Math.log(target) - Math.log(r)) * 0.14);
+  if (Math.abs(Math.log(target / r)) <= 0.002) r = target;
+  yaw += (yawT - yaw) * (still ? 1 : 0.12); pitch += (pitchT - pitch) * (still ? 1 : 0.12);
+  dirty = false;
+  hud(r);
+  if (!ok) return;
+  draw(now);
+  // ช้าต่อเนื่อง → ลดความละเอียด
+  if (dt < 500) { slow += dt > 55; if (++frames === 40) { if (slow > 20 && scale > 0.45) scale *= 0.75; frames = slow = 0; } }
+}
+try { ok = setup(); } catch (e) { console.error(e); }
+if (!ok) $("fail").style.display = "block";
+cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ok = false; });
+cv.addEventListener("webglcontextrestored", () => { ok = setup(); dirty = true; });
+cv.addEventListener("pointerdown", (e) => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", (e) => { if (!drag) return;
+  yawT -= (e.clientX - drag[0]) * 0.005; if (e.pointerType === "mouse") pitchT = Math.max(-1.2, Math.min(1.2, pitchT + (e.clientY - drag[1]) * 0.004));
+  drag = [e.clientX, e.clientY]; dirty = true; });
+for (const t of ["pointerup", "pointercancel"]) cv.addEventListener(t, () => (drag = null));
+$("back").addEventListener("click", () => {
+  const on = $("back").getAttribute("aria-pressed") !== "true";
+  $("back").setAttribute("aria-pressed", on); yawT = on ? Math.PI : 0; pitchT = 0; dirty = true;
+});
+for (const b of document.querySelectorAll("[data-m]")) b.addEventListener("click", () => pick(b.dataset.m));
+$("ping").addEventListener("click", ping);
+$("again").addEventListener("click", () => scrollTo({ top: 0, behavior: still ? "auto" : "smooth" }));
+addEventListener("scroll", onScroll, { passive: true });
+addEventListener("resize", () => { onScroll(); });
+onScroll(); r = target; pick("sgr"); requestAnimationFrame(loop);
+window.__fall = { get r() { return r; }, get ok() { return ok; } };
+</script>
+</body>
+</html>

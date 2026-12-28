@@ -3,7 +3,7 @@ import Nav from "../components/Nav.astro";
 import "../styles/theme.css";
 
 // props ของทุกหน้า
-const { title, description = "Strange and enormous things in our universe.", noindex = false, fullscreen = false } = Astro.props;
+const { title, description = "Strange and enormous things in our universe.", noindex = false, fullscreen = false, sky = true } = Astro.props;
 const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web`;
 ---
 <!doctype html>
@@ -26,7 +26,7 @@ const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web
   </head>
   <body class={fullscreen ? "fs" : undefined}>
     <Nav />
-    {!fullscreen && <canvas class="sky" aria-hidden="true"></canvas>}
+    {!fullscreen && sky && <canvas class="sky" aria-hidden="true"></canvas>}
     <main><slot /></main>
     {!fullscreen && (
       <footer class="foot">

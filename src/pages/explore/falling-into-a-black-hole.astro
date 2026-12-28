@@ -1,0 +1,160 @@
+---
+// บทความแบบเลื่อน: ตกลงไปในหลุมดำ (ภาพและตัวเลขอยู่ใน src/story/fall)
+import Base from "../../layouts/Base.astro";
+import { stories } from "../../lib/stories.js";
+import { HOLES, readout, storyText } from "../../story/fall/text.js";
+const story = stories.find((s) => s.href.includes("falling-into-a-black-hole"));
+const t = storyText("sgr"); // ค่าเริ่มต้น (อ่านได้แม้ไม่มี JavaScript)
+const first = readout(30, HOLES.sgr.mass);
+const rows = [["dist", "Distance from centre"], ["km", "In kilometres"], ["left", "Your watch: time left"], ["clock", "Your clock seen from afar"], ["tide", "Stretch, head to toe"]];
+const sizes = Object.entries(HOLES);
+const sources = [
+  ["Max Planck Institute: mass of the Milky Way's black hole", "https://www.mpe.mpg.de/7968905/news20231025"],
+  ["Event Horizon Telescope: M87*", "https://eventhorizontelescope.org/"],
+  ["A. Hamilton (JILA): falling to the singularity", "https://jila.colorado.edu/~ajsh/bh/singularity.html"],
+  ["Hamilton and Polhemus: the view from inside a black hole", "https://arxiv.org/abs/0903.4717"],
+];
+---
+<Base title={story.title} description={story.summary} sky={false}>
+  <article class="fall">
+    <canvas data-el="canvas" aria-hidden="true"></canvas>
+    <svg class="figure" data-el="body" viewBox="0 0 90 180" aria-hidden="true">
+      <circle cx="45" cy="30" r="16" /><path d="M45 48v62M45 62l-24 30M45 62l24 30M45 110l-18 52M45 110l18 52" />
+    </svg>
+    <div class="veil" data-el="veil"></div>
+
+    <section class="stop first" data-r="30">
+      <div class="intro">
+        <h1>{story.title}</h1>
+        <p>You are about to drop into <span data-v="who">{t.who}</span>. It holds about <b data-v="mass">{t.mass}</b> Suns.</p>
+        <div class="pick" role="group" aria-label="Size of the black hole">
+          {sizes.map(([id, h]) => <button type="button" class="btn" data-hole={id} aria-pressed={String(id === "sgr")}>{h.label}</button>)}
+        </div>
+        <p>Scroll to fall. Drag sideways to look around.</p>
+      </div>
+    </section>
+    <section class="stop" data-r="12"><div class="box">
+      <h2>The sky starts to bend</h2>
+      <p>The black patch is not the black hole's surface. It is its <b>shadow</b>: every direction from which no light can reach you.</p>
+      <p>The bright ring of gas is flat. The arc over the top is its far side, its light bent up and over to your eyes.</p>
+    </div></section>
+    <section class="stop" data-r="3"><div class="box">
+      <h2>The last safe orbit</h2>
+      <p>At <b>3</b> horizon radii, the innermost stable circle, the ring of gas ends. Any closer and matter cannot keep circling. It spirals in.</p>
+      <p>One side of the ring looks brighter because that gas is rushing toward you.</p>
+    </div></section>
+    <section class="stop" data-r="1.5"><div class="box">
+      <h2>Where light can circle</h2>
+      <p>At <b>1.5</b> radii, gravity is strong enough to bend a beam of light into a circle. Hover here and, in theory, you could see the back of your own head.</p>
+      <p>Press <b>Look behind you</b>. The stars there are turning dimmer and redder.</p>
+    </div></section>
+    <section class="stop" data-r="1"><div class="box">
+      <h2>The horizon</h2>
+      <p>Nothing hits you. No wall, no flash. The shadow still fills less than you would expect: about <b>84°</b> across, not the whole sky.</p>
+      <p>But you can no longer get out, or send a message out. Your watch says <b data-v="horizonLeft">{t.horizonLeft}</b> remain.</p>
+    </div></section>
+    <section class="stop" data-r="0.25"><div class="box">
+      <h2>Inside</h2>
+      <p>Here space itself flows inward faster than light. The centre is no longer a place in front of you. It is your future, like tomorrow.</p>
+      <p>Straight ahead is black. Your view turns sideways, where the outside universe is still visible, squeezed and shifted in colour.</p>
+    </div></section>
+    <section class="stop" data-r="0.0225"><div class="box">
+      <h2 data-v="endTitle">{t.endTitle}</h2>
+      <p data-v="endText">{t.endText}</p>
+      <p>This stretching has a name: spaghettification. From the moment it reaches 10 times Earth gravity, about a tenth of a second remains, for a black hole of any size.</p>
+    </div></section>
+
+    <section class="end">
+      <div class="wrap prose">
+        <h2>What your friend saw</h2>
+        <p>From far away, you never crossed. Your image slowed down, turned red and faded until it was too dim to see. For you the whole fall, from where you started to the centre, took about <b data-v="whole">{t.whole}</b>.</p>
+        <p>What happens at the very centre is not known. Our physics stops working there.</p>
+        <div class="pick">
+          <a class="btn" href="/map/#/map/sgr-a-star">See Sagittarius A* on the map</a>
+          <button type="button" class="btn ghost" data-el="again">Fall again</button>
+        </div>
+        <p>Try another size, then fall again:</p>
+        <div class="pick" role="group" aria-label="Size of the black hole">
+          {sizes.map(([id, h]) => <button type="button" class="btn" data-hole={id} aria-pressed={String(id === "sgr")}>{h.label}</button>)}
+        </div>
+        <h2>What is simplified here</h2>
+        <ul>
+          <li>The black hole does not spin. Real ones probably do.</li>
+          <li>You start at rest very far away and fall straight in, with no engines.</li>
+          <li>The real gas around Sagittarius A* is faint and puffy. The thin bright ring is an illustration.</li>
+          <li>The stars are not a real star map. Brightness changes are toned down so the view stays readable.</li>
+        </ul>
+        <h2>Sources</h2>
+        <ul>{sources.map(([label, url]) => <li><a href={url} rel="noopener">{label}</a></li>)}</ul>
+        <p><a class="ln" href="/explore/black-holes/">Read more about black holes</a></p>
+      </div>
+    </section>
+
+    <div class="tools" data-el="tools">
+      <button type="button" class="btn" data-el="signal">Send a signal</button>
+      <button type="button" class="btn" data-el="back" aria-pressed="false">Look behind you</button>
+    </div>
+    <p class="note msg" data-el="msg" role="status" hidden></p>
+    <p class="note torn" data-el="torn" hidden>At this size you would already be torn apart here. The view shows what the light does.</p>
+    <dl class="hud" data-el="hud">
+      {rows.map(([k, label]) => <div><dt>{label}</dt><dd data-el={k}>{first[k]}</dd></div>)}
+    </dl>
+  </article>
+</Base>
+
+<script>
+  import { initFall } from "../../story/fall/app.js";
+  const root = document.querySelector(".fall");
+  if (root) initFall(root);
+</script>
+
+<style>
+  .fall { --nav: 73px; position: relative; touch-action: pan-y; }
+  .fall.no-view { background: url("/media/fall.jpg") center / cover fixed no-repeat; }
+  /* เริ่มใต้แถบเมนู: ถ้าเมนูทึบทับ canvas เบราว์เซอร์บางตัวตัดภาพด้านล่างหายไป */
+  canvas, .veil { position: fixed; left: 0; top: var(--nav); z-index: -1; width: 100vw; height: calc(100vh - var(--nav)); height: calc(100lvh - var(--nav)); }
+  .veil { background: var(--void); opacity: 0; }
+  .figure { position: fixed; z-index: -1; left: 50%; top: 50%; width: 90px; height: 180px; margin: -90px 0 0 -45px; opacity: 0; fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
+
+  .stop { min-height: 135vh; display: flex; align-items: center; padding: 0 var(--gutter); }
+  .first { min-height: calc(100svh - var(--nav)); }
+  /* เงามืดหลังข้อความหน้าแรก ให้อ่านง่ายบนดาว */
+  .first { background: linear-gradient(90deg, color-mix(in srgb, var(--void) 88%, transparent), transparent 52%); }
+  .intro, .box { width: min(100%, 27rem); }
+  .intro h1 { margin: 0 0 1rem; }
+  .box, .hud, .note { background: color-mix(in srgb, var(--plate) 84%, transparent); border: 1px solid var(--edge); border-radius: var(--r-control); }
+  .box { padding: 1.4rem 1.6rem; font-size: 1.0625rem; }
+  h2 { font-size: clamp(1.5rem, 2.6vw, 1.875rem); margin: 0 0 .7rem; }
+  .box p, .intro p { margin: .6rem 0; }
+  b { color: var(--disc); font-weight: 500; }
+
+  .pick { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+  .fall .btn { min-height: 44px; padding: 0 1.1rem; font-size: .9375rem; background-color: var(--void); }
+  .fall .btn:hover, .fall .btn[aria-pressed="true"] { background-color: var(--disc); color: var(--on-disc); }
+
+  .tools { position: fixed; z-index: 5; right: 1rem; top: 88px; display: flex; gap: .5rem; }
+  .hud { position: fixed; z-index: 4; right: 1rem; bottom: 1rem; margin: 0; padding: .7rem .9rem; min-width: 18.5rem; font-size: .875rem; line-height: 1.5; }
+  .hud div { display: flex; justify-content: space-between; gap: 1rem; }
+  dt { color: var(--dust); }
+  dd { margin: 0; font-weight: 500; }
+  .note { position: fixed; z-index: 5; left: 50%; translate: -50% 0; margin: 0; width: min(92vw, 30rem); padding: .5rem .9rem; border-color: var(--disc); font-size: .9375rem; text-align: center; pointer-events: none; }
+  .msg { top: 146px; }
+  .torn { bottom: 1rem; width: min(92vw, 25rem); color: var(--disc); }
+  [hidden] { display: none !important; }
+
+  .end { position: relative; z-index: 6; min-height: 100vh; background: var(--void); }
+  .prose { max-width: 780px; }
+  .prose h2:not(:first-child) { margin-top: 2.4rem; }
+  .prose li { margin-block: .35rem; }
+
+  @media (max-width: 760px) {
+    .stop { align-items: flex-end; padding-bottom: 1.5rem; }
+    .fall { --nav: 65px; }
+    .first { background: linear-gradient(0deg, color-mix(in srgb, var(--void) 88%, transparent) 35%, transparent 62%); }
+    .tools { top: 76px; right: .5rem; }
+    .hud { left: .5rem; right: .5rem; top: 128px; bottom: auto; min-width: 0; padding: .4rem .7rem; font-size: .8125rem; }
+    .hud div:nth-child(2), .hud div:nth-child(4), .hud div:nth-child(5) { display: none; }
+    .msg, .torn { top: 188px; bottom: auto; }
+    .msg:not([hidden]) + .torn { display: none; }
+  }
+</style>
