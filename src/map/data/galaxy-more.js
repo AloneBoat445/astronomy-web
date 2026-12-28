@@ -7,6 +7,7 @@ const arxiv = (id, label) => ({ label, url: `https://arxiv.org/abs/${id}` });
 const archive = (host) => ({ label: `NASA Exoplanet Archive: ${host}`, url: `https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(host)}` });
 const KUHN = arxiv("1807.02115", "Kuhn et al. 2019, ApJ 870, 32 (Gaia distances to young star clusters)");
 const BAUM = arxiv("2105.09526", "Baumgardt & Vasiliev 2021, MNRAS (globular cluster distances)");
+const DR4 = { label: "ESA: Gaia's data release 4 reveals 23 dormant black holes (2026)", url: "https://www.esa.int/media/about-us/directorates/science/gaia/gaia-s-new-data-release-reveals-23-dormant-black-holes" };
 const CLOUD = "The cloud's shape is an illustration, not a survey map.";
 const BIG = "Drawn far larger than its real size, so you can see it.";
 const BALL = "The stars are placed at random to match the cluster's shape. They are not a catalogue.";
@@ -80,8 +81,8 @@ export const GALAXY_MORE = [
   dead("j0740-6620", "PSR J0740+6620", ["heaviest neutron star", "neutron star"], 115.191, 66.343, 1.14, ["One of the heaviest neutron stars known, about 2.1 Suns in a ball some 25 kilometres wide.", "Much more mass and it would collapse into a black hole."], [arxiv("2104.00880", "Fonseca et al. 2021, ApJL 915, L12 (mass and distance of PSR J0740+6620)")]),
 
   // ---- หลุมดำเงียบและดาวสุดขั้ว ----
-  hole("gaia-bh1", "Gaia BH1", ["dormant black hole"], 262.171, -0.581, 0.48, ["The closest known black hole to Earth. It weighs almost 10 Suns.", "A star much like our Sun circles it every 186 days. The wobble of that star gave it away."], [arxiv("2209.06833", "El-Badry et al. 2023, MNRAS 518, 1057 (Gaia BH1: 480 pc)")]),
-  hole("gaia-bh3", "Gaia BH3", ["dormant black hole"], 294.828, 14.931, 0.59, ["At 33 Suns, it is the heaviest black hole known in the Milky Way that came from a single star.", "An old giant star circles it every 11.6 years."], [arxiv("2404.10486", "Gaia Collaboration 2024, A&A 686, L2 (Gaia BH3: 33 solar masses, 590 pc)")]),
+  hole("gaia-bh1", "Gaia BH1", ["dormant black hole"], 262.171, -0.581, 0.48, ["From 2022 to 2026 this was the closest black hole known. Then the Gaia telescope found one only about 650 light-years away.", "It weighs almost 10 Suns.", "A star much like our Sun circles it every 186 days. The wobble of that star gave it away."], [arxiv("2209.06833", "El-Badry et al. 2023, MNRAS 518, 1057 (Gaia BH1: 480 pc)"), DR4]),
+  hole("gaia-bh3", "Gaia BH3", ["dormant black hole"], 294.828, 14.931, 0.59, ["It weighs about 33 Suns, one of the heaviest black holes in the Milky Way made by a dying star.", "An old giant star circles it every 11.6 years."], [arxiv("2404.10486", "Gaia Collaboration 2024, A&A 686, L2 (Gaia BH3: 33 solar masses, 590 pc)"), DR4]),
   odd("vy-canis-majoris", "VY Canis Majoris", ["VY CMa"], 110.743, -25.768, 1.17, ["One of the largest stars known. In place of the Sun, it would reach past the orbit of Jupiter.", "It is dying fast, throwing off huge clumps of gas and dust."], [wiki("VY_Canis_Majoris")], { type: "Red hypergiant" }),
   odd("wr-140", "WR 140", ["Wolf-Rayet 140", "HD 193793"], 305.117, 43.854, 1.64, ["Two huge stars swing close to each other every eight years. Each time, their winds crash together and make a new shell of dust.", "The James Webb telescope saw at least 17 of these shells, like rings in a tree."], [{ label: "Lau et al. 2022, Nature Astronomy 6, 1308 (nested dust shells around WR 140)", url: "https://arxiv.org/abs/2210.06452" }, wiki("WR_140")], { type: "Pair of massive stars" }),
 

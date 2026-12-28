@@ -1,5 +1,6 @@
 // ข้อมูลบนการ์ด — คณิตล้วน (ไม่ยุ่ง DOM)
 // ทุกตัวเลขที่โชว์ต้องมีที่มาใน sources
+import { readLink } from "./read.js";
 import { formatDistance } from "./units.js";
 import { distanceFromEarthKm, MOON_KM, TRUE_MIN } from "./bodies.js";
 import { AU_KM } from "./units.js";
@@ -65,12 +66,12 @@ export const FAR_NOTE = "Measured by parallax. Beyond about 1,000 light-years th
 // การ์ดดาวแคตตาล็อก (ทั้งชั้นดาวใกล้และชั้น Milky Way)
 const catCard = (dest) => ({
   id: dest.id, name: dest.name, type: dest.type, rows: catRows(dest.cat), facts: [], sources: dest.sources,
-  readMore: null, replay: false, note: dest.cat.d > 1000 ? FAR_NOTE : null,
+  readMore: readLink(dest), replay: false, note: dest.cat.d > 1000 ? FAR_NOTE : null,
 });
 
 // การ์ดชั้นดาวใกล้: ระบบดาว / ดาวเคราะห์นอกระบบ / จุดกลับบ้าน
 function starCard(dest) {
-  if (dest.kind === "region") return { id: dest.id, name: dest.name, type: dest.type, rows: [{ key: "dist", label: "Where", value: dest.span }], facts: dest.facts, sources: dest.sources, readMore: null, replay: false, note: dest.note };
+  if (dest.kind === "region") return { id: dest.id, name: dest.name, type: dest.type, rows: [{ key: "dist", label: "Where", value: dest.span }], facts: dest.facts, sources: dest.sources, readMore: readLink(dest), replay: false, note: dest.note };
   const s = dest.system;
   const rows = [];
   let note = null;
@@ -109,7 +110,7 @@ function starCard(dest) {
   }
   return {
     id: dest.id, name: dest.name, type: dest.type, rows,
-    facts: dest.facts, sources: dest.sources, readMore: null, replay: false, note,
+    facts: dest.facts, sources: dest.sources, readMore: readLink(dest), replay: false, note,
   };
 }
 
@@ -125,7 +126,7 @@ function galaxyCard(dest) {
         ...(isNum(dest.kpc) ? { note: `${dest.kpc.toLocaleString("en-US", { maximumFractionDigits: 3 })} kpc` } : {}) };
   return {
     id: dest.id, name: dest.name, type: dest.type, rows: [row],
-    facts: dest.facts, sources: dest.sources, readMore: null, replay: false,
+    facts: dest.facts, sources: dest.sources, readMore: readLink(dest), replay: false,
     note: dest.here ? ARM_NOTE : dest.note ?? null,
   };
 }
@@ -140,7 +141,7 @@ function outerCard(dest) {
     : { key: "dist", label: "Distance from the Sun", value: v < 1e6 ? ly(Math.round(v / 1000) * 1000) : mlyText(v / 1e6), note: pc };
   return {
     id: dest.id, name: dest.name, type: dest.type, rows: [row, ...(dest.rows ?? [])],
-    facts: dest.facts, sources: dest.sources, readMore: null, replay: false, note: dest.note ?? null,
+    facts: dest.facts, sources: dest.sources, readMore: readLink(dest), replay: false, note: dest.note ?? null,
   };
 }
 
@@ -193,7 +194,7 @@ export function cardInfo(dest, date, sbdb = null, trueScale = false) {
     rows,
     facts: dest.facts,
     sources,
-    readMore: dest.articleSlug ? `/explore/${dest.articleSlug}/` : null,
+    readMore: readLink(dest),
     replay: dest.kind === "visitor",
     note: dest.note ?? noteFor(dest, trueScale),
   };

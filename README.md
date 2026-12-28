@@ -147,7 +147,8 @@ astronomy-web/
 ├─ public/                   static files (favicon, black-hole still, media)
 ├─ scripts/fetch-data.mjs    the daily data job
 ├─ tests/                    Vitest tests, mirroring src/
-├─ tools/renders/            renders the video loops and stills in public/media, and bakes the
+├─ tools/renders/            renders the video loops and stills in public/media (stage.mjs films the map's
+│                            own 3D models: node tools/renders/stage.mjs neutron), and bakes the
 │                            Earth's cloud layer (bake-clouds.mjs → public/textures/clouds.png)
 └─ docs/superpowers/         design specs and implementation plans
 ```
@@ -183,6 +184,8 @@ and without a usable GPU the flat `src/lib/sky.js` drawings are shown instead.
   Group and the nearby universe with Laniakea in millions of light-years. A warp flies between them.
 - **Outer layers** (`outer.js`, `spiral.js`, `view/spiral-view.js`): each spiral galaxy's pattern is painted
   once into a texture, then a short ray march reads it, so Andromeda stays light on slow computers.
+- **Objects** (`nebula.js`, `models.js`, `rocks.js`, `view/*-view.js`): about 25 kinds of 3D model (gas clouds, star
+  clusters, pulsars, rocky moons, belts, ...) described by small tables. A model is built the first time you come near it.
 - **View** (`map/view`): three.js scenes, labels, the info card and the HUD.
 - If WebGL is not available, `fallback.js` shows the same destinations as a list.
 

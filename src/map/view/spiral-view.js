@@ -128,6 +128,7 @@ export function createSpiral(at, r, normal, look = {}, { big = 1, size = 1024 } 
   }
   return {
     root, mesh, update,
+    move(p) { at.copy(p); root.position.copy(p); }, // ย้ายที่ (วิดีโอประกอบบทความ)
     reset() { rt?.dispose(); rt = null; }, // การ์ดจอเริ่มใหม่: ลายที่เก็บไว้หาย ต้องวาดใหม่
     dispose() { rt?.dispose(); mat.dispose(); geo.dispose(); },
     get big() { return px >= BIG; }, get px() { return px; }, get scale() { return scale; }, get radius() { return r * scale; },
