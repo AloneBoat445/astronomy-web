@@ -96,6 +96,7 @@ const SAMP = {
       e = mix(vec3(.10,.26,.80), vec3(.34,.58,1.), smoothstep(2.,14.,l))*de*min(l,16.)*.62; x = de*.5; }`,
 };
 
+const DARK = new Set(["pillars", "horse"]); // ฝุ่นทึบบังดาวข้างหลัง
 const frag = (kind) => (NOISE(kind === "gas" ? 5 : 4) + UTIL + `uniform vec3 cam; uniform float fade; uniform int steps; varying vec3 vL;
 ` + (SAMP[kind] ?? MORE[kind]) + `
   void main(){
@@ -175,7 +176,7 @@ export function createNebula(id, at, k, view) {
   if (k.kind === "gas") { // กลุ่มดาวร้อนที่ใจกลาง + ดาวกระจายในเมฆ
     for (let i = 0; i < 5; i++) put(0.05 + (rnd() - 0.5) * 0.06, 0.02 + (rnd() - 0.5) * 0.06, (rnd() - 0.5) * 0.06, 1, 0.97, 1.05);
     for (let i = 0; i < 140; i++) { const p = ball(Math.sqrt(rnd()) * 0.9, 0.8), b = 0.35 + rnd() * 0.6; put(...p, b, b * 0.97, b * 1.05); }
-  } else if (k.kind === "pillars") { // ดาวหลังเสา
+  } else if (DARK.has(k.kind)) { // ดาวหลังฝุ่นทึบ
     for (let i = 0; i < k.bg; i++) { const b = 0.3 + rnd() ** 2 * 0.9; put((rnd() - 0.5) * 1.7, (rnd() - 0.4) * 1.4, -0.2 - rnd() * 0.7, b, b * 0.85, b * 0.75); }
   } else for (let i = 0; i < (k.bg ?? 0); i++) { // สมาชิกจาง ๆ ของกระจุก
     const p = ball(rnd() ** 0.7 * 0.95), b = 0.15 + rnd() ** 2 * 0.7, w = rnd(); put(...p, b * (0.75 + w * 0.3), b * 0.9, b * (1.1 - w * 0.4));
@@ -189,7 +190,7 @@ export function createNebula(id, at, k, view) {
   const mats = [sm];
   if (pos.length) {
     const stars = new THREE.Points(sg, sm);
-    stars.renderOrder = k.kind === "pillars" ? 2 : 3; // เสาบังดาวข้างหลัง
+    stars.renderOrder = DARK.has(k.kind) ? 2 : 3; // เสาบังดาวข้างหลัง
     stars.frustumCulled = false;
     root.add(stars);
   }

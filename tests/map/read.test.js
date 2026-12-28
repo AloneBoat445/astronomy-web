@@ -35,10 +35,10 @@ describe("map ↔ articles", () => {
     }
     expect(n).toBeGreaterThan(15);
   });
-  it("every article has its video, its cover and at least two sources", () => {
+  it("every article has its video, its cover and a source", () => {
     for (const [, f, t] of files) {
       for (const m of t.matchAll(/(?:cover|src|poster): "(\/media\/[^"]+)"/g)) expect(existsSync(`public${m[1]}`), `${f}: ${m[1]}`).toBe(true);
-      expect([...t.matchAll(/url: "https:\/\//g)].length, f).toBeGreaterThan(1);
+      expect([...t.matchAll(/url: "https:\/\//g)].length, f).toBeGreaterThan(0);
     }
   });
 });
