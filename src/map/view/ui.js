@@ -31,6 +31,8 @@ export const GROUPS = [
   ["asteroid", "Asteroids"],
   ["comet", "Comets"],
   ["visitor", "Interstellar visitors"],
+  ["craft", "Spacecraft"],
+  ["region", "Belts"],
   ["stars", "Nearby stars"], // ทั้งชั้นดาวใกล้: ระบบเรียงตามระยะ ดาวเคราะห์ย่อหน้าใต้ดาวแม่
   ["galaxy", "Milky Way"], // ทั้งชั้น Milky Way ตามลำดับข้อมูล
   ["group", "Local Group"],

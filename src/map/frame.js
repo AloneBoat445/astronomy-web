@@ -91,6 +91,19 @@ export function sideAz(off, az, deg = 75) {
   return gap(a) <= gap(b) ? a : b;
 }
 
+// มุม az ตอนถึงบริวาร: ดาวแม่อยู่ข้างหลังเยื้องข้าง และด้านที่เห็นถูกแสง (off = ทิศไปดาวแม่, sun = ทิศไปดวงอาทิตย์)
+// ให้คะแนนหลายมุม: แสงสำคัญกว่า ดาวแม่ในภาพเป็นรอง; เสมอกัน = ใกล้ az เดิม
+export function moonAz(off, sun, az) {
+  const base = Math.atan2(off.x, off.z), light = Math.atan2(sun.x, sun.z);
+  let best = az, top = -Infinity;
+  for (const deg of [153, 135, 110, 80]) for (const s of [1, -1]) {
+    const a = base + s * deg * RAD;
+    const v = 1.3 * Math.cos(a - light) + (deg > 145 ? 0.9 : deg > 130 ? 0.55 : 0) + 0.05 * Math.cos(a - az);
+    if (v > top) { top = v; best = a; }
+  }
+  return best;
+}
+
 export const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 // ระยะกล้อง + การเลื่อนภาพ (px) ให้ทุกจุดอยู่ในกรอบว่างพอดี (คิดมุมมองแบบ perspective)

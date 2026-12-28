@@ -3,7 +3,7 @@
 // ในกลุ่มเดียวกัน: ดาวที่สว่างบนฟ้าเรากว่าได้ก่อน (ฟลักซ์ ∝ R²T⁴/d² จากค่าจริงในข้อมูล)
 import { STARS } from "./data/stars.js";
 
-const PRI = { star: 0, planet: 1, moon: 2, dwarf: 2.4, asteroid: 2.5, comet: 2.6, visitor: 3, ring: 12 };
+const PRI = { star: 0, planet: 1, moon: 2, dwarf: 2.4, asteroid: 2.5, comet: 2.6, visitor: 3, craft: 2.2, ring: 12 };
 const NAMED = new Set(STARS.map((s) => s.id));
 
 // ความสว่างเทียบดวงอาทิตย์ที่ 1 ปีแสง (ไม่รู้ค่า = 0)

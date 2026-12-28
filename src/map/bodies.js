@@ -1,6 +1,7 @@
 // ตำแหน่ง/ขนาดของวัตถุในชั้นระบบสุริยะ — คณิตล้วน หน่วย AU (heliocentric J2000 ecliptic)
 import { PLANETS } from "./data/planets.js";
-import { VISITORS } from "./data/visitors.js";
+import { CRAFT, VISITORS } from "./data/visitors.js";
+import { SOLAR_MORE } from "./data/solar-more.js";
 import { SMALL } from "./data/smallbodies.js";
 import { MOONS } from "./data/moons.js";
 import { planetPosition, smallPosition } from "./kepler.js";
@@ -17,6 +18,8 @@ const DAY = 864e5;
 const J2000 = Date.UTC(2000, 0, 1, 12);
 const planet = (id) => PLANETS.find((p) => p.id === id);
 const visitor = (id) => VISITORS.find((v) => v.id === id);
+export const craft = (id) => CRAFT.find((v) => v.id === id);
+const REGIONS = new Set(SOLAR_MORE.filter((d) => d.kind === "region").map((d) => d.id)); // แถบวัตถุ: จุดกลาง = ดวงอาทิตย์
 const small = (id) => SMALL.find((s) => s.id === id);
 export const satOf = (id) => MOONS.find((m) => m.id === id);
 const SAT_FLOOR = 0.0015; // รัศมีวาดต่ำสุดของวัตถุเล็ก/บริวาร (AU) ให้เห็นได้ (ไม่ใช่สเกลจริง)
@@ -83,9 +86,10 @@ function trueArrival(dest) {
 // ระยะกล้องตอนถึงที่หมาย: พอดีตา = 8 เท่ารัศมีวาด (ดวงอาทิตย์ 2 AU)
 // โลก: 2.4 เท่าระยะดวงจันทร์ทุกสเกล (เห็นโลก+ดวงจันทร์เสมอ)
 export function arrivalDist(dest, s = 0) {
+  if (dest.kind === "region") return dest.view; // แถบวัตถุ: เห็นทั้งแถบ (AU) ทุกสเกล
   if (dest.id === "earth") return 2.4 * moonDrawDist(s);
   if (dest.id === "pluto") return Math.max(3 * satDrawDist("charon", s), 8 * drawRadius(dest, s)); // เห็นชารอนด้วย
-  if (satOf(dest.id)) return Math.max(2.6 * satDrawDist(dest.id, s), 12 * drawRadius(dest, s)); // เห็นดาวแม่ข้าง ๆ
+  if (satOf(dest.id)) return 9 * drawRadius(dest, s); // เห็นผิวชัด ดาวแม่ลอยอยู่ข้างหลัง (มุมจาก moonAz)
   return logMix(dest.id === "sun" ? SUN_ARRIVE : arriveK(dest) * drawRadius(dest, 0), trueArrival(dest), s);
 }
 
@@ -126,12 +130,21 @@ export function satOffset(m, date, r) {
   const dir = m.i > 90 ? -1 : 1;
   const deg = (((m.node + m.w + m.M + dir * 360 * (d / m.P)) % 360) + 360) % 360;
   const L = deg * RAD;
-  return { x: r * Math.cos(L), y: r * Math.sin(L), z: 0 };
+  return satPlane(m.parent, r * Math.cos(L), r * Math.sin(L));
+}
+
+// ระนาบวงโคจรบริวาร = เส้นศูนย์สูตรของดาวแม่: เสาร์เอียงเท่าวงแหวน, ยูเรนัสนอนตะแคง (แกนเดียวกับที่ฉากหมุนดาว)
+export const TILT = { saturn: 0.47, uranus: 1.7 }; // เรเดียน
+export function satPlane(parent, x, y) {
+  const a = TILT[parent] ?? 0, c = Math.cos(a), s = Math.sin(a);
+  if (parent === "saturn") return { x, y: y * c, z: y * s };
+  if (parent === "uranus") return { x: x * c, y, z: x * s };
+  return { x, y, z: 0 };
 }
 
 // ตำแหน่งจริง (AU) ของ id ณ วันที่ — ไม่รู้จัก = null
 export function bodyPos(id, date) {
-  if (id === "sun") return { x: 0, y: 0, z: 0 };
+  if (id === "sun" || REGIONS.has(id)) return { x: 0, y: 0, z: 0 };
   if (id === "moon") {
     const e = planetPosition(planet("earth").el, date);
     const o = moonOffset(date, MOON_KM / AU_KM);
@@ -148,6 +161,8 @@ export function bodyPos(id, date) {
   if (p) return planetPosition(p.el, date);
   const v = visitor(id);
   if (v) return visitorPosition(v, date);
+  const c = craft(id);
+  if (c) return visitorPosition(c, new Date(Math.max(date.getTime(), Date.parse(c.from)))); // ก่อนผ่านดาวเคราะห์ดวงสุดท้าย: หยุดที่นั่น
   return null;
 }
 

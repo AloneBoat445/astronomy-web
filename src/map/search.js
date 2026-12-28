@@ -1,10 +1,12 @@
 // ค้นหาจุดหมาย — ไม่สนตัวพิมพ์/สำเนียง/ʻokina/อะพอสทรอฟี
-import { DESTINATIONS } from "./data/destinations.js";
+import { DESTINATIONS as BASE } from "./data/destinations.js";
+import { SOLAR_MORE } from "./data/solar-more.js";
 import { STARS, mergeSystems, starDestinations } from "./stars.js";
 import { galaxyDestinations } from "./galaxy.js";
 import { cosmosDestinations, groupDestinations } from "./outer.js";
 import exo from "../data/exoplanets.json";
 
+export const DESTINATIONS = [...BASE, ...SOLAR_MORE]; // ชั้นสุริยะ
 // ชั้นดาวใกล้: ดาวรวมมา + ดาวเคราะห์จาก archive
 export const SYSTEMS = mergeSystems(STARS, exo);
 export const STAR_DESTS = starDestinations(SYSTEMS);
@@ -14,8 +16,6 @@ export const GALAXY_DESTS = galaxyDestinations();
 export const GROUP_DESTS = groupDestinations();
 export const COSMOS_DESTS = cosmosDestinations();
 export const ALL = [...DESTINATIONS, ...STAR_DESTS, ...GALAXY_DESTS, ...GROUP_DESTS, ...COSMOS_DESTS]; // ทุกชั้น
-
-export { DESTINATIONS };
 
 // ดาวแคตตาล็อก HYG (โหลดทีหลังตอนเปิดชั้นดาว): id → จุดหมาย; FOUND = ที่มีชื่อเฉพาะ (ค้นหาได้)
 export const CAT = new Map();

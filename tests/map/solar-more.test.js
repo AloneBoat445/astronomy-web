@@ -192,11 +192,11 @@ describe("drawing rules for moons", () => {
       }
     }
   });
-  it("arrival distance frames the moon together with its planet; zoom limits are sane", () => {
+  it("arrives close enough to see the moon's surface; zoom limits are sane", () => {
     for (const m of MOONS) for (const s of [0, 1]) {
       const d = findDestination(m.id);
       const a = arrivalDist(d, s);
-      expect(a).toBeGreaterThan(satDrawDist(m.id, s));
+      expect(a / drawRadius(d, s)).toBeCloseTo(9, 6);
       const [lo, hi] = zoomLimits(d, s, 40);
       expect(lo).toBeGreaterThan(0); expect(lo).toBeLessThan(a); expect(hi).toBeGreaterThan(a);
     }

@@ -167,6 +167,7 @@ function testHook(ctx) {
     get turnPx() { return bhOwns(ctx.bh) && ctx.bhv ? ctx.bhv.turnPx : cvs[ctx.layer].clientHeight / act(ctx).controls.rotateSpeed; },
     // จุดหมายทุกชั้น (จาก search.js) + ภาพรวมของแต่ละชั้น
     get dests() { return ALL.map((d) => ({ id: d.id, layer: d.layer, name: d.name, kind: d.kind })); },
+    date(iso) { setClock(ctx, { date: new Date(iso), rate: 0, stopAt: null }); },
     get stops() { return { ...OV_OF }; },
     // หยุด/คืนการหมุนเอง (ให้วัดมุมหลังลากได้)
     still(on = true) { ctx.still = on; for (const L of LS) scs[L].controls.autoRotate = L === ctx.layer && spinOn(ctx); },

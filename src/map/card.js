@@ -24,6 +24,7 @@ export const fmtDate = (d) =>
 // แถวระยะจากโลก (คำนวณใหม่ตามวันที่ของนาฬิกา)
 export function distRow(dest, date) {
   if (dest.id === "earth") return { key: "dist", label: "Distance from Earth", value: "You are here" };
+  if (dest.kind === "region") return { key: "dist", label: "Where", value: dest.span };
   if (dest.id === "moon") {
     return { key: "dist", label: "Distance from Earth", value: `${formatDistance(MOON_KM)} (average)` };
   }
@@ -156,6 +157,7 @@ function noteFor(dest, trueScale) {
       ? `${tinyAtTrue(dest) ? "Shown at its real distance, but at a minimum size because it is tiny." : "Shown at its real size and distance."} Its position along the orbit is illustrative.`
       : `Drawn much closer to ${parentName(dest.parent)} than it really is (not to scale). Its position along the orbit is illustrative.`;
   }
+  if (dest.kind === "craft") return "The probe is drawn millions of times larger than it is. Its path is worked out from its measured position and speed.";
   if (SMALL_KINDS.has(dest.kind)) {
     if (!trueScale) return "Drawn larger than its real size so it can be seen (not to scale).";
     return tinyAtTrue(dest) ? "Too small to see at true scale, so it is drawn at a minimum size." : null;
@@ -176,7 +178,7 @@ export function cardInfo(dest, date, sbdb = null, trueScale = false) {
 
   // ที่มา: ของวัตถุเอง + ที่มาของระยะที่คำนวณ + ข้อมูลสด
   const src = [...dest.sources];
-  const calc = dest.id !== "earth" && dest.id !== "moon"; // ระยะคำนวณจากวงโคจร
+  const calc = dest.id !== "earth" && dest.id !== "moon" && dest.kind !== "region"; // ระยะคำนวณจากวงโคจร
   if (calc) src.push(JPL_POS); // ตำแหน่งโลก (และดาวเคราะห์)
   if (calc && (dest.kind === "visitor" || SMALL_KINDS.has(dest.kind))) src.push(JPL_SBDB); // ธาตุวงโคจรของวัตถุ
   if (live && !live.pending) src.push(JPL_SBDB);
@@ -192,6 +194,6 @@ export function cardInfo(dest, date, sbdb = null, trueScale = false) {
     sources,
     readMore: dest.articleSlug ? `/explore/${dest.articleSlug}/` : null,
     replay: dest.kind === "visitor",
-    note: noteFor(dest, trueScale),
+    note: dest.note ?? noteFor(dest, trueScale),
   };
 }

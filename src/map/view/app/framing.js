@@ -1,6 +1,6 @@
 // จัดกรอบ: ระยะภาพรวม/ระยะถึง, ขอบเขตซูม, มุมกล้องตอนถึง
 import { arrivalDist, zoomLimits } from "../../bodies.js";
-import { dirFrom, fitPoints, litAz, moonSideAz, overviewDist, sideAz } from "../../frame.js";
+import { dirFrom, fitPoints, litAz, moonAz, moonSideAz, overviewDist, sideAz } from "../../frame.js";
 import { ovLimits } from "../../galaxy-geom.js";
 import { GALAXY_OV } from "../../galaxy.js";
 import { CYGNUS } from "../../cygnus.js";
@@ -108,10 +108,10 @@ export function hostAz(ctx, hostId, satId) {
   const sun = { x: -e.x / el, z: -e.z / el }; // ทิศโฮสต์→ดวงอาทิตย์
   return moonSideAz(off, arrivalDist(find(hostId), ctx.S), w / h, solar.fov, EL, sun);
 }
-// บริวารของดาวเคราะห์: ดาวแม่อยู่ด้านข้างจอ (ทิศกล้องตั้งฉากกับแนวบริวาร→ดาวแม่)
+// บริวารของดาวเคราะห์: ผิวด้านสว่างเต็มตา ดาวแม่ลอยอยู่ข้างหลัง
 export function satAz(ctx, id, az) {
   const p = ctx.solar.pos(id), c = ctx.solar.pos(find(id).parent);
-  return sideAz({ x: c.x - p.x, y: c.y - p.y, z: c.z - p.z }, az, 85);
+  return moonAz({ x: c.x - p.x, z: c.z - p.z }, { x: -p.x, z: -p.z }, az);
 }
 // ดาวเคราะห์นอกระบบ: ดาวแม่อยู่ด้านข้างในกรอบ ค่อนมาฝั่งที่ถูกแสง (กรอบ extent = วงโคจร + ดาว)
 // ระบบดาว: วงโคจรขนานระนาบ ecliptic → มุมเงยปกติเห็นระนาบวงทุก az (คง az เดิม ไม่หมุนเปล่า ๆ)
@@ -134,6 +134,11 @@ export function arriveAz(ctx, id, az) {
 export function endAe(ctx, id, az, fit) {
   if (lay(id) === "galaxy") return GAL_AE;
   if (OUTER.has(lay(id))) return outerAe(id, lay(id), find(id));
+  const d = find(id);
+  if (fit && lay(id) === "solar" && LIT_KINDS.has(d?.kind)) { // วัตถุที่ลอยเหนือ/ใต้ระนาบมาก: กล้องเอียงไปหาแสงอาทิตย์
+    const p = ctx.solar.pos(id), r = Math.hypot(p.x, p.y, p.z) || 1;
+    return { az: arriveAz(ctx, id, az), el: EL + 0.8 * Math.asin(-p.y / r) };
+  }
   return { az: fit ? arriveAz(ctx, id, az) : az, el: EL };
 }
 // แกนขึ้นของชั้น: galaxy = ขั้วเหนือดาราจักร, ชั้นอื่น = ขั้วเหนือ ecliptic
