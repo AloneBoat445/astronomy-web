@@ -30,14 +30,15 @@ describe("levels", () => {
     }
   });
   it("The dark one needs the black hole", () => {
-    const L = LEVELS.at(-1);
-    expect(wins({ ...L, bodies: L.bodies.filter((b) => b.kind !== "hole") }, { angles: 180 })).toBe(0);
+    const L = LEVELS.at(-1), rocks = { ...L, bodies: L.bodies.filter((b) => b.kind !== "hole") };
+    for (let i = 0; i < 360; i++) for (let j = 0; j <= 20; j++) expect(fly(rocks, (i * Math.PI) / 180, speedOf(L, j / 20)).end).not.toBe("home");
   });
 });
 
 describe("the same shot gives the same flight everywhere", () => {
   it("uses no function that browsers round differently", () => {
     const code = readFileSync("src/games/sling/sim.js", "utf8").replace(/\/\/.*$/gm, "");
+    expect(code).not.toContain("**");
     expect(code.match(/Math\.\w+/g).filter((f) => !["Math.sqrt", "Math.round"].includes(f))).toEqual([]);
   });
   it("sincos is right for any angle", () => {
@@ -55,13 +56,22 @@ describe("the same shot gives the same flight everywhere", () => {
 });
 
 describe("score check by replay", () => {
-  it("a perfect game is 12800", () => expect(replay(perfect()).score).toBe(12800));
+  it("a perfect game is 12800 plus the time bonus", () => {
+    const { score } = replay(perfect());
+    expect(score).toBeGreaterThan(12800);
+    expect(score).toBeLessThan(12800 + 8 * 100);
+  });
+  it("a quicker flight is worth a little more", () => {
+    expect(levelScore(1, 3, 600) - levelScore(1, 3, 720)).toBe(10);
+    expect(levelScore(1, 0, 5000)).toBe(1000);
+  });
   it("counts tries and skipped levels", () => {
     const shots = perfect();
     shots[0].n = 3;
     shots[1] = null;
-    expect(replay(shots).score).toBe(12800 - 200 - 1600);
-    expect(levelScore(50, 0)).toBe(400);
+    const s = solutions[1], p = fly(LEVELS[1], s.a, speedOf(LEVELS[1], s.p), s.s);
+    expect(replay(shots).score).toBe(replay(perfect()).score - 200 - levelScore(1, 3, p.step - p.start));
+    expect(levelScore(50, 0, 5000)).toBe(400);
   });
   it("refuses shots that miss, wrong lengths and broken values", () => {
     const bad = (change) => { const s = perfect(); Object.assign(s[0], change); return replay(s); };

@@ -34,7 +34,7 @@ export const LEVELS = [
     bodies: [{ kind: "sun", r: 62, mu: 1.1e7, orbit: { x: 800, y: 450, r: 170, period: 6, phase: 0, turn: 1 } }, { kind: "blue", r: 54, mu: 9e6, orbit: { x: 800, y: 450, r: 200, period: 6, phase: 3.141592653589793, turn: 1 } }] },
   { name: "The dark one", hint: "The station is behind a wall of rock. Let the black hole throw you back.",
     from: [420, 230], to: [420, 740], toR: 50, max: 460, preview: 1.6,
-    stars: [[953, 164], [1169, 551], [828, 806]],
-    bodies: [{ kind: "hole", x: 1010, y: 470, r: 46, mu: 3.4e7 }, { kind: "rock", x: 430, y: 450, r: 90, mu: 1.2e6 }, { kind: "moon", x: 180, y: 470, r: 56, mu: 1.2e6 }],
+    stars: [[848, 278], [1043, 538], [744, 689]],
+    bodies: [{ kind: "hole", x: 1010, y: 470, r: 46, mu: 3.4e7 }, { kind: "rock", x: 430, y: 450, r: 90, mu: 2.5e5 }, { kind: "moon", x: 180, y: 470, r: 56, mu: 2.5e5 }],
     fact: "Real stars swing around our galaxy's black hole like this." },
 ];

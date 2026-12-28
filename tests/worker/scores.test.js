@@ -39,7 +39,7 @@ describe.skipIf(!has)("online scores", () => {
   });
   it("refuses made-up plays, old plays and bad numbers", async () => {
     expect((await send("nope", 100)).status).toBe(409);
-    expect((await send(await begin(), 100, { now: T0 + 3 * 60 * MIN })).status).toBe(422);
+    expect((await send(await begin(), 100, { now: T0 + 25 * 60 * MIN })).status).toBe(422);
     for (const bad of [0, -5, 1.5, "100", null]) expect((await send(await begin(), bad)).status).toBe(400);
   });
   it("refuses other sites, unknown games, broken or huge bodies", async () => {

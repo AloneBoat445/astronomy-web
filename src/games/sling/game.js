@@ -20,7 +20,7 @@ export function startSlingshot(root) {
   const view = createView(canvas, calm);
   const board = createBoard(root, "slingshot");
 
-  let n = 0, total = 0, tries = 0, shots = [], begun = false, drag = null, last = 0, spare = 0, cardTimer = 0;
+  let n = 0, total = 0, tries = 0, shots = [], shot = null, begun = false, drag = null, finger = 0, last = 0, spare = 0, cardTimer = 0;
   // สิ่งที่ view ต้องรู้: mode = aim (เล็ง) / fly (บิน) / won (ผ่านด่าน)
   const s = { level: LEVELS[0], mode: "aim", step: 0, aim: { a: 0, p: 0.6 }, pulling: false, probe: null, got: [], trail: [], ghost: [], bits: [], pulse: 0 };
 
@@ -59,7 +59,10 @@ export function startSlingshot(root) {
     if (s.mode !== "aim") return;
     if (!begun) { begun = true; board.begin(); }
     tries++;
-    s.probe = launch(s.level, s.aim.a, speedOf(s.level, s.aim.p), s.step);
+    drag = null;
+    s.pulling = false;
+    shot = { a: s.aim.a, p: s.aim.p, s: s.step }; // จำค่าที่ยิงจริงไว้ส่งให้ server ตรวจ
+    s.probe = launch(s.level, shot.a, speedOf(s.level, shot.p), shot.s);
     s.got = [false, false, false];
     s.trail = [[s.probe.x, s.probe.y]];
     s.mode = "fly";
@@ -68,11 +71,11 @@ export function startSlingshot(root) {
   }
 
   function home() {
-    const stars = count(s.got), points = levelScore(tries, stars);
+    const stars = count(s.got), points = levelScore(tries, stars, s.probe.step - s.probe.start);
     s.mode = "won";
     s.pulse = 1;
     total += points;
-    shots.push({ a: s.aim.a, p: s.aim.p, s: s.probe.start, n: tries });
+    shots.push({ ...shot, n: tries });
     spray(...s.level.to, "227,161,92", 40, 160);
     showCard(n === LEVELS.length - 1 ? "You made it through" : "Home", `${tries} ${tries === 1 ? "try" : "tries"}, ${stars} of 3 stars: ${points} points.`);
   }
@@ -98,7 +101,7 @@ export function startSlingshot(root) {
     const ask = over && board.end(total, shots); // จบเกม: ส่งการยิงทั้งหมดให้ server ตรวจ
     cardTimer = setTimeout(() => {
       card.hidden = false;
-      (ask ? root.querySelector(".save-form input") : next).focus({ preventScroll: true });
+      (ask ? root.querySelector(".save-form input") : next).focus();
     }, calm ? 0 : 700);
   }
   function goOn() {
@@ -140,23 +143,25 @@ export function startSlingshot(root) {
   const at = (e) => { const b = canvas.getBoundingClientRect(); return view.toWorld(e.clientX - b.left, e.clientY - b.top); };
   const pull = (e) => { const [x, y] = at(e); return [drag[0] - x, drag[1] - y]; };
   canvas.addEventListener("pointerdown", (e) => {
-    if (s.mode !== "aim" || !e.isPrimary || e.button !== 0) return;
+    if (drag || s.mode !== "aim" || e.button !== 0) return;
     drag = at(e);
+    finger = e.pointerId; // นิ้วที่สองไม่เกี่ยว
     try { canvas.setPointerCapture(e.pointerId); } catch { /* นิ้วยกไปแล้ว */ }
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (!drag) return;
+    if (!drag || e.pointerId !== finger) return;
     const [dx, dy] = pull(e), d = Math.hypot(dx, dy);
     s.pulling = d > DEAD;
     if (s.pulling) s.aim = { a: Math.atan2(dy, dx), p: clamp01((d - DEAD) / PULL) };
   });
-  canvas.addEventListener("pointerup", () => {
+  canvas.addEventListener("pointerup", (e) => {
+    if (e.pointerId !== finger) return;
     const go = drag && s.pulling;
     drag = null;
     s.pulling = false;
     if (go) fire();
   });
-  canvas.addEventListener("pointercancel", () => { drag = null; s.pulling = false; });
+  canvas.addEventListener("pointercancel", (e) => { if (e.pointerId === finger) { drag = null; s.pulling = false; } });
 
   // ---------- แป้นพิมพ์ ----------
   const KEYS = {
@@ -170,6 +175,7 @@ export function startSlingshot(root) {
   canvas.addEventListener("keydown", (e) => {
     if (!Object.hasOwn(KEYS, e.key)) return;
     e.preventDefault();
+    if (e.repeat && KEYS[e.key] === fire) return; // กดค้างไม่ยิงซ้ำ
     if (s.mode === "aim") KEYS[e.key](e.shiftKey ? 0.2 : 1);
   });
 

@@ -1,12 +1,12 @@
 // ตาราง Top 10 ของทุกเกม: ออนไลน์ถ้าใช้ได้ ไม่งั้นแสดงของเครื่องนี้
 // หน้าเกมต้องมี: [data-board] (หนึ่งหรือหลายที่), [data-board-title], [data-board-note], [data-public],
-//                [data-saved], ฟอร์ม .save-form ที่มีช่องชื่อ
+//                [data-saved], [data-after-save] (ปุ่มเล่นใหม่), ฟอร์ม .save-form ที่มีช่องชื่อ
 import { cleanName, getTop, submitScore } from "../lib/scores.js";
 import { beginPlay, sendScore, worldTop } from "../lib/online.js";
 
 export function createBoard(root, game) {
   const $ = (q) => root.querySelector(q);
-  const ui = { lists: root.querySelectorAll("[data-board]"), title: $("[data-board-title]"), note: $("[data-board-note]"), open: $("[data-public]"), saved: $("[data-saved]"), form: $(".save-form") };
+  const ui = { lists: root.querySelectorAll("[data-board]"), title: $("[data-board-title]"), note: $("[data-board-note]"), open: $("[data-public]"), saved: $("[data-saved]"), form: $(".save-form"), after: $("[data-after-save]") };
   let world = null; // Top 10 ออนไลน์ (null = ใช้ไม่ได้)
   let round = null; // รหัสรอบเล่นจาก server (Promise)
   let kept = null; // รอบที่เก็บในเครื่องไปแล้ว
@@ -46,6 +46,7 @@ export function createBoard(root, game) {
     if (kept !== play) submitScore(game, name, score); // กดส่งซ้ำไม่เก็บซ้ำ
     kept = play;
     ui.form.hidden = true;
+    ui.after?.focus({ preventScroll: true }); // ฟอร์มหายไป โฟกัสไปปุ่มเล่นใหม่
     render({ name, score });
     const ticket = await play; // ได้รหัสรอบ = ตารางออนไลน์เปิดอยู่ แม้โหลดตารางไม่ทันตอนแรก
     if (!ticket && !world) return;
