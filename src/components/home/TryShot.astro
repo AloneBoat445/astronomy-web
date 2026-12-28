@@ -1,0 +1,33 @@
+---
+// ช่องลองยิงยาน (ด่านแรกของเกม Slingshot) — slot = หัวข้อและข้อความข้าง ๆ, home = ข้อความตอนถึงสถานี
+const { first = "This is level 1. Your turn.", home = "Home, with {n} of 3 stars. Seven harder levels are waiting." } = Astro.props;
+---
+<div class="try" data-home={home}>
+  <canvas tabindex="0" role="application" aria-label="Try one shot. Arrow keys aim and set power, Space launches."></canvas>
+  <div class="txt">
+    <slot />
+    <p class="say" role="status">{first}</p>
+    <slot name="after" />
+  </div>
+</div>
+
+<script>
+  import { startTry } from "../../games/sling/try.js";
+  for (const box of document.querySelectorAll<HTMLElement>(".try")) {
+    const out = box.querySelector(".say");
+    startTry(box.querySelector("canvas"), {
+      say: (text) => { out.textContent = text; },
+      home: (n) => box.dataset.home.replace("{n}", String(n)),
+    });
+  }
+</script>
+
+<style>
+  .try { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+  /* pan-y: นิ้วเลื่อนขึ้นลงยังเลื่อนหน้าได้ ลากซ้ายขวาคือเล็ง */
+  canvas { width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--edge); border-radius: var(--r-control); cursor: crosshair; touch-action: pan-y; }
+  .txt { display: grid; gap: 1rem; justify-items: start; }
+  .txt :global(h1), .txt :global(h2), .txt :global(p) { margin: 0; }
+  .say { min-height: 3.2em; color: var(--disc); font-size: 1rem; }
+  @media (max-width: 760px) { .try { grid-template-columns: minmax(0, 1fr); } }
+</style>

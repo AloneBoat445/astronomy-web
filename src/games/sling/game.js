@@ -3,15 +3,13 @@ import { DT, advance, launch } from "./sim.js";
 import { LEVELS } from "./levels.js";
 import { levelScore, speedOf } from "./rules.js";
 import { createView } from "./view.js";
+import { bindAim } from "./aim.js";
 import { createBoard } from "../board.js";
 
-const PULL = 300; // ลากไกลเท่านี้ = กำลังเต็ม (หน่วยของฉาก)
-const DEAD = 12; // ลากสั้นกว่านี้ยังไม่นับ
 const TRAIL = 420; // จุดของหางยาน
 const SKIP_AFTER = 6; // พลาดกี่ครั้งถึงให้ข้ามด่าน
-const SAY = { crash: "Too close. You hit it.", swallowed: "The black hole kept you.", lost: "Lost in deep space.", late: "Out of time." };
+export const SAY = { crash: "Too close. You hit it.", swallowed: "The black hole kept you.", lost: "Lost in deep space.", late: "Out of time." };
 const count = (got) => got.filter(Boolean).length;
-const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
 export function startSlingshot(root) {
   const $ = (name) => root.querySelector(`[data-el="${name}"]`);
@@ -20,9 +18,10 @@ export function startSlingshot(root) {
   const view = createView(canvas, calm);
   const board = createBoard(root, "slingshot");
 
-  let n = 0, total = 0, tries = 0, shots = [], shot = null, begun = false, drag = null, finger = 0, last = 0, spare = 0, cardTimer = 0;
+  let n = 0, total = 0, tries = 0, shots = [], shot = null, begun = false, last = 0, spare = 0, cardTimer = 0;
   // สิ่งที่ view ต้องรู้: mode = aim (เล็ง) / fly (บิน) / won (ผ่านด่าน)
   const s = { level: LEVELS[0], mode: "aim", step: 0, aim: { a: 0, p: 0.6 }, pulling: false, probe: null, got: [], trail: [], ghost: [], bits: [], pulse: 0 };
+  const aiming = bindAim(canvas, view.toWorld, s, fire);
 
   function hud() {
     $("level").textContent = `${n + 1} of ${LEVELS.length}`;
@@ -35,7 +34,7 @@ export function startSlingshot(root) {
   function load(i) {
     n = i;
     tries = 0;
-    drag = null;
+    aiming.cancel();
     const level = LEVELS[i], a = Math.atan2(level.to[1] - level.from[1], level.to[0] - level.from[0]);
     Object.assign(s, { level, mode: "aim", step: 0, aim: { a, p: 0.6 }, pulling: false, probe: null, got: [false, false, false], trail: [], ghost: [], bits: [], pulse: 0 });
     $("name").textContent = level.name;
@@ -59,8 +58,7 @@ export function startSlingshot(root) {
     if (s.mode !== "aim") return;
     if (!begun) { begun = true; board.begin(); }
     tries++;
-    drag = null;
-    s.pulling = false;
+    aiming.cancel();
     shot = { a: s.aim.a, p: s.aim.p, s: s.step }; // จำค่าที่ยิงจริงไว้ส่งให้ server ตรวจ
     s.probe = launch(s.level, shot.a, speedOf(s.level, shot.p), shot.s);
     s.got = [false, false, false];
@@ -138,46 +136,6 @@ export function startSlingshot(root) {
     s.pulse = Math.max(0, s.pulse - dt * 0.9);
     view.draw(s, now);
   }
-
-  // ---------- เมาส์และนิ้ว: ดึงกลับแล้วปล่อย ----------
-  const at = (e) => { const b = canvas.getBoundingClientRect(); return view.toWorld(e.clientX - b.left, e.clientY - b.top); };
-  const pull = (e) => { const [x, y] = at(e); return [drag[0] - x, drag[1] - y]; };
-  canvas.addEventListener("pointerdown", (e) => {
-    if (drag || s.mode !== "aim" || e.button !== 0) return;
-    drag = at(e);
-    finger = e.pointerId; // นิ้วที่สองไม่เกี่ยว
-    try { canvas.setPointerCapture(e.pointerId); } catch { /* นิ้วยกไปแล้ว */ }
-  });
-  canvas.addEventListener("pointermove", (e) => {
-    if (!drag || e.pointerId !== finger) return;
-    const [dx, dy] = pull(e), d = Math.hypot(dx, dy);
-    s.pulling = d > DEAD;
-    if (s.pulling) s.aim = { a: Math.atan2(dy, dx), p: clamp01((d - DEAD) / PULL) };
-  });
-  canvas.addEventListener("pointerup", (e) => {
-    if (e.pointerId !== finger) return;
-    const go = drag && s.pulling;
-    drag = null;
-    s.pulling = false;
-    if (go) fire();
-  });
-  canvas.addEventListener("pointercancel", (e) => { if (e.pointerId === finger) { drag = null; s.pulling = false; } });
-
-  // ---------- แป้นพิมพ์ ----------
-  const KEYS = {
-    ArrowLeft: (k) => { s.aim.a -= 0.0175 * k; },
-    ArrowRight: (k) => { s.aim.a += 0.0175 * k; },
-    ArrowUp: (k) => { s.aim.p = clamp01(s.aim.p + 0.02 * k); },
-    ArrowDown: (k) => { s.aim.p = clamp01(s.aim.p - 0.02 * k); },
-    " ": fire,
-    Enter: fire,
-  };
-  canvas.addEventListener("keydown", (e) => {
-    if (!Object.hasOwn(KEYS, e.key)) return;
-    e.preventDefault();
-    if (e.repeat && KEYS[e.key] === fire) return; // กดค้างไม่ยิงซ้ำ
-    if (s.mode === "aim") KEYS[e.key](e.shiftKey ? 0.2 : 1);
-  });
 
   next.addEventListener("click", goOn);
   skip.addEventListener("click", skipLevel);

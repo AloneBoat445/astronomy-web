@@ -37,6 +37,7 @@ const CLEAN = [
   "src/pages/map.astro", "src/map/view/ui.js",
   "src/pages/explore/falling-into-a-black-hole.astro", "src/story/fall/text.js", "src/lib/stories.js",
   "src/pages/explore/the-life-of-a-star.astro", "src/story/star/text.js", "src/story/story.css",
+  "src/pages/404.astro", "src/components/home/TryShot.astro", "src/components/home/StoryPair.astro",
 ];
 
 describe("migrated files stay clean", () => {

@@ -255,6 +255,10 @@ The site deploys on **Cloudflare Workers** from the `main` branch (Workers Build
 
 - Build command: `npm run build`
 - Deploy command: `npx wrangler deploy` (settings in `wrangler.jsonc`)
+- The public address is set once, as `site` in `astro.config.mjs`. Canonical links, share pictures and
+  `/sitemap.xml` use it, so change it there when the domain changes.
+- Share pictures (1200 x 630) are in `public/share/`. A page picks one with the `image` prop of `Base.astro`.
+- Wrong links show `src/pages/404.astro`.
 
 ### Online leaderboard
 
