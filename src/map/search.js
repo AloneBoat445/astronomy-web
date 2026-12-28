@@ -54,6 +54,7 @@ export function searchDestinations(query, list = DESTINATIONS) {
   const scored = [];
   list.forEach((d, i) => {
     const keys = [d.id, d.name, ...d.aliases].map(norm);
+    if (norm(d.name) === q) { scored.push({ d, best: -1, i }); return; } // ชื่อตรงเป๊ะมาก่อนชื่ออื่นของวัตถุอื่น
     let best = 2;
     for (const k of keys) {
       if (k.startsWith(q)) { best = 0; break; }

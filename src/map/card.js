@@ -2,7 +2,7 @@
 // ทุกตัวเลขที่โชว์ต้องมีที่มาใน sources
 import { readLink } from "./read.js";
 import { formatDistance } from "./units.js";
-import { distanceFromEarthKm, MOON_KM, TRUE_MIN } from "./bodies.js";
+import { craft, distanceFromEarthKm, MOON_KM, TRUE_MIN } from "./bodies.js";
 import { AU_KM } from "./units.js";
 import { PLANETS } from "./data/planets.js";
 import { catRows } from "./catalog.js";
@@ -29,6 +29,8 @@ export function distRow(dest, date) {
   if (dest.id === "moon") {
     return { key: "dist", label: "Distance from Earth", value: `${formatDistance(MOON_KM)} (average)` };
   }
+  const c = dest.kind === "craft" && craft(dest.id);
+  if (c && date.getTime() < Date.parse(c.from)) return { key: "dist", label: "Distance from Earth", value: `Shown from ${fmtDate(new Date(c.from))}` };
   return {
     key: "dist",
     label: "Distance from Earth",

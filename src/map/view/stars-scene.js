@@ -395,7 +395,7 @@ export function createStarsScene(canvas, { date, systems }) {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
     setDate, setScale() {}, pos, place, rest, follow, pose, resize, setShift, setUp: rig.setUp, project, pick, setSelected, spin, render, dispose,
-    setVisible, setOpacity, extent, setCatalog, hasCat: (id) => cat.has(id),
+    setVisible, setOpacity, ease: rig.ease, extent, setCatalog, hasCat: (id) => cat.has(id),
     get size() { return { w: rig.w, h: rig.h }; },
   };
 }

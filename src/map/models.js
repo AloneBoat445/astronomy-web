@@ -48,4 +48,4 @@ export const modelR = (id) => CLUSTERS[id]?.r ?? ODDS[id]?.r ?? 0;
 // กรอบเมื่อไปถึงเทียบ r
 export const MODEL_FRAME = (id) => (CLUSTERS[id] ? 0.8 : 1.15);
 // ขอบซูม [ใกล้สุด, ไกลสุด]: กระจุกเข้าไปข้างในได้ ดาวไม่ทะลุผิว
-export const modelLimits = (id, a) => (CLUSTERS[id] ? [0.06 * a, 4 * a] : [0.35 * a, 4 * a]);
+export const modelLimits = (id, a) => (CLUSTERS[id] ? [0.06 * a, 4 * a] : [(ODDS[id]?.kind === "planet" ? 0.55 : 0.35) * a, 4 * a]); // ดาวเคราะห์เด่น: ดาวแม่อยู่ข้าง ๆ ต้องไม่หลุดเข้าไปข้างใน

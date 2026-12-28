@@ -1,7 +1,7 @@
 ---
 title: "Gaia finds 23 sleeping black holes in our galaxy"
 date: 2026-12-02
-summary: "They give off no light. A space telescope found them anyway, by watching nearby stars wobble. One is now the closest black hole known."
+summary: "They give off no light. A space telescope found them anyway, by watching nearby stars wobble. One is now the closest confirmed black hole."
 cover: "/media/gaia.jpg"
 credit: "Illustration: Astronomy Web (sizes and distances are not to scale; a sleeping black hole has no bright ring)"
 media: { type: "video", src: "/media/gaia.mp4", poster: "/media/gaia.jpg" }
@@ -29,7 +29,7 @@ and gives off no light, it must be a black hole.
 
 ## Two new records
 
-- **The closest:** about **650 light-years** away. The old record holder, Gaia BH1, is about 1,570
+- **The closest confirmed one:** about **650 light-years** away. The old record holder, Gaia BH1, is about 1,570
   light-years away.
 - **The heaviest dormant one:** about **37 times** the mass of the Sun. Before, it was Gaia BH3 with 33.
 

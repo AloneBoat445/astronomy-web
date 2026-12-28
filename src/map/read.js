@@ -1,7 +1,7 @@
 // ปุ่ม "Read more" บนการ์ด: จุดหมาย → บทความในเว็บ (ล้วน; ตรวจใน tests/map/read.test.js ว่าหน้ามีจริง)
 const BY_ID = {
   "sgr-a-star": "falling-into-a-black-hole", "cygnus-x-1": "black-holes", "gaia-bh1": "black-holes", "gaia-bh3": "black-holes", m87: "black-holes",
-  "dark-matter-halo": "dark-matter", laniakea: "laniakea", "great-attractor": "laniakea", "local-void": "end-of-the-universe",
+  "dark-matter-halo": "dark-matter", laniakea: "laniakea", "great-attractor": "laniakea", "local-void": "laniakea",
   sun: "the-life-of-a-star", betelgeuse: "the-life-of-a-star", "vy-canis-majoris": "the-life-of-a-star", "helix-nebula": "the-life-of-a-star", "ring-nebula": "the-life-of-a-star", "crab-nebula": "neutron-stars", "sn-1987a": "neutron-stars", "cassiopeia-a": "neutron-stars",
   "trappist-1": "strange-exoplanets", "51-pegasi": "strange-exoplanets", "hd-189733": "strange-exoplanets",
 };

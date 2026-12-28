@@ -81,6 +81,14 @@ export function createRig(canvas, renderer, layer, onClip, { axis, maxPolar, upI
   }
 
   let W = 1, H = 1, sx = 0, sy = 0;
+  // เครื่องช้า: ลดความละเอียดภาพทีละขั้น (ไม่ต่ำกว่า 0.6) คืน false = ลดไม่ได้แล้ว
+  function ease() {
+    const k = renderer.getPixelRatio(), n = Math.max(0.6, k * 0.8);
+    if (n >= k) return false;
+    renderer.setPixelRatio(n);
+    renderer.setSize(W, H, false);
+    return true;
+  }
   function resize(w, h) {
     W = Math.max(1, w); H = Math.max(1, h);
     renderer.setSize(W, H, false);
@@ -124,7 +132,7 @@ export function createRig(canvas, renderer, layer, onClip, { axis, maxPolar, upI
   }
 
   return {
-    camera, controls, fit, place, rest, track, pose, resize, setShift, project, pick, setUp,
+    camera, controls, fit, place, rest, track, pose, resize, setShift, project, pick, setUp, ease,
     get w() { return W; },
     get h() { return H; },
   };

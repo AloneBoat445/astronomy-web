@@ -85,7 +85,7 @@ export const SOLAR_MORE = [
   // ---- ดวงจันทร์ของดาวเสาร์ ----
   moon("mimas", "Mimas", "saturn", "Saturn", ["Mimas carries a crater 130 km wide, almost a third of its own width.", "The way it wobbles points to a hidden ocean under its icy shell."]),
   moon("tethys", "Tethys", "saturn", "Saturn", ["Tethys is almost pure water ice.", "A canyon called Ithaca Chasma runs nearly three quarters of the way around it."]),
-  moon("dione", "Dione", "saturn", "Saturn", ["Dione always turns the same face to Saturn, as our Moon does to Earth.", "The bright streaks on its far side are ice cliffs hundreds of metres high."]),
+  moon("dione", "Dione", "saturn", "Saturn", ["Dione always turns the same face to Saturn, as our Moon does to Earth.", "The bright streaks on the side that faces backwards as it moves are ice cliffs hundreds of metres high."]),
   moon("rhea", "Rhea", "saturn", "Saturn", ["Rhea is Saturn's second-largest moon, a frozen ball of ice and rock.", "It is about three quarters ice and one quarter rock."]),
   moon("hyperion", "Hyperion", "saturn", "Saturn", ["Hyperion looks like a bath sponge, full of deep, sharp-edged craters.", "It tumbles as it goes, so nobody can say for long which way it will face."]),
   moon("iapetus", "Iapetus", "saturn", "Saturn", ["One half of Iapetus is as dark as coal and the other is as bright as snow.", "A ridge more than 10 km high runs along its equator."]),

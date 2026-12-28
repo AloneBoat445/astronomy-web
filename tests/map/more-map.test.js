@@ -88,3 +88,27 @@ describe("the whole map", () => {
     }
   });
 });
+
+// จากการตรวจงาน 2026-12-28
+import { outside } from "../../src/map/frame.js";
+import { searchDestinations } from "../../src/map/search.js";
+describe("review fixes", () => {
+  it("an exact name wins over another place's alias", () => {
+    for (const [q, id] of [["asteroid belt", "asteroid-belt"], ["Kuiper Belt", "kuiper-belt"], ["Virgo Cluster", "virgo-cluster"]]) expect(searchDestinations(q, ALL)[0].id, q).toBe(id);
+  });
+  it("the camera is pushed out of a solid body, and left alone outside it", () => {
+    const c = { x: 5, y: 0, z: 0 };
+    expect(outside({ x: 8, y: 0, z: 0 }, c, 2)).toBe(null);
+    expect(outside({ x: 6, y: 0, z: 0 }, c, 2)).toEqual({ x: 7, y: 0, z: 0 });
+    const p = outside(c, c, 2); // ตรงกลางพอดี: ไม่ใช่ NaN
+    expect(Math.hypot(p.x - 5, p.y, p.z)).toBeCloseTo(2);
+  });
+  it("a spacecraft has no distance before its path begins", () => {
+    const v = ALL.find((d) => d.id === "voyager-1");
+    expect(cardInfo(v, new Date("1960-01-01")).rows[0].value).toBe("Shown from Nov 14, 1980");
+    expect(cardInfo(v, new Date("2026-12-28")).rows[0].value).toMatch(/km|AU|hours/);
+  });
+  it("close-up planets keep the camera out of their star", () => {
+    for (const [id, k] of Object.entries(ODDS)) if (k.kind === "planet") expect(modelLimits(id, 3)[0], id).toBeGreaterThan(1.6);
+  });
+});

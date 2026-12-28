@@ -1,5 +1,5 @@
 ---
-title: "The Roman telescope opens its eyes, and sees 300 million stars at once"
+title: "The Roman telescope opens its eyes: 300 million stars in one picture"
 date: 2026-12-07
 summary: "NASA's newest space telescope showed its first seven images. Each one covers far more sky than a Hubble picture, with similar sharpness."
 cover: "/media/roman.jpg"
@@ -21,7 +21,7 @@ Roman's mirror is as wide as Hubble's, 2.4 metres. What is new is the camera. Ei
 side by side, so one shot covers more than a hundred times the area that Hubble's infrared camera can see.
 The blue frames in the animation show the idea.
 
-- One mosaic holds about **300 million stars**.
+- One picture, put together from 28 shots, holds about **300 million stars**.
 - Another image shows part of the **Carina Nebula** in a billion pixels.
 - A deep view centres on the galaxy cluster **Abell 3128**, about 800 million light-years away.
 - The largest of the seven has ten billion pixels.

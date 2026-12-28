@@ -9,7 +9,7 @@ import { DESTINATIONS } from "../search.js";
 import { visitorPath } from "../hyperbolic.js";
 import { TILT, bodyPos, drawRadius, moonOffset, moonDrawDist, orbitPoints, satDrawDist, satOffset, satPlane } from "../bodies.js";
 import { smallOrbit } from "../kepler.js";
-import { toWorld } from "../frame.js";
+import { outside, toWorld } from "../frame.js";
 import { rng } from "../rng.js";
 import { glowTex } from "./mesh.js";
 import { KINDS, SEGS, planetMat, ringMesh, loadEarth } from "./planet-mat.js";
@@ -280,6 +280,7 @@ export function createScene(canvas, { date }) {
     // จานของยานหันกลับมาทางโลก (เฉียงเล็กน้อยให้เห็นตัวยาน)
     for (const c of CRAFT) {
       const b = bodies.get(c.id);
+      b.obj.visible = d.getTime() >= Date.parse(c.from); // ก่อนวันนี้ไม่มีเส้นทางในแผนที่
       b.obj.quaternion.setFromUnitVectors(UP, b.obj.position.clone().negate().normalize());
     }
     setTails();
@@ -319,13 +320,19 @@ export function createScene(canvas, { date }) {
 
   // ตามเป้าที่เคลื่อนที่ (เวลาเดิน) + อัปเดตการควบคุม
   const SUN = new THREE.Vector3();
-  const follow = (id, dt) => rig.track(bodies.get(id)?.obj.position ?? SUN, dt);
+  function follow(id, dt) {
+    rig.track(bodies.get(id)?.obj.position ?? SUN, dt);
+    // ดูดวงจันทร์: กล้องไม่ทะลุเข้าไปในดาวแม่ (เลื่อนออกมาที่ผิว)
+    const par = bodies.get(bodies.get(id)?.dest.parent);
+    const p = par && outside(camera.position, par.obj.position, par.r * 1.12);
+    if (p) { camera.position.set(p.x, p.y, p.z); camera.lookAt(controls.target); }
+  }
 
   const OFF = { x: 0, y: 0, r: 0, front: false };
   // ฉายตำแหน่งวัตถุลงจอ: { x, y (px), r (px), front }
   function project(id) {
     const b = bodies.get(id);
-    if (!b) return OFF; // แถบวัตถุ: ไม่มีจุดให้ชี้
+    if (!b || !b.obj.visible) return OFF; // แถบวัตถุ: ไม่มีจุดให้ชี้
     if (b.dest.minor && id !== sel && camera.position.distanceTo(b.obj.position) > MINOR_AU) return OFF;
     return rig.project(b.obj.position, b.r);
   }
@@ -374,7 +381,7 @@ export function createScene(canvas, { date }) {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
     setDate, setScale, pos, place, rest, follow, pose, resize, setShift, setUp: rig.setUp, project, pick, setSelected, spin, render, dispose,
-    setVisible, setOpacity,
+    setVisible, setOpacity, ease: rig.ease,
     get size() { return { w: rig.w, h: rig.h }; },
   };
 }

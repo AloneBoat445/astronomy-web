@@ -21,8 +21,8 @@ That has changed. On **2 September 2026** a team led by Agustín Sánchez-Lavega
 ## Why nobody saw it before
 
 Saturn takes 29 years to go around the Sun, and its poles take turns leaning towards us. The south pole
-has only recently come back into view. Amateur astronomers noticed the pattern first. Hubble
-then confirmed it.
+has only recently come back into view. The lead scientist and two amateur
+astronomers noticed the pattern in 2024, in pictures taken from the ground. Hubble then confirmed it.
 
 By comparing pictures from different years, the team saw that the decagon has become clearer **since about
 2023**. So we may be watching it being born. It also reaches through several layers of the atmosphere.

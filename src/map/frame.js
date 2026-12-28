@@ -6,6 +6,14 @@ export const toWorld = (p) => ({ x: p.x, y: p.z, z: -p.y });
 const RAD = Math.PI / 180;
 
 // มุม → เวกเตอร์หนึ่งหน่วยจากเป้าไปกล้อง (az รอบแกนขึ้น, el เหนือระนาบ ecliptic) เรเดียน
+// กันกล้อง p ไม่ให้อยู่ในทรงกลม (c, r): คืนจุดบนผิวทิศเดิม หรือ null ถ้าอยู่ข้างนอกแล้ว
+export function outside(p, c, r) {
+  const x = p.x - c.x, y = p.y - c.y, z = p.z - c.z, d = Math.hypot(x, y, z);
+  if (d >= r) return null;
+  const k = d > 1e-12 * r ? r / d : 0;
+  return k ? { x: c.x + x * k, y: c.y + y * k, z: c.z + z * k } : { x: c.x, y: c.y + r, z: c.z };
+}
+
 export function dirFrom(az, el) {
   const c = Math.cos(el);
   return { x: c * Math.sin(az), y: Math.sin(el), z: c * Math.cos(az) };
