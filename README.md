@@ -40,6 +40,7 @@ fly through a 3D map of the Solar System and nearby stars.
 | **Scale** (`/scale/`) | Zoom in from the observable universe to the Milky Way, one level at a time, each with a drawn picture and the facts. |
 | **Explore** (`/explore/`) | Long-form explainers: black holes, Laniakea, 'Oumuamua, wormholes, plus live data panels. |
 | **Falling into a black hole** (`/explore/falling-into-a-black-hole/`) | A scroll story. The view is computed for the falling person (light paths around a non-spinning black hole, traced again at every distance), with three black hole sizes to compare. |
+| **The life of a star** (`/explore/the-life-of-a-star/`) | A scroll story from gas cloud to white dwarf, neutron star or black hole, for three star masses. The whole life is also squeezed into one calendar year. |
 | **News** (`/news/`) | Space news with animations. |
 | **Games** (`/games/`) | Meteor Typing: type the word on each falling meteor before it hits. Local top 10. |
 | **About, Credits** | Who made it, how, and where the data comes from. |

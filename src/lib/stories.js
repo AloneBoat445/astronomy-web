@@ -8,4 +8,11 @@ export const stories = [
     tag: "Scroll story",
     cover: "/media/fall.jpg",
   },
+  {
+    href: "/explore/the-life-of-a-star/",
+    title: "The life of a star",
+    summary: "Scroll from a cold cloud to a red giant, a supernova and what is left behind. Pick how heavy the star is and watch the ending change.",
+    tag: "Scroll story",
+    cover: "/media/star-life.jpg",
+  },
 ];

@@ -1,0 +1,41 @@
+/* หน้าตาร่วมของบทความแบบเลื่อน (src/pages/explore ที่ใช้ createStage) */
+.story { --nav: 73px; position: relative; touch-action: pan-y; }
+.story [hidden] { display: none !important; }
+/* เริ่มใต้แถบเมนู: ถ้าเมนูทึบทับ canvas เบราว์เซอร์บางตัวตัดภาพด้านล่างหายไป */
+.story > canvas, .story .veil { position: fixed; left: 0; top: var(--nav); z-index: -1; width: 100vw; height: calc(100vh - var(--nav)); height: calc(100lvh - var(--nav)); }
+.story .veil { background: var(--void); opacity: 0; }
+
+.story .stop { min-height: 135vh; display: flex; align-items: center; padding: 0 var(--gutter); }
+/* เงามืดหลังข้อความหน้าแรก ให้อ่านง่ายบนภาพ */
+.story .first { min-height: calc(100svh - var(--nav)); background: linear-gradient(90deg, color-mix(in srgb, var(--void) 88%, transparent), transparent 52%); }
+.story .intro, .story .box { width: min(100%, 27rem); }
+.story .intro h1 { margin: 0 0 1rem; }
+.story .box, .story .hud { background: color-mix(in srgb, var(--plate) 84%, transparent); border: 1px solid var(--edge); border-radius: var(--r-control); }
+.story .box { padding: 1.4rem 1.6rem; font-size: 1.0625rem; }
+.story h2 { font-size: clamp(1.5rem, 2.6vw, 1.875rem); margin: 0 0 .7rem; }
+.story .box p, .story .intro p { margin: .6rem 0; }
+.story b { color: var(--disc); font-weight: 500; }
+
+.story .pick { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.story .btn { min-height: 44px; padding: 0 1.1rem; font-size: .9375rem; background-color: var(--void); }
+.story .btn:hover, .story .btn[aria-pressed="true"] { background-color: var(--disc); color: var(--on-disc); }
+.story .tools { position: fixed; z-index: 5; right: 1rem; top: 88px; display: flex; gap: .5rem; }
+
+.story .hud { position: fixed; z-index: 4; right: 1rem; bottom: 1rem; margin: 0; padding: .7rem .9rem; min-width: 18.5rem; font-size: .875rem; line-height: 1.5; }
+.story .hud div { display: flex; justify-content: space-between; gap: 1rem; }
+.story .hud dt { color: var(--dust); white-space: nowrap; }
+.story .hud dd { margin: 0; font-weight: 500; text-align: right; }
+
+.story .end { position: relative; z-index: 6; min-height: 100vh; background: var(--void); }
+.story .prose { max-width: 780px; }
+.story .prose h2:not(:first-child) { margin-top: 2.4rem; }
+.story .prose li { margin-block: .35rem; }
+
+@media (max-width: 760px) {
+  .story { --nav: 65px; }
+  .story .stop { align-items: flex-end; padding-bottom: 1.5rem; }
+  .story .first { background: linear-gradient(0deg, color-mix(in srgb, var(--void) 88%, transparent) 35%, transparent 62%); }
+  .story .box { padding: 1.1rem 1.25rem; font-size: 1rem; }
+  .story .tools { top: 76px; right: .5rem; }
+  .story .hud { left: .5rem; right: .5rem; top: 128px; bottom: auto; min-width: 0; padding: .4rem .7rem; font-size: .8125rem; }
+}
