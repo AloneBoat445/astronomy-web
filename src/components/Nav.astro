@@ -32,6 +32,14 @@ const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
     nav.classList.toggle("open", open);
     btn.textContent = open ? "Close" : "Menu";
   });
+  // แตะนอกเมนู หรือกด Esc = ปิด
+  const shut = () => { if (btn?.getAttribute("aria-expanded") === "true") btn.click(); };
+  nav?.addEventListener("click", (e) => { if (e.target === nav) shut(); }); // ม่านหลังเมนู (.nav::before)
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || btn?.getAttribute("aria-expanded") !== "true") return;
+    shut();
+    (btn as HTMLElement).focus();
+  });
 </script>
 
 <style>
@@ -72,18 +80,32 @@ const isActive = (href) => (href === "/" ? path === "/" : path.startsWith(href))
     background: linear-gradient(var(--plate), var(--void));
     transition: opacity var(--t-feedback) var(--ease-out);
   }
-  :global(html.fs) .nav:hover, :global(html.fs) .nav:focus-within { opacity: 1; }
+  :global(html.fs) .nav:hover, :global(html.fs) .nav:focus-within, :global(html.fs) .nav.open { opacity: 1; }
+  @media (hover: none) { :global(html.fs) .nav { opacity: 1; } } /* จอสัมผัสไม่มีการชี้: เห็นชัดตลอด */
   :global(html.fs) .nav-row { min-height: 52px; }
   :global(html.fs) .logo { font-size: .9375rem; }
   :global(html.fs) ul { gap: 1.5rem; }
   :global(html.fs) li a { font-size: .8125rem; }
 
+  /* จอสัมผัส: พื้นที่แตะอย่างน้อย 44px */
+  @media (pointer: coarse) {
+    .logo, li a { position: relative; }
+    .logo::after { content: ""; position: absolute; inset: -12px -8px; }
+    li a::after { content: ""; position: absolute; inset: -4px -10px; }
+  }
   /* มือถือ: เมนูหุบเป็นปุ่มเดียว */
   @media (max-width: 760px) {
-    .nav-row { flex-wrap: wrap; min-height: 64px; }
+    .nav-row { min-height: 64px; }
     .menu { display: inline-flex; align-items: center; }
-    nav { display: none; width: 100%; margin: 0; padding-bottom: 1rem; }
+    /* รายการลอยทับหน้า (หน้าไม่ถูกดันลง) */
+    nav {
+      display: none; position: absolute; left: 0; right: 0; top: 100%; margin: 0; padding: 0 var(--gutter) 1rem;
+      max-height: calc(100svh - 100%); overflow: auto; overscroll-behavior: contain;
+      background: var(--void); border-bottom: 1px solid var(--edge);
+    }
     .nav.open nav { display: block; }
+    /* ม่านหลังเมนู: แตะข้างนอก = ปิดเมนูอย่างเดียว ไม่ไปโดนลิงก์ข้างใต้ */
+    .nav.open::before { content: ""; position: fixed; inset: 0; z-index: -1; background: color-mix(in srgb, var(--void) 60%, transparent); }
     ul { flex-direction: column; gap: 0; }
     li a { padding: .875rem 0; border-bottom: 1px solid var(--edge); font-size: 1.125rem; }
     li a[aria-current="page"] { border-bottom-color: var(--blue); }

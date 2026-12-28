@@ -342,7 +342,7 @@ export function createScene(canvas, { date }) {
 
   // คลิกเลือก: raycast ก่อน ถ้าไม่โดนใช้จุดที่ใกล้ที่สุดบนจอ (ภายใน 14 px)
   const parents = new Map(DESTINATIONS.filter((d) => d.kind === "moon" && d.parent).map((d) => [d.id, d.parent]));
-  const pick = (x, y) => rig.pick(x, y, meshes, ids, project, parents);
+  const pick = (x, y, far) => rig.pick(x, y, meshes, ids, project, parents, far);
 
   // เน้นวงโคจรของที่เลือก
   function setSelected(id) {

@@ -141,7 +141,7 @@ export function createOuterBase(canvas, layer, { dests, ov, bloom, extent, sky, 
     if (hide.has(id) && id !== sel) return OFF;
     return at.has(id) ? rig.project(at.get(id), radius.get(id) ?? 0) : OFF;
   }
-  const pick = (x, y) => rig.pick(x, y, [], ids, project);
+  const pick = (x, y, far) => rig.pick(x, y, [], ids, project, undefined, far);
 
   function ensureComp() {
     if (comp) return;

@@ -19,9 +19,10 @@ export function onUp(ctx, e) {
   const moved = Math.hypot(e.clientX - ctx.down.x, e.clientY - ctx.down.y);
   const quick = performance.now() - ctx.down.t < 600;
   ctx.down = null;
-  if (moved > 6 || !quick) return;
+  const finger = e.pointerType === "touch";
+  if (moved > (finger ? 12 : 6) || !quick) return; // นิ้วสั่นได้มากกว่าเมาส์
   const r = e.currentTarget.getBoundingClientRect();
-  const id = act(ctx).pick(e.clientX - r.left, e.clientY - r.top);
+  const id = act(ctx).pick(e.clientX - r.left, e.clientY - r.top, finger ? 10 : 0);
   if (id) select(ctx, id);
 }
 export function onHover(ctx, e) {
@@ -160,7 +161,7 @@ export function onTDown(ctx, e) {
   if (e.pointerType !== "touch") return;
   const { touch, fingers } = ctx;
   const lbl = onLbl(ctx, e.target);
-  touch.set(e.pointerId, { x: e.clientX, y: e.clientY, lbl });
+  touch.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, lbl });
   if (touch.size >= 2) {
     ctx.multi = true;
     // นิ้วก่อนหน้าที่ค้างบนป้าย ส่งต่อก่อน (ล้าง lbl ก่อนส่ง: ตัวที่ส่งจะวนกลับมาที่นี่)
@@ -176,6 +177,12 @@ export function onTMove(ctx, e) {
   const { fingers, edge } = ctx;
   const t = ctx.touch.get(e.pointerId);
   if (t) { t.x = e.clientX; t.y = e.clientY; }
+  // นิ้วเดียวเริ่มบนป้ายแล้วลาก = หมุนแผนที่ (ไม่ใช่แตะป้าย)
+  if (t?.lbl && ctx.touch.size === 1 && Math.hypot(t.x - t.x0, t.y - t.y0) > 12) {
+    t.lbl = false;
+    ctx.multi = true; // ยกนิ้วแล้วไม่นับเป็นแตะป้าย
+    fwd(ctx, e.pointerId, { x: t.x0, y: t.y0 });
+  }
   if (!fingers.has(e.pointerId)) return;
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (fingers.size !== 2) return;

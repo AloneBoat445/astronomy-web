@@ -47,7 +47,7 @@ import Base from "../layouts/Base.astro";
   .map-msg { margin: 0; }
 
   /* ---- ฉาก ---- */
-  .m-stage { position: absolute; inset: 0; }
+  .m-stage { position: absolute; inset: 0; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   /* สาม canvas ซ้อนกันตามลำดับชั้น (สุริยะ → ดาวใกล้ → Milky Way อยู่บนสุด) ทรงเดียวกันทุกอัน */
   .m-canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; touch-action: none; cursor: grab; }
   .m-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -161,6 +161,8 @@ import Base from "../layouts/Base.astro";
     border: 1px solid var(--edge); background: none; color: var(--dust); font-size: 1.2rem; line-height: 1;
   }
   .m-x:hover { color: var(--ink); }
+  /* ปุ่มกาง/ย่อการ์ด: มือถือเท่านั้น */
+  .m-more { display: none; flex: none; height: 44px; padding: 0 14px; margin-left: auto; border: 1px solid var(--edge); border-radius: 999px; background: none; color: var(--ink); font-size: .875rem; cursor: pointer; }
   .m-rows { display: grid; gap: .4rem; margin: 0 0 .75rem; }
   .m-row {
     display: flex; justify-content: space-between; gap: .8rem; font-size: .95rem;
@@ -179,7 +181,7 @@ import Base from "../layouts/Base.astro";
     background: transparent; border: 1px solid var(--disc); color: var(--disc); font-weight: 500; font-size: .9rem;
     text-decoration: none; cursor: pointer;
   }
-  .m-btn:hover { background: var(--disc); color: var(--on-disc); }
+  @media (hover: hover) { .m-btn:hover { background: var(--disc); color: var(--on-disc); } }
   .m-btn.ghost { background: transparent; border-color: var(--edge); color: var(--ink); }
   .m-btn.ghost:hover { border-color: var(--disc); color: var(--disc); }
   .m-src p { margin: 0 0 .25rem; font-size: .875rem; font-weight: 700; color: var(--dust); }
@@ -267,6 +269,16 @@ import Base from "../layouts/Base.astro";
     .m-hud { --pill-h: 44px; }
     .m-x { width: 44px; height: 44px; }
     .m-item, .m-tog, .m-rate, .m-now, .m-btn, .m-lv, .m-wsc, .m-wskip { min-height: 44px; }
+    .m-kbd { display: none; }
+    .m-search { font-size: 1rem; min-height: 44px; } /* ต่ำกว่า 16px = iPhone ซูมหน้าเอง */
+    .m-wk, .m-ws, .m-lvp, .m-scale, .m-tog, .m-row small { font-size: .8125rem; }
+    .m-wsc, .m-lv { font-size: .875rem; }
+    .m-ph { align-items: center; }
+    .m-src a { display: inline-block; padding-block: .8rem; }
+    .m-src li { line-height: 1.3; }
+    /* ป้ายชื่อ: พื้นที่แตะใหญ่ขึ้น หน้าตาเท่าเดิม */
+    .m-label::after { content: ""; position: absolute; inset: -9px -4px; }
+    .m-panel { max-height: min(calc(100% - 3 * var(--gap) - var(--where-h, 120px)), calc(100% - 2 * var(--gap) - var(--kb, 0px))); }
   }
   /* จอกลาง: แถบเวลาชิดขวาล่าง (พ้นการ์ด where) */
   @media (min-width: 760px) and (max-width: 1099px) {
@@ -284,29 +296,55 @@ import Base from "../layouts/Base.astro";
     .m-find { max-width: calc(100% - 3 * var(--gap) - 64px); }
     .m-panel {
       left: var(--gap); right: var(--gap); width: auto; padding: 10px 12px 12px;
-      max-height: calc(100% - 3 * var(--gap) - var(--where-h, 120px));
+      max-height: min(calc(100% - 3 * var(--gap) - var(--where-h, 120px)), calc(100% - 2 * var(--gap) - var(--kb, 0px)));
     }
     .m-ph { margin-bottom: .45rem; }
     .m-ph > div { display: flex; align-items: baseline; gap: .6rem; }
     /* แผงเปิด = ซ่อนการ์ด/แถบเวลา/Info ชั่วคราว (เลือกจุดหมาย = แผงพับเอง) */
     .m-hud.panel-open .m-slot, .m-hud.panel-open .m-time, .m-hud.panel-open .m-info { display: none; }
     .m-where { left: var(--gap); right: var(--gap); width: auto; }
+    /* การ์ด where: ระยะทั้งหมดอยู่บรรทัดเดียว */
+    .m-wtop { display: flex; align-items: baseline; gap: .5rem; padding: 7px 14px 5px; white-space: nowrap; }
+    .m-wk { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .m-wv, .m-where.warp .m-wv { margin: 0; font-size: 1rem; }
+    .m-ws { margin-left: auto; }
+    .m-wk[hidden] ~ .m-ws { margin-left: 0; }
+    .m-wskip { margin: -6px 0 -6px auto; padding-left: .75rem; }
     .m-slot {
       top: auto; bottom: calc(var(--where-h, 120px) + 2 * var(--gap)); left: var(--gap); right: var(--gap); width: auto;
-      max-height: min(46%, calc(100% - var(--where-h, 120px) - var(--top-h, 60px) - 64px));
+      max-height: min(62%, calc(100% - var(--where-h, 120px) - var(--top-h, 60px) - 64px));
     }
+    .m-hud:has(.m-wl:not([hidden])) .m-slot { display: none; } /* กำลังเลือกสเกล: ซ่อนการ์ดชั่วคราว */
+    /* การ์ดย่อ: ชื่อ + ระยะ ที่เหลือกดกาง (หรือปัดขึ้น) */
+    .m-more { display: block; }
+    .m-card { padding: 10px 12px 10px 14px; }
+    .m-slot .m-ch { touch-action: none; }
+    .m-ch { align-items: center; position: sticky; top: -10px; margin: -10px -12px 0 -14px; padding: 10px 12px 8px 14px; background: var(--plate); }
+    .m-type { font-size: .8125rem; line-height: 1.3; }
+    .m-card h2 { margin: 0; font-size: 1.25rem; }
+    .m-mini { overflow: hidden; }
+    .m-mini > :not(.m-ch, .m-rows), .m-mini .m-row:not(:first-child) { display: none; }
+    .m-mini .m-rows { margin: 0; }
+    .m-mini .m-row { padding: 0; border: 0; }
+    .m-mini .m-row small { display: none; } /* วันที่อยู่ในแถบเวลาแล้ว */
     .m-time {
       top: calc(var(--gap) + var(--pill-h) + 6px); bottom: auto; left: var(--gap); right: var(--gap); transform: none;
-      flex-wrap: wrap; justify-content: center; gap: .25rem .4rem; padding: 6px; white-space: normal;
+      justify-content: space-between; gap: 4px; padding: 3px 3px 3px 10px;
     }
-    .m-date { min-width: 0; }
-    .m-now { order: 1; }
-    .m-rates { order: 2; flex-basis: 100%; justify-content: center; }
-    .m-rate, .m-now { padding: .32rem .55rem; font-size: .8rem; }
+    .m-date { min-width: 0; font-size: .875rem; }
+    .m-rates { padding: 0; gap: 0; }
+    .m-one { display: none; }
+    .m-rate, .m-now { min-width: 44px; padding: .3rem .4rem; font-size: .8125rem; }
     @keyframes m-in { from { transform: translateY(24px); opacity: 0; } }
     @keyframes m-out { to { transform: translateY(24px); opacity: 0; } }
     /* คำใบ้: เหนือการ์ด where และเหนือการ์ดข้อมูลถ้าเปิดอยู่ */
     .m-hint { right: var(--gap); max-width: none; bottom: calc(var(--where-h, 0px) + var(--card-h, 0px) + 2 * var(--gap)); }
+  }
+
+  /* มือถือจอเล็ก: แถบเวลายังอยู่แถวเดียว */
+  @media (max-width: 379px) {
+    .m-date { font-size: .8125rem; }
+    .m-rate, .m-now { min-width: 38px; padding-inline: 4px; }
   }
 
   /* ---- โหมดรายการ (ไม่มี 3D) ---- */
@@ -316,7 +354,7 @@ import Base from "../layouts/Base.astro";
   .m-reload { margin: 0 0 1.4rem; padding: .5rem 1rem; border-radius: 999px; border: 1px solid var(--dust); background: transparent; color: inherit; font: inherit; cursor: pointer; }
   .m-fgrid { display: grid; grid-template-columns: 240px 1fr; gap: 1.2rem; align-items: start; }
   .m-flist { background: var(--plate); border: 1px solid var(--edge); border-radius: var(--r-control); padding: .4rem .6rem .8rem; }
-  .m-fslot .m-card { background: var(--plate); border: 1px solid var(--edge); border-radius: var(--r-control); max-width: 560px; }
+  .m-fslot .m-card { overscroll-behavior: auto; background: var(--plate); border: 1px solid var(--edge); border-radius: var(--r-control); max-width: 560px; }
   @media (max-width: 759px) {
     .m-fgrid { grid-template-columns: 1fr; }
   }

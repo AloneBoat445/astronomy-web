@@ -17,8 +17,9 @@ const marks = [
   <div class="wrap copy">
     <h1>Light bends around a black hole.</h1>
     <p class="lead">
-      This one is being drawn in your browser right now, ray by ray. Move your pointer over it and
-      the starlight bends around you too.
+      This one is being drawn in your browser right now, ray by ray.
+      <span class="fine">Move your pointer over it and the starlight bends around you too.</span>
+      <span class="touch">Drag a finger across it and the starlight bends around you too.</span>
     </p>
     <div class="cta">
       <a class="btn" href="/map/">Open the space map</a>
@@ -58,6 +59,7 @@ const marks = [
     display: grid;
     grid-template-rows: 1fr auto;
     isolation: isolate;
+    touch-action: pan-y; /* นิ้ว: ขึ้นลง = เลื่อนหน้า, ซ้ายขวา = แสงโค้ง */
     overflow: hidden;
     padding: 0;
   }
@@ -101,7 +103,11 @@ const marks = [
   .rule .here::before { background: var(--blue); }
   .rule span { color: var(--ink); }
   .rule .here span { color: var(--blue); }
-  .rule sup { font-size: .7em; }
+  .rule sup { font-size: .8em; }
+  .rule small { font-size: .8125rem; }
+
+  /* แท็บเล็ต: หักแถบเมนู ให้ไม้บรรทัดด้านล่างอยู่ในจอแรก */
+  @media (pointer: coarse) and (min-width: 761px) { .hero { min-height: min(calc(100svh - 73px), 860px); } .copy { padding-top: 4rem; } }
 
   /* มือถือ: หลุมดำด้านบน (ไม่เกินครึ่งจอ) ข้อความอยู่ใต้ ไม่ทับกัน */
   @media (max-width: 760px) {

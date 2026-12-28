@@ -21,8 +21,8 @@ import Base from "../../layouts/Base.astro";
       <div class="overlay ov-start">
         <h2>Defend the planet</h2>
         <p>Type the word on a meteor to destroy it. The meteor closest to the ground is targeted first.
-          Press Backspace or Esc to switch target. Let three hit and the game is over.</p>
-        <button class="btn" data-play>Start (Enter)</button>
+          <span class="fine">Press Backspace or Esc to switch target.</span> <span class="touch">Tap Switch to change target.</span> Let three hit and the game is over.</p>
+        <button class="btn" data-play>Start<span class="fine">(Enter)</span></button>
       </div>
 
       <div class="overlay ov-over" hidden>
@@ -37,6 +37,7 @@ import Base from "../../layouts/Base.astro";
         <button class="btn ghost" data-play data-after-save>Play again</button>
       </div>
     </div>
+    <div class="keys" role="group" aria-label="Letters"></div>
 
     <aside class="card side">
       <h2 data-board-title>Top 10 on this device</h2>
@@ -55,7 +56,7 @@ import Base from "../../layouts/Base.astro";
 
 <style>
   .game { padding-block: 2rem 4rem; display: grid; grid-template-columns: 1fr 280px; gap: 1.2rem; }
-  .back, .top { grid-column: 1 / -1; }
+  .back, .top, .keys { grid-column: 1 / -1; }
   .back { color: var(--dust); text-decoration: none; font-size: .9rem; }
   .top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
   h1 { margin: 0; font-size: clamp(1.8rem, 4vw, 2.6rem); }
@@ -67,14 +68,14 @@ import Base from "../../layouts/Base.astro";
   .type-input { position: absolute; opacity: 0; pointer-events: none; left: 0; bottom: 0; width: 1px; height: 1px; }
   .hint { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); margin: 0;
     background: rgba(255, 107, 129, .2); padding: .4rem .9rem; border-radius: 999px; font-size: .9rem; }
-  .overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center;
+  .overlay { position: absolute; inset: 0; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; justify-items: center;
     text-align: center; gap: .6rem; padding: 2rem; background: rgba(7, 8, 11, .9); }
   .overlay[hidden] { display: none; }
   .overlay p { max-width: 42ch; color: var(--dust); margin: 0; }
   .overlay h2 { margin: 0; font-size: 2rem; }
   .save-form { display: flex; gap: .5rem; flex-wrap: wrap; justify-content: center; margin-top: .6rem; }
   .save-form[hidden] { display: none; }
-  .save-form input { padding: .65rem .9rem; border-radius: 999px; border: 1px solid var(--edge);
+  .save-form input { min-width: 0; max-width: 100%; padding: .65rem .9rem; border-radius: 999px; border: 1px solid var(--edge);
     background: var(--plate); color: var(--ink); font: inherit; }
   .ghost { background: transparent; border: 1px solid var(--edge); }
   .side { padding: 1.2rem 1.3rem; align-self: start; }
@@ -86,5 +87,36 @@ import Base from "../../layouts/Base.astro";
   .board :global(li.empty) { list-style: none; margin-left: -1.4rem; color: var(--dust); }
   .board :global(li.me) { color: var(--disc); }
   .small { font-size: .82rem; }
-  @media (max-width: 860px) { .game { grid-template-columns: 1fr; } }
+  /* แป้นในเกม: เห็นเฉพาะจอสัมผัสตอนเล่น */
+  .keys { display: none; gap: 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .keys :global(.row) { display: flex; justify-content: center; gap: 5px; }
+  .keys :global(.key) {
+    flex: 0 1 72px; min-width: 0; height: 50px; padding: 0; border: 1px solid var(--edge); border-radius: 4px;
+    background: var(--plate); color: var(--ink); font: 500 1.25rem/1 var(--font-body); cursor: pointer;
+  }
+  .keys :global(.key.on) { background: var(--disc); border-color: var(--disc); color: var(--on-disc); }
+  .keys :global(.key.wide) { flex: 0 1 110px; min-width: 66px; font-size: .9375rem; color: var(--disc); }
+  @media (max-width: 860px) { .game { grid-template-columns: minmax(0, 1fr); } }
+  @media (pointer: coarse) {
+    .stage { height: clamp(380px, calc(100svh - 230px), 620px); }
+    /* กำลังเล่น: เหลือคะแนน สนาม และแป้น พอดีหนึ่งจอ (73px = แถบเมนู) */
+    .game { scroll-margin-top: 73px; }
+    .game.play { gap: .6rem; padding-top: .6rem; min-height: calc(100svh - 73px); align-content: start; }
+    .play .back, .play h1, .play .side { display: none; }
+    .play .hud { width: 100%; justify-content: space-between; }
+    .play .stage { grid-column: 1 / -1; height: max(200px, calc(100svh - 73px - 230px)); }
+    .play .keys { display: grid; }
+  }
+  /* โทรศัพท์แนวนอน: ซ่อนแถบเมนูตอนเล่น สนามกับแป้นเตี้ยลง ให้ครบในจอ */
+  @media (pointer: coarse) and (max-height: 480px) {
+    :global(html:has(.game.play) .nav) { display: none; }
+    .game { scroll-margin-top: 0; }
+    .game.play { min-height: 100svh; gap: .3rem; padding-top: .2rem; }
+    .play .stage { height: max(120px, calc(100svh - 176px)); }
+    .play .keys { gap: 4px; }
+    .play .keys :global(.key) { height: 38px; }
+  }
+  @media (pointer: coarse) and (max-width: 760px) {
+    .game { padding-top: 1.2rem; width: calc(100% - 1.5rem); }
+  }
 </style>
