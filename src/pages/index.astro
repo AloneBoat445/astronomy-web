@@ -3,6 +3,8 @@ import Base from "../layouts/Base.astro";
 import Hero from "../components/Hero.astro";
 import ApodCard from "../components/ApodCard.astro";
 import TopicCard from "../components/TopicCard.astro";
+import StoryPair from "../components/home/StoryPair.astro";
+import TryShot from "../components/home/TryShot.astro";
 import { getCollection } from "astro:content";
 
 const topics = (await getCollection("topics")).sort((a, b) => a.data.order - b.data.order).slice(0, 4);
@@ -47,6 +49,27 @@ const steps = [
   </div>
 
   <section class="wrap">
+    <h2 class="sh">A star dies. Then you fall in.</h2>
+    <p class="muted slead">Two stories that move as you scroll. <span class="mouse">Slide your pointer across a picture to look ahead.</span></p>
+    <StoryPair />
+  </section>
+
+  <section class="wrap">
+    <TryShot>
+      <h2>Throw a probe past a planet</h2>
+      <p class="muted">Pull back on the picture and let go. Gravity does the rest. Can you reach the station?</p>
+      <Fragment slot="after">
+        <a class="btn" href="/games/slingshot/">Play all eight levels</a>
+        <div class="other">
+          <h3>Meteor Typing</h3>
+          <p class="muted">Type the word on each falling meteor before it hits.</p>
+          <a class="ln" href="/games/meteor/">Play Meteor Typing</a>
+        </div>
+      </Fragment>
+    </TryShot>
+  </section>
+
+  <section class="wrap">
     <div class="head">
       <h2>Topics</h2>
       <a class="ln" href="/explore/">See all topics</a>
@@ -62,7 +85,7 @@ const steps = [
     <ApodCard />
   </section>
 
-  <section class="wrap duo">
+  <section class="wrap">
     <div class="news">
       <div class="head">
         <h2>News</h2>
@@ -78,11 +101,6 @@ const steps = [
           </li>
         ))}
       </ul>
-    </div>
-    <div class="panel game">
-      <h2>Meteor Typing</h2>
-      <p>Type the word on each falling meteor before it hits. How long can you defend the planet?</p>
-      <a class="btn" href="/games/meteor/">Play Meteor Typing</a>
     </div>
   </section>
 </Base>
@@ -167,22 +185,23 @@ const steps = [
   }
 
   /* ---- ส่วนอื่น ---- */
+  .sh { margin: 0 0 .5rem; }
+  .slead { margin: 0 0 2rem; max-width: 52ch; }
+  @media (hover: none) { .mouse { display: none; } }
+  .other { width: 100%; padding-top: 1.2rem; border-top: 1px solid var(--edge); }
+  .other h3 { margin: 0 0 .2rem; font-size: 1.125rem; }
+  .other p { margin: 0 0 .4rem; font-size: 1rem; }
   .head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1.5rem; margin-bottom: 1.5rem; }
   .head h2 { margin: 0; }
   .rows { border-bottom: 1px solid var(--edge); }
 
-  .duo { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: clamp(2rem, 5vw, 4rem); align-items: start; }
   .news ul { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--edge); }
   .news li a { display: flex; gap: 1.5rem; padding: 1.125rem 0; border-top: 1px solid var(--edge); color: var(--ink); text-decoration: none; }
   .news time { flex: none; width: 7rem; color: var(--dust); font-size: .875rem; padding-top: .2rem; }
   .news span { font: 600 1.125rem/1.35 var(--font-head); transition: color var(--t-feedback) var(--ease-out); }
   .news li a:hover { border-top-color: var(--disc); }
   .news li a:hover span { color: var(--disc); }
-  .game { padding: 2rem; }
-  .game h2 { font-size: 1.375rem; margin: 0 0 .5rem; }
-  .game p { margin: 0 0 1.5rem; color: var(--dust); }
   @media (max-width: 760px) {
-    .duo { grid-template-columns: 1fr; }
     .news li a { flex-direction: column; gap: .25rem; }
   }
 </style>

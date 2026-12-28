@@ -39,8 +39,10 @@ fly through a 3D map of the Solar System and nearby stars.
 | **Space map** (`/map/`) | A low-poly 3D map. The Solar System with real orbits and a time control, interstellar visitors ('Oumuamua, 3I/ATLAS), a warp to the nearby stars (about 100 light-years) with real exoplanets, the Milky Way with nebulae and a black hole, the Local Group with a 3D Andromeda, and more than 9,000 real galaxies out to our supercluster, Laniakea. Click anything for an info card with its sources. |
 | **Scale** (`/scale/`) | Zoom in from the observable universe to the Milky Way, one level at a time, each with a drawn picture and the facts. |
 | **Explore** (`/explore/`) | Long-form explainers: black holes, Laniakea, 'Oumuamua, wormholes, plus live data panels. |
+| **Falling into a black hole** (`/explore/falling-into-a-black-hole/`) | A scroll story. The view is computed for the falling person (light paths around a non-spinning black hole, traced again at every distance), with three black hole sizes to compare. |
+| **The life of a star** (`/explore/the-life-of-a-star/`) | A scroll story from gas cloud to white dwarf, neutron star or black hole, for three star masses. The whole life is also squeezed into one calendar year. |
 | **News** (`/news/`) | Space news with animations. |
-| **Games** (`/games/`) | Meteor Typing: type the word on each falling meteor before it hits. Local top 10. |
+| **Games** (`/games/`) | Meteor Typing: type the word on each falling meteor before it hits. World top 10 when the online board is on, otherwise a top 10 for this device. Slingshot: launch a probe through real Newtonian gravity in eight levels; every level is proven winnable by `tools/games/solve-sling.mjs`. |
 | **About, Credits** | Who made it, how, and where the data comes from. |
 
 Small things that make the site feel alive on every page: a faint starfield that moves with scroll
@@ -216,8 +218,8 @@ To run it on GitHub, add the secret `NASA_API_KEY` (free at https://api.nasa.gov
 appear on the home page.
 
 **A game:** put pure logic with tests in `src/games/<name>/logic.js`, add a page in
-`src/pages/games/`, and add one entry in `src/pages/games/index.astro`. Save scores with
-`submitScore("<name>", nick, score)`.
+`src/pages/games/`, and add one entry in `src/pages/games/index.astro`. For scores use `createBoard`
+from `src/games/board.js` and add a check for the game to `GAMES` in `worker/scores.js`.
 
 **A colour, size or motion value:** add it to `src/styles/theme.css` and to `MASTER.md`. Do not
 write hex colours in page styles: the style check test will fail.
@@ -252,7 +254,25 @@ are in [tools/sweep/README.md](tools/sweep/README.md).
 The site deploys on **Cloudflare Workers** from the `main` branch (Workers Builds):
 
 - Build command: `npm run build`
-- Deploy command: `npx wrangler deploy`
+- Deploy command: `npx wrangler deploy` (settings in `wrangler.jsonc`)
+- The public address is set once, as `site` in `astro.config.mjs`. Canonical links, share pictures and
+  `/sitemap.xml` use it, so change it there when the domain changes.
+- Share pictures (1200 x 630) are in `public/share/`. A page picks one with the `image` prop of `Base.astro`.
+- Wrong links show `src/pages/404.astro`.
+
+### Online leaderboard
+
+`worker/` answers `/api/scores` and keeps scores in a Cloudflare D1 database. Everything else is still
+plain static files. Without a database the API says "off" and the game shows the scores of this device.
+
+To turn it on: create a D1 database named `astronomy-scores` in the Cloudflare dashboard, put its ID in
+`wrangler.jsonc` and uncomment that line. The tables are created on the first request.
+
+The server times every game itself, accepts each game once, refuses scores that are not possible in
+that time (`src/games/meteor/limits.js`), flies every Slingshot shot again to check its score
+(`src/games/sling/rules.js`) and limits games per network address. It does not store IP
+addresses, only a short code mixed with a random secret that is replaced and deleted every day. A determined cheater can still send a believable score;
+to remove one, run `DELETE FROM scores WHERE name = '...'` in the D1 console.
 
 Every push to `main` (including the daily data commit) rebuilds and deploys the site. Work happens
 on a feature branch and reaches `main` through a pull request.

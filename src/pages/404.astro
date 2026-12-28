@@ -1,0 +1,21 @@
+---
+// ลิงก์ที่ไม่มีจริง: ลองพายานกลับบ้านแทน
+import Base from "../layouts/Base.astro";
+import TryShot from "../components/home/TryShot.astro";
+---
+<Base title="Page not found" description="This page does not exist." noindex>
+  <section class="wrap">
+    <TryShot first="Your probe is waiting." home="Home, with {n} of 3 stars. At least the probe found its way.">
+      <h1>This page is lost in space</h1>
+      <p class="muted">The link is wrong, or the page has moved. While you are here, pull back on the picture and bring the probe home.</p>
+      <Fragment slot="after">
+        <a class="btn" href="/">Go to the home page</a>
+        <a class="ln" href="/map/">Open the space map</a>
+      </Fragment>
+    </TryShot>
+  </section>
+</Base>
+
+<style>
+  h1 { font-size: clamp(2rem, 4vw, 3rem); }
+</style>

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The life of a star (mockup)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/archivo@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans@5/500.css">
+<style>
+:root{--void:#07080b;--plate:rgba(16,18,23,.84);--edge:#262a33;--ink:#ece6da;--dust:#9a9488;--disc:#e3a15c;--on:#1a1206;--blue:#8fb0db}
+*{box-sizing:border-box}html{color-scheme:dark}[hidden]{display:none!important}
+body{margin:0;background:var(--void);color:var(--ink);font:400 1.0625rem/1.6 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2{font-family:Archivo,system-ui,sans-serif;font-weight:700;line-height:1.08;margin:0 0 .7rem}
+h1{font-size:clamp(2.4rem,6vw,4.4rem)}h2{font-size:clamp(1.5rem,2.6vw,1.875rem)}p{margin:.6rem 0}b{color:var(--disc);font-weight:500}
+#sky,#veil{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh}#veil{background:var(--void);opacity:0;pointer-events:none}
+#over{position:fixed;inset:0;pointer-events:none;font-size:.875rem}
+#orbit{position:absolute;border:2px solid var(--void);outline:1.5px solid var(--ink);border-radius:50%;translate:-50% -50%}
+#orbit span{position:absolute;left:50%;top:-1.7em;translate:-50% 0;white-space:nowrap;color:var(--ink);background:var(--void);padding:0 .4em}
+#lines{position:absolute;inset:0;stroke:var(--void);stroke-width:1.5;fill:var(--void)}.lab{position:absolute;translate:0 -50%;white-space:nowrap;background:var(--void);padding:0 .45em}
+main{position:relative}section{min-height:135vh;display:flex;align-items:center;padding:0 clamp(16px,5vw,64px)}
+.first{min-height:100svh;background:linear-gradient(90deg,rgba(7,8,11,.86),transparent 52%)}
+.box,.intro{width:min(100%,27rem)}.box{background:var(--plate);border:1px solid var(--edge);border-radius:2px;padding:1.4rem 1.6rem}
+.pick{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+button,.btn{min-height:44px;padding:0 1.1rem;border-radius:999px;border:1px solid var(--disc);background:var(--void);color:var(--disc);font:500 .9375rem "IBM Plex Sans",system-ui,sans-serif;text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}
+button[aria-pressed=true],button:hover,.btn:hover{background:var(--disc);color:var(--on)}
+#hud{position:fixed;right:1rem;bottom:1rem;margin:0;background:var(--plate);border:1px solid var(--edge);border-radius:2px;padding:.7rem .9rem;font-size:.875rem;line-height:1.5;width:22.5rem}
+#hud div{display:flex;justify-content:space-between;gap:1rem}dt{color:var(--dust);white-space:nowrap}dd{margin:0;text-align:right;font-weight:500}
+table{border-collapse:collapse;width:100%;font-size:.9375rem;margin:.6rem 0}td,th{text-align:left;padding:.25rem .5rem .25rem 0;border-bottom:1px solid var(--edge);font-weight:400}th{color:var(--dust)}td:last-child{color:var(--disc)}
+#tag{position:fixed;left:14px;top:14px;font-size:.8rem;color:var(--dust);border:1px solid var(--edge);padding:.15rem .6rem;border-radius:999px;background:var(--void)}
+.end{min-height:100vh;background:var(--void);justify-content:center;padding-block:5rem}.end>div{width:min(100%,46rem)}.end h2:not(:first-child){margin-top:2.4rem}.end a:not(.btn){color:var(--ink)}
+@media(max-width:760px){#tag{display:none}section{align-items:flex-end;padding-bottom:20px}.first{background:linear-gradient(0deg,rgba(7,8,11,.9) 35%,transparent 62%)}.end{align-items:center}
+#hud{left:8px;right:8px;top:8px;bottom:auto;width:auto;padding:.4rem .7rem;font-size:.8125rem}#hud div:nth-child(2),#hud div:nth-child(3){display:none}.box{padding:1rem 1.2rem;font-size:1rem}#over{font-size:.75rem}}
+</style></head><body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="over" aria-hidden="true"><div id="orbit"><span>Earth's orbit, to scale</span></div><svg id="lines" width="100%" height="100%"></svg><div id="labs"></div></div>
+<div id="veil"></div><span id="tag">Mockup, not on the site yet</span>
+<main>
+<section class="first stop"><div class="intro"><h1>The life of a star</h1><p>It starts in the dark, in a cloud of cold gas light-years wide. How it ends depends mostly on one thing: how much gas it gathers.</p><div class="pick" role="group" aria-label="Mass of the star"><button data-k="sun">Like the Sun</button><button data-k="n20">20 Suns</button><button data-k="h25">25 Suns</button></div><p>Pick a star, then scroll through its life.</p></div></section>
+<section class="stop"><div class="box"><h2>Gravity wins</h2><p>A clump of the cloud falls in on itself. Squeezed gas heats up and glows, but nothing is burning yet.</p><p>Leftover gas flattens into a spinning disc, where planets may form. Some of it is thrown out in two jets.</p></div></section>
+<section class="stop"><div class="box"><h2 data-v="t2"></h2><p data-v="p2"></p><p data-v="q2"></p></div></section>
+<section class="stop"><div class="box"><h2 data-v="t3"></h2><p data-v="p3"></p><p data-v="q3"></p></div></section>
+<section class="stop"><div class="box"><h2 data-v="t4"></h2><p data-v="p4"></p><div id="fuel"></div><p data-v="q4"></p></div></section>
+<section class="stop"><div class="box"><h2 data-v="t5"></h2><p data-v="p5"></p><p data-v="q5"></p></div></section>
+<section class="stop"><div class="box"><h2 data-v="t6"></h2><p data-v="p6"></p><p data-v="q6"></p></div></section>
+<section class="end"><div><h2>You are made of this</h2><p>The oxygen you breathe and the iron in your blood were made by stars that died before the Sun was born. Their gas drifted into new clouds, and the story started again.</p>
+<div class="pick"><a class="btn" id="next" target="_blank" rel="noopener"></a><button id="again">Live again</button></div>
+<p>Try another star, then live again:</p><div class="pick" role="group" aria-label="Mass of the star"><button data-k="sun">Like the Sun</button><button data-k="n20">20 Suns</button><button data-k="h25">25 Suns</button></div>
+<h2>What is simplified here</h2><ul><li>The scenes are not to scale with each other. Only the Earth's orbit ring is, against the giant star.</li><li>The core layers are drawn far bigger than they are. In a real giant they would be a dot.</li><li>The line between a neutron star and a black hole is not sharp. It lies somewhere around 20 to 25 Suns and depends on how much gas the star loses.</li><li>These stars live alone. Many real ones have a partner that changes their fate.</li><li>Times come from computer models. Different models give somewhat different numbers.</li></ul>
+<h2>Sources</h2><ul><li><a href="https://arxiv.org/abs/astro-ph/0211062" target="_blank" rel="noopener">Massive star evolution through the ages: times for 20 Suns</a></li><li><a href="https://arxiv.org/abs/1806.11179" target="_blank" rel="noopener">Astrophysical nuclear reactions: times for 25 Suns</a></li><li><a href="https://arxiv.org/abs/1107.2234" target="_blank" rel="noopener">Nuclear astrophysics: silicon lasts about a day</a></li><li><a href="https://arxiv.org/abs/astro-ph/0212469" target="_blank" rel="noopener">Heger and others: how massive single stars end their life</a></li><li><a href="https://imagine.gsfc.nasa.gov/science/objects/stars1.html" target="_blank" rel="noopener">NASA: stars and the life of the Sun</a></li></ul></div></section>
+</main>
+<dl id="hud"><div><dt>Now burning</dt><dd id="burn"></dd></div><div><dt>Surface</dt><dd id="temp"></dd></div><div><dt>Width</dt><dd id="wide"></dd></div><div><dt>This stage lasts</dt><dd id="lasts"></dd></div><div><dt>If its life were one year</dt><dd id="cal"></dd></div></dl>
+<script>
+"use strict";
+// ข้อมูลดาว 3 แบบ (ปี) — ที่มา: Woosley & Heger 2002 (20 เท่า), Phillips 2010 (25 เท่า), NASA (ดวงอาทิตย์)
+const YEAR_S = 31557600;
+const STARS = {
+  sun: { kind: 0, label: "Like the Sun", mass: "1 Sun", h: 1e10, he: 1e9, late: [], hot: [1, .85, .60], cool: [1, .50, .20], r2: .13, wide: ["", "Light-years", "A few Suns", "1 Sun", "about 200 Suns", "about 200 Suns", "Light-years of gas", "1 Earth"], temp: ["", "10 K", "4,000 K", "5,800 K", "3,000 K", "3,000 K", "Rising", "100,000 K, then cooling"] },
+  n20: { kind: 1, label: "20 Suns", mass: "20 Suns", h: 8.1e6, he: 1.2e6, late: [["Carbon", 980], ["Neon", .6], ["Oxygen", 1.3], ["Silicon", .031]], hot: [.68, .80, 1.05], cool: [1, .43, .17], r2: .19, wide: ["", "Light-years", "Tens of Suns", "about 9 Suns", "about 900 Suns", "about 900 Suns", "Growing", "20 km"], temp: ["", "10 K", "Rising", "33,000 K", "3,600 K", "3,600 K", "Billions of K inside", "About a million K"] },
+  h25: { kind: 2, label: "25 Suns", mass: "25 Suns", h: 7e6, he: 5e5, late: [["Carbon", 600], ["Neon", 1], ["Oxygen", .5], ["Silicon", 1 / 365]], hot: [.64, .78, 1.08], cool: [1, .41, .16], r2: .21, wide: ["", "Light-years", "Tens of Suns", "about 10 Suns", "about 1,000 Suns", "about 1,000 Suns", "Growing", "Tens of km"], temp: ["", "10 K", "Rising", "36,000 K", "3,600 K", "3,600 K", "Billions of K inside", "No surface"] },
+};
+const life = (k) => k.h + k.he + k.late.reduce((s, [, y]) => s + y, 0);
+const tidy = (v) => v >= 10 ? Math.round(v).toString() : v.toFixed(1).replace(/\.0$/, "");
+function years(y) {
+  if (y >= 1e9) return tidy(y / 1e9) + " billion years";
+  if (y >= 1e6) return tidy(y / 1e6) + " million years";
+  if (y >= 2) return Math.round(y).toLocaleString("en-US") + " years";
+  if (y >= .1) return Math.round(y * 12) + " months";
+  const d = y * 365.25; return d < 1.5 ? "about 1 day" : Math.round(d) + " days";
+}
+// ถ้าทั้งชีวิตดาวยาวเท่า 1 ปี: ส่วนที่เหลือก่อนตาย
+const DAYS = [31,28,31,30,31,30,31,31,30,31,30,31], MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function dateAt(f) { let d = Math.min(364, Math.floor(f * 365)), m = 0; while (d >= DAYS[m]) d -= DAYS[m++]; return `${d + 1} ${MON[m]}`; }
+function lastBit(y, all) { const s = y / all * YEAR_S; return s >= 5400 ? tidy(s / 3600) + " hours" : s >= 90 ? tidy(s / 60) + " minutes" : s >= 1 ? tidy(s) + " seconds" : s >= .06 ? tidy(s) + " seconds" : tidy(s * 1000) + " milliseconds"; }
+function facts(k) {
+  const all = life(k), lateY = k.late.reduce((s, [, y]) => s + y, 0);
+  const birth = k.kind ? "about 100,000 years" : "about 50 million years";
+  return [
+    ["Nothing yet", "Millions of years", "Not born yet"],
+    ["Nothing yet", birth, "The first moments"],
+    ["Hydrogen", years(k.h), `1 Jan to ${dateAt(k.h / all)}`],
+    [k.kind ? "Helium" : "A hydrogen shell, then helium", years(k.he), `${dateAt(k.h / all)} to 31 Dec`],
+    k.kind ? ["Carbon, then faster and faster", years(lateY), `The last ${lastBit(lateY, all)}`] : ["Nothing more", "The end is near", "31 Dec"],
+    k.kind ? ["Nothing. Iron gives no energy", "Under a second", "Midnight"] : ["Nothing", "Some 10,000 years", "Midnight"],
+    ["Nothing", "Almost forever", "After the year"],
+  ];
+}
+
+const FRAG = `#version 300 es
+precision highp float;
+uniform vec2 uRes, uShift; uniform float uTime, uS, uRad, uFlash; uniform vec3 uCol; uniform int uKind; // 0 = ดวงอาทิตย์, 1 = ดาวนิวตรอน, 2 = หลุมดำ
+out vec4 o;
+float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y);}
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n2(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float f2(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n2(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
+float f3(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*n3(p);p=p*2.03+1.7;a*=.5;}return s;}
+float ridge(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){float n=1.-abs(2.*n3(p)-1.);s+=a*n*n*n;p=p*2.1+2.3;a*=.55;}return s;}
+float sat(float x){return clamp(x,0.,1.);}
+vec3 bg(vec2 uv,float px){
+ vec3 c=vec3(0.);
+ for(int l=0;l<3;l++){float sc=9.+float(l)*9.;vec2 q=uv*sc+float(l)*7.7,id=floor(q);float k=h2(id+float(l)*31.);
+  if(k>.55){vec2 s=.25+.5*vec2(h2(id+1.7),h2(id+4.3));vec2 d=(fract(q)-s)/sc;float w=max(.0011,px*.75);
+   c+=exp(-dot(d,d)/(w*w))*pow((k-.55)/.45,3.)*mix(vec3(1.,.8,.6),vec3(.75,.84,1.),h2(id+9.))*(1.2-float(l)*.25);}}
+ return c;
+}
+// เมฆก๊าซ: ความหนาแน่น + แสงจากดาวที่กำลังเกิดข้างใน
+vec3 cloud(vec2 uv,float zoom,float lit,out float dens){
+ vec2 q=uv*zoom+vec2(3.7,1.9); float t=uTime*.006;
+ vec2 w=vec2(f2(q*1.1+t),f2(q*1.1+vec2(5.2,1.3)-t));
+ float a=f2(q*1.3+2.1*w), b=f2(q*2.6+w*1.4+7.);
+ dens=smoothstep(.34,.78,a+.18*b);
+ float dust=smoothstep(.42,.72,f2(q*1.7+w*2.4+13.));
+ float near=exp(-dot(uv,uv)*2.6);
+ vec3 c=mix(vec3(.055,.030,.034),vec3(.50,.19,.13),smoothstep(.2,.95,dens));
+ c=mix(c,vec3(.92,.56,.32),pow(dens*b*1.5,2.2)*.8);
+ c+=vec3(.05,.09,.15)*(1.-dens)*smoothstep(.35,.7,b)*.7;
+ c*=.10+1.25*near*lit+.42*dens*dens; c*=1.-.93*dust; c=mix(vec3(dot(c,vec3(.33))),c,1.35);
+ return c;
+}
+vec3 surface(vec2 p,float R,float big){ // p = ตำแหน่งบนดาว, big = 0 ดาวปกติ .. 1 ดาวยักษ์
+ float r2=dot(p,p)/(R*R); float z=sqrt(max(0.,1.-r2)); vec3 n=vec3(p/R,z);
+ float a=uTime*mix(.05,.012,big); n.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*n.xz;
+ float g=f3(n*mix(9.,2.6,big)+uTime*.03), g2=f3(n*mix(22.,7.,big)-uTime*.02);
+ float sp=smoothstep(.36,.62,g); float v=mix(.62+.62*g*g2*2.+.12*sp,.34+.62*smoothstep(.22,.78,.62*g+.38*g2)+.42*pow(g2,2.)*g,big);
+ float limb=mix(.42,.16,big)+(1.-mix(.42,.16,big))*pow(z,.62);
+ vec3 c=uCol*v*limb; c=mix(c,c*mix(vec3(.92,.42,.28),vec3(1.18,1.05,1.0),smoothstep(.35,1.05,v)),big); return c*mix(1.5,1.45,big);
+}
+vec3 onion(float x,float ang,vec2 p){
+ float wob=.012*(f2(vec2(cos(ang),sin(ang))*2.6+x*5.+uTime*.02)-.5);x+=wob*2.;
+ vec3 c; float e=1.;
+ if(uKind==0){ c=x<.26?vec3(.80,.88,1.)*1.25:x<.33?vec3(1.,.80,.50):x<.52?vec3(.86,.46,.20)*.85:vec3(.52,.17,.08)*.8;
+  e=min(abs(x-.26),min(abs(x-.33),abs(x-.52)));
+ } else { c=x<.13?vec3(.90,.95,1.)*1.45:x<.23?vec3(1.,.93,.76)*1.15:x<.35?vec3(1.,.79,.46):x<.45?vec3(.98,.62,.30)*.9:x<.57?vec3(.86,.44,.20)*.82:x<.75?vec3(.66,.27,.13)*.75:vec3(.42,.12,.07)*.72;
+  e=min(min(min(abs(x-.13),abs(x-.23)),min(abs(x-.35),abs(x-.45))),min(abs(x-.57),abs(x-.75)));}
+ c*=.78+.5*f2(p*16.+uTime*.05); c*=.55+.45*smoothstep(.0,.012,e); return c;
+}
+void main(){
+ vec2 uv=(gl_FragCoord.xy-.5*uRes)/uRes.y-uShift; float px=1./uRes.y, r=length(uv), ang=atan(uv.y,uv.x);
+ float s=uS; vec3 col=vec3(0.);
+ // ดาวพื้นหลัง (หลุมดำดัดแสงรอบตัว)
+ float bh=uKind==2?smoothstep(5.2,5.8,s):0.; vec2 suv=uv;
+ if(bh>0.) suv=uv*(1.-bh*.0195/max(r*r,1e-4));
+ col+=bg(suv+uShift,px);
+ // 0-2: เมฆก่อเกิดดาว ค่อย ๆ ถูกเป่าหาย
+ float wc=1.-smoothstep(1.35,2.,s);
+ if(wc>.01){float d;vec3 c=cloud(uv,mix(1.35,.62,smoothstep(0.,1.,s)),.5+.9*smoothstep(.2,1.,s),d);
+  float hole=smoothstep(1.2,2.,s)*1.6; float keep=smoothstep(hole*.55,hole*.55+.35,r+1e-3); keep=mix(1.,keep,step(1.2,s));
+  col=mix(col*(1.-.85*d*wc),col*(1.-.6*d)+c*1.25,wc*keep);}
+ // 1: ดาวเกิดใหม่ + จานฝุ่น + ลำก๊าซ
+ float wp=smoothstep(.35,.95,s)*(1.-smoothstep(1.25,1.75,s));
+ if(wp>.01){float ca=cos(.42),sa=sin(.42);vec2 p=mat2(ca,-sa,sa,ca)*uv; float dr=length(vec2(p.x,p.y*4.6));
+  float sw=f2(vec2(dr*26.,3.+.6*sin(ang+6.*dr-uTime*.1))); float dk=smoothstep(.36,.10,dr)*smoothstep(.015,.05,dr);
+  vec3 dc=mix(vec3(.72,.30,.13),vec3(1.,.80,.55),exp(-dr*13.))*(.35+1.1*sw)*(.35+2.2*exp(-dr*9.));
+  float cone=abs(p.x)/(.012+.10*abs(p.y)); float kn=.35+1.2*f2(vec2(p.x*9.,abs(p.y)*9.-uTime*.25));
+  float jet=exp(-cone*cone*1.6)*exp(-abs(p.y)*4.2)*smoothstep(.01,.05,abs(p.y))*kn;
+  col+=wp*vec3(.55,.62,.78)*jet*.95; col=mix(col,dc,wp*dk*.92);
+  col+=wp*vec3(1.,.76,.48)*(.0012/(r*r+.0009)+.22*exp(-r*9.));}
+ // ตัวดาว
+ if(uRad>.0035){float big=smoothstep(2.2,2.9,s)*(1.-smoothstep(4.5,5.,s)); float R=uRad*(1.+big*.022*(f2(vec2(cos(ang),sin(ang))*1.6+4.+uTime*.02)-.5)*2.);
+  float cut=smoothstep(3.35,3.9,s)*(1.-smoothstep(4.42,4.6,s));
+  float m=smoothstep(R+px,R-px,r); vec3 c=vec3(0.);
+  if(m>0.){c=surface(uv,R,big); if(cut>0.){float x=r/R; c=mix(c,onion(x,ang,uv),cut*smoothstep(.985,.955,x));}}
+  float d=max(0.,r-R); vec3 halo=uCol*(.42*exp(-d/(.012+.10*uRad))*(.6+.8*f2(vec2(cos(ang),sin(ang))*(5.-d*4.)+uTime*.03))+.075*exp(-d*5.5));
+  float show=smoothstep(1.2,1.8,s); col=mix(col+halo*show*(1.-.35*cut),c,m*show);}
+ // 5-6: เปลือกก๊าซที่ระเบิดออก / ที่ดาวค่อย ๆ ปล่อย
+ float st=uKind==0?4.5:4.72; float ex=sat((s-st)/(6.-st));
+ if(ex>0.){float R=(uKind==0?.62:.95)*pow(ex,.62)+.02; vec2 p=uv/R; float q=dot(p,p); float fade=(1.-.42*ex)*smoothstep(0.,.05,ex);
+  if(q<1.){float z=sqrt(1.-q); vec3 a=vec3(p,z),b=vec3(p,-z);
+   if(uKind==0){ vec2 e=mat2(.82,-.57,.57,.82)*p; e.x*=1.16; float th=atan(e.y,e.x); vec2 cs=vec2(cos(th),sin(th));
+     float rr=length(e)*(1.+.16*(f3(vec3(cs*1.6,2.))-.47)); float ray=ridge(vec3(cs*7.,rr*1.1)), knot=f3(vec3(cs*3.2,rr*4.)+3.), veil=f3(vec3(e*2.6,ex*2.));
+     float inner=smoothstep(.02,.40,rr)*smoothstep(.72,.46,rr), rim=exp(-pow((rr-.70)/.10,2.)), haze=smoothstep(1.,.62,rr)*smoothstep(.55,.75,rr);
+     col+=fade*(vec3(.13,.30,.33)*inner*(.35+1.1*veil)*(.7+.6*ray)+vec3(.62,.66,.42)*exp(-pow((rr-.56)/.09,2.))*.30*(.5+veil)
+       +vec3(.88,.33,.17)*rim*(.25+1.25*knot)*(.65+.9*ray)+vec3(.45,.13,.09)*haze*(.3+1.1*ray)*.7); }
+   }
+  if(uKind!=0){ vec3 hot=mix(vec3(1.,.90,.74),vec3(.95,.38,.15),smoothstep(.12,.6,ex)); float th=ang;
+   for(int k=0;k<4;k++){ float fk=float(k), Rk=1.-.19*fk; vec2 pd=p/Rk;
+    float lump=f3(vec3(cos(th),sin(th),fk*3.1)*1.7+fk)-.47, fing=ridge(vec3(cos(th),sin(th),fk)*4.5+2.*fk);
+    float edge=1.+.30*lump+.13*(fing-.35); float qq=dot(pd,pd)/(edge*edge); if(qq>=1.) continue;
+    float z=sqrt(1.-qq); vec3 n=vec3(pd/edge,z), w=n*1.9+fk*4.7; w+=1.1*vec3(f3(w+3.),f3(w+9.),f3(w+15.));
+    float fil=ridge(w*1.55), blob=smoothstep(.30,.72,f3(w*1.1+20.));
+    float lk=min(1./max(z,.30),2.6)*.36; vec3 tone=k==0?vec3(.92,.30,.16):k==1?hot:k==2?mix(hot,vec3(.62,.70,.62),.45*ex):vec3(.50,.62,.80);
+    col+=fade*tone*(pow(fil,1.5)*2.1*blob+.16*blob)*lk*mix(2.0,.95,ex)*(uKind==2?.55:1.); }
+   col+=fade*mix(vec3(1.,.86,.66),vec3(.26,.34,.48),ex)*exp(-q*3.2)*(.25+.55*(1.-ex))*(uKind==1?1.:.45);
+  }
+ }
+ // 6: สิ่งที่เหลือ
+ float wr=smoothstep(uKind==0?4.9:5.15,5.7,s);
+ if(wr>0.){
+  if(uKind==0) col+=wr*vec3(.80,.89,1.)*(.00016/(r*r+.00003)+.05*exp(-r*30.));
+  if(uKind==1){ float a=uTime*.55; vec2 d=normalize(vec2(cos(a),.42*sin(a)+.35)); float al=dot(uv,d),pr=abs(uv.x*d.y-uv.y*d.x);
+   float beam=exp(-pow(pr/(.004+.055*abs(al)),2.))*exp(-abs(al)*3.4); col+=wr*vec3(.62,.76,1.)*beam*.75; col+=wr*vec3(.84,.91,1.)*(.00012/(r*r+.00002)+.10*exp(-r*22.)); }
+  if(uKind==2){ float R=.088; col*=1.-bh*smoothstep(R+px*1.5,R-px*1.5,r); col+=bh*vec3(1.,.80,.56)*(exp(-pow((r-R*1.03)/.0022,2.))*.85+.10*exp(-abs(r-R*1.1)*42.)*step(R,r)); }
+ }
+ col=mix(col,vec3(1.35,1.25,1.1),uFlash);
+ col=1.-exp(-col*1.35); o=vec4(pow(col,vec3(.4545))+(h2(gl_FragCoord.xy)-.5)/255.,1.);
+}`;
+const TEXT = {
+  sun: { t2:"Ten billion quiet years", p2:"The core gets hot enough to fuse hydrogen into helium. The push of that heat holds gravity back, and the star settles.", q2:"This is where our Sun is today, about halfway through.",
+    t3:"It swells", p3:"The hydrogen in the core runs out. The core shrinks and heats up, and the outside swells and cools to red.", q3:"The Sun will grow until it nearly fills the Earth's orbit.",
+    t4:"The core goes quiet", p4:"Helium turned into carbon and oxygen. A star this light can never squeeze them hard enough to burn them.", q4:"With no fuel left, the core only cools from now on.",
+    t5:"It lets go", p5:"No explosion. The giant gently pushes its outer layers into space, and the hot core lights them up.", q5:"Astronomers call this a planetary nebula. It has nothing to do with planets.",
+    t6:"A white dwarf", p6:"What stays is a hot ember the size of the Earth, with about half the mass of the Sun.", q6:"A teaspoon of it would weigh tonnes. It cools for longer than the universe has existed.", next:"See the Sun on the map", href:"https://astronomy-web.boatkonlor445.workers.dev/map/#/map/sun" },
+  n20: { t2:"Bright, blue and in a hurry", p2:"Twenty times the fuel, but it is gone more than a thousand times sooner. The Sun lasts ten billion years. This star gets eight million.", q2:"That is still about nine tenths of its life.",
+    t3:"A red supergiant", p3:"The hydrogen in the core runs out. The core shrinks and heats up, and the outside swells and cools to red.", q3:"Put it where the Sun is, and the Earth would be deep inside it.",
+    t4:"An onion of fire", p4:"Each ash becomes the next fuel, and each fuel runs out sooner:", q4:"The last one makes iron. Fusing iron gives no energy, so nothing holds the core up any more.",
+    t5:"Supernova", p5:"The iron core, smaller than the Earth, falls in on itself in less than a second. The rest of the star is blown apart.", q5:"For weeks this one star can shine as bright as a whole galaxy.",
+    t6:"A neutron star", p6:"The core survives as a ball about 20 km wide that weighs more than the Sun. A teaspoon of it would weigh billions of tonnes.", q6:"It spins and sweeps beams across space. If one passes over us, we see a pulsar.", next:"See the Crab Nebula on the map", href:"https://astronomy-web.boatkonlor445.workers.dev/map/#/map/crab-nebula" },
+  h25: { t2:"Bright, blue and in a hurry", p2:"Twenty-five times the fuel, but it is gone more than a thousand times sooner. The Sun lasts ten billion years. This star gets seven million.", q2:"That is still about nine tenths of its life.",
+    t3:"A red supergiant", p3:"The hydrogen in the core runs out. The core shrinks and heats up, and the outside swells and cools to red.", q3:"Put it where the Sun is, and the Earth would be deep inside it.",
+    t4:"An onion of fire", p4:"Each ash becomes the next fuel, and each fuel runs out sooner:", q4:"The last one makes iron. Fusing iron gives no energy, so nothing holds the core up any more.",
+    t5:"Supernova", p5:"The iron core falls in on itself in less than a second, and the outside is blown apart. But this time the blast is not strong enough to clear everything.", q5:"Part of the star falls back onto the core.",
+    t6:"A black hole", p6:"The core gets too heavy for anything to hold it up. It shrinks past its own horizon, and even its light stays inside.", q6:"Only the bent light of the stars behind it shows where it is.", next:"Now fall into one", href:"https://claude.ai/artifact/V8ia9BXxDU4hsp29VfJPVr" },
+};
+const LAYERS = { 0: [["Hydrogen",.78],["Helium",.42],["Carbon and oxygen",.12]], 1: [["Hydrogen",.88],["Helium",.66],["Carbon",.51],["Neon",.40],["Oxygen",.29],["Silicon",.18],["Iron",.05]] };
+const $ = (id) => document.getElementById(id), cv = $("sky"), clamp = (x) => Math.min(1, Math.max(0, x)), sm = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const gl = cv.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
+let U = null, scale = Math.min(devicePixelRatio || 1, 1);
+function setup() {
+  const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, "#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}")); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(p); gl.useProgram(p);
+  U = {}; for (const k of ["uRes","uShift","uTime","uS","uRad","uFlash","uCol","uKind"]) U[k] = gl.getUniformLocation(p, k);
+}
+let id = "h25", s = 0, to = 0, veil = 0, dirty = true, then = 0, frames = 0, slow = 0, shown = -1;
+const stops = [...document.querySelectorAll(".stop")];
+// ขนาดดาวบนจอ (เทียบความสูงจอ) ตามช่วงชีวิต
+function radius(k, x) {
+  const big = .37, end = k.kind === 0 ? .010 : 0;
+  if (x < 2) return .05 + (k.r2 - .05) * sm(1.2, 2, x);
+  if (x < 3) return k.r2 + (big - k.r2) * sm(2.15, 2.95, x);
+  if (k.kind === 0) return x < 4.45 ? big : big + (end - big) * sm(4.45, 5.05, x);
+  return x < 4.5 ? big : x < 4.72 ? big * (1 - .16 * sm(4.5, 4.72, x)) : big * .84 * (1 - sm(4.72, 4.80, x));
+}
+function pick(k) {
+  id = k; const t = TEXT[k], d = STARS[k];
+  for (const n of document.querySelectorAll("[data-v]")) n.textContent = t[n.dataset.v];
+  for (const b of document.querySelectorAll("[data-k]")) b.setAttribute("aria-pressed", b.dataset.k === k);
+  $("next").textContent = t.next; $("next").href = t.href;
+  const all = life(d);
+  $("fuel").innerHTML = d.late.length ? "<table><tr><th>Fuel</th><th>Lasts</th><th>In a one-year life</th></tr>" + d.late.map(([n, y]) => `<tr><td>${n}</td><td>${years(y)}</td><td>${lastBit(y, all)}</td></tr>`).join("") + "</table>" : "";
+  $("labs").innerHTML = LAYERS[d.kind ? 1 : 0].map(([n]) => `<div class="lab">${n}</div>`).join("");
+  shown = -1; dirty = true;
+}
+function onScroll() {
+  const mids = stops.map((e) => { const b = e.getBoundingClientRect(); return b.top + scrollY + b.height / 2; }); mids[0] = innerHeight / 2;
+  const mid = scrollY + innerHeight / 2; let i = 0; while (i < mids.length - 2 && mid > mids[i + 1]) i++;
+  let f = clamp((clamp((mid - mids[i]) / (mids[i + 1] - mids[i])) - .12) / .76); f = f * f * (3 - 2 * f);
+  to = i + f; veil = clamp((mid - mids.at(-1) - innerHeight * .3) / (innerHeight * .55)); dirty = true;
+}
+function hud(k) {
+  const i = Math.min(6, Math.round(s)); if (i !== shown) { shown = i; const [burn, lasts, cal] = facts(k)[i]; $("burn").textContent = burn; $("lasts").textContent = lasts; $("cal").textContent = cal; $("temp").textContent = k.temp[i + 1]; $("wide").textContent = k.wide[i + 1]; }
+  $("veil").style.opacity = veil; $("hud").hidden = veil > .98;
+}
+function overlay(k, W, H, sh, R) {
+  const cx = W / 2 + sh[0] * H, cy = H / 2 - sh[1] * H, a = sm(2.7, 2.95, s) * (1 - sm(3.15, 3.4, s)), wideSuns = k.kind === 0 ? 200 : k.kind === 1 ? 900 : 1000, or = 215 / (wideSuns) * R * H; // วงโคจรโลก = 215 เท่ารัศมีดวงอาทิตย์
+  Object.assign($("orbit").style, { left: cx + "px", top: cy + "px", width: 2 * or + "px", height: 2 * or + "px", opacity: a });
+  const b = sm(3.7, 3.95, s) * (1 - sm(4.12, 4.35, s)); $("labs").style.opacity = $("lines").style.opacity = b; if (!b) return;
+  // เส้นชี้จากป้ายไปถึงชั้นของตัวเองจริง ๆ
+  const L = LAYERS[k.kind ? 1 : 0], Rp = R * H, n = L.length, ex = Rp * (W < 760 ? .70 : 1.14); let svg = "";
+  [...$("labs").children].forEach((e, j) => { const y = (j / (n - 1) * 1.34 - .74) * Rp, a = Math.atan2(y, ex) * 1.25, px = cx + L[j][1] * Rp * Math.cos(a), py = cy + L[j][1] * Rp * Math.sin(a);
+    e.style.left = Math.min(cx + ex, W - e.offsetWidth - 6) + "px"; e.style.top = cy + y + "px"; svg += `<line x1="${px}" y1="${py}" x2="${Math.min(cx + ex, W - e.offsetWidth - 6)}" y2="${cy + y}"/><circle cx="${px}" cy="${py}" r="3"/>`; });
+  $("lines").innerHTML = svg;
+}
+function draw(now) {
+  const k = STARS[id], W = cv.clientWidth, H = cv.clientHeight, w = Math.round(W * scale), h = Math.round(H * scale);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
+  const wide = W / H > 1.15, fit = wide ? 1 : Math.min(1, W / H * 1.25), sh = wide ? [.27, 0] : [0, .2], R = radius(k, s) * (s > 2.3 ? 1 - (1 - fit) * sm(2.3, 3, s) : 1);
+  const c = sm(2.1, 2.9, s) * (k.kind ? 1 : 1 - sm(4.5, 5, s)), col = k.hot.map((v, i) => v + (k.cool[i] - v) * c), wd = k.kind ? 0 : sm(4.6, 5.1, s);
+  gl.uniform2f(U.uRes, w, h); gl.uniform2f(U.uShift, sh[0], sh[1]); gl.uniform1f(U.uTime, reduced ? 30 : 30 + now / 1000); gl.uniform1f(U.uS, s); gl.uniform1f(U.uRad, s > 5.05 ? 0 : R);
+  gl.uniform1f(U.uFlash, k.kind && !reduced ? .8 * Math.exp(-(((s - 4.77) / .055) ** 2)) : 0); gl.uniform3f(U.uCol, col[0] * (1 - wd) + .8 * wd, col[1] * (1 - wd) + .9 * wd, col[2] * (1 - wd) + 1.1 * wd); gl.uniform1i(U.uKind, k.kind);
+  gl.drawArrays(gl.TRIANGLES, 0, 3); overlay(k, W, H, sh, R);
+}
+function loop(now) {
+  requestAnimationFrame(loop); if (document.hidden || (veil >= 1 && !dirty)) return;
+  if (!dirty && s === to && (reduced || now - then < 32)) return;
+  const dt = now - then; then = now; s = reduced || Math.abs(to - s) < .001 ? to : s + (to - s) * .13; dirty = false;
+  hud(STARS[id]); if (!U || veil >= 1) return; draw(now);
+  if (dt < 500) { slow += dt > 55; if (++frames === 40) { if (slow > 20 && scale > .45) scale *= .75; frames = slow = 0; } }
+}
+try { if (gl) setup(); } catch (e) { console.error(e); U = null; }
+cv.addEventListener("webglcontextlost", (e) => { e.preventDefault(); U = null; }); cv.addEventListener("webglcontextrestored", () => { setup(); dirty = true; });
+for (const b of document.querySelectorAll("[data-k]")) b.addEventListener("click", () => pick(b.dataset.k));
+$("again").addEventListener("click", () => scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" }));
+addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
+pick("h25"); onScroll(); s = to; requestAnimationFrame(loop);
+window.__star = { get s() { return s; }, get ok() { return !!U; }, set(v) { s = to = v; dirty = true; } };
+</script></body></html>

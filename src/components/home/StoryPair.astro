@@ -1,0 +1,52 @@
+---
+// บทความแบบเลื่อนสองเรื่องบนหน้าแรก: ดาวตาย → ตกลงไปในหลุมดำ
+import { FRAMES, FRAME_H, FRAME_W } from "./scrub.js";
+const cards = [
+  { id: "star", href: "/explore/the-life-of-a-star/", title: "The life of a star", text: "From a cloud of gas to what is left behind. Pick how heavy the star is and the ending changes." },
+  { id: "fall", href: "/explore/falling-into-a-black-hole/", title: "Falling into a black hole", text: "Past the disc, across the horizon, down to the last tenth of a second. Seen by the person who falls." },
+];
+---
+<div class="pair">
+  {cards.map((c) => (
+    <a class="story-card" href={c.href} data-story={c.id}>
+      <div class="pic" aria-hidden="true">
+        <img src={`/media/${c.id}-frames.webp`} width={FRAME_W} height={FRAME_H * FRAMES} alt="" loading="lazy" decoding="async" />
+        <canvas width={FRAME_W} height={FRAME_H}></canvas>
+        <span class="now"></span>
+      </div>
+      <span class="bar" aria-hidden="true"><i></i></span>
+      <h3>{c.title}</h3>
+      <p>{c.text}</p>
+    </a>
+  ))}
+</div>
+
+<script>
+  import { startScrub } from "./scrub.js";
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const card of document.querySelectorAll(".story-card")) startScrub(card, { calm });
+</script>
+
+<style>
+  .pair { display: flex; gap: 1.5rem; }
+  .story-card { flex: 1 1 0; min-width: 0; color: var(--ink); text-decoration: none; transition: flex-grow .7s var(--ease-expo); }
+  .pic { position: relative; height: clamp(260px, 34vw, 430px); overflow: hidden; border-radius: var(--r-control); background: var(--plate); }
+  /* ไม่มี JavaScript: เห็นเฟรมแรกของแผ่นภาพ */
+  .pic img { width: 100%; height: auto; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+  canvas:global(.on) { opacity: 1; }
+  .now { position: absolute; left: 0; bottom: 0; padding: .35rem .8rem; background: var(--void); font-size: .9375rem; }
+  .now:empty { display: none; }
+  .bar { display: block; height: 2px; background: var(--edge); }
+  .bar i { display: block; height: 100%; background: var(--disc); transform: scaleX(0); transform-origin: left; }
+  h3 { margin: 1.1rem 0 .4rem; transition: color var(--t-feedback) var(--ease-out); }
+  p { margin: 0; max-width: 44ch; color: var(--dust); }
+  .story-card:hover h3 { color: var(--disc); }
+  @media (hover: hover) and (min-width: 761px) {
+    .story-card:hover, .story-card:focus-visible { flex-grow: 1.45; }
+  }
+  @media (max-width: 760px) {
+    .pair { flex-direction: column; gap: 2.5rem; }
+    .pic { height: 56vw; }
+  }
+</style>

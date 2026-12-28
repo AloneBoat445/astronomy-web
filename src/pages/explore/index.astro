@@ -3,6 +3,7 @@ import Base from "../../layouts/Base.astro";
 import TopicCard from "../../components/TopicCard.astro";
 import { getCollection } from "astro:content";
 import { categories } from "../../lib/schemas.js";
+import { stories } from "../../lib/stories.js";
 import LiveData from "../../components/LiveData.astro";
 
 // เรียงตามหมวด แล้วตามลำดับ order
@@ -15,6 +16,7 @@ const topics = (await getCollection("topics")).sort((a, b) => rank(a) - rank(b))
     <p class="muted intro">From our cosmic address to shortcuts through space-time. Pick a topic.</p>
     <p><a class="ln" href="/scale/">Zoom out: the scale of the universe</a></p>
     <div class="grid list">
+      {stories.map((s) => <TopicCard {...s} />)}
       {topics.map((t) => (
         <TopicCard href={`/explore/${t.id}/`} cover={t.data.cover} tag={t.data.category} title={t.data.title} summary={t.data.summary} />
       ))}

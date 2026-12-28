@@ -1,8 +1,8 @@
-// ส่วนควบคุมเกม: รับแป้นพิมพ์, เดินเวลา, สั่งวาด (render.js), จัดการ leaderboard
+// ส่วนควบคุมเกม: รับแป้นพิมพ์, เดินเวลา, สั่งวาด (render.js), ตารางคะแนน (../board.js)
 import { createState, step, typeChar, cancelTarget } from "./logic.js";
 import { isInteractive, newChars } from "./view.js";
 import { createRenderer, createFx, updateFx, explode, fireBeam } from "./render.js";
-import { getTop, submitScore } from "../../lib/scores.js";
+import { createBoard } from "../board.js";
 
 const GAME = "meteor";
 
@@ -17,9 +17,7 @@ export function startMeteorGame(root) {
     start: root.querySelector(".ov-start"),
     over: root.querySelector(".ov-over"),
     final: root.querySelector("[data-final]"),
-    form: root.querySelector(".save-form"),
     name: root.querySelector(".save-form input"),
-    board: root.querySelectorAll("[data-board]"),
     hint: root.querySelector(".hint"),
     stage: root.querySelector(".stage"),
   };
@@ -31,6 +29,7 @@ export function startMeteorGame(root) {
   let clock = 0;          // เวลาเกม (วินาที) ใช้กับอนิเมชัน
   let fx = createFx();    // อนุภาคและเอฟเฟกต์ทั้งหมด
   let muzzle = { x: 0, y: 0 }; // จุดยิงเลเซอร์บนดาวเคราะห์
+  const board = createBoard(root, GAME);
 
   function draw() {
     muzzle = gfx.draw(state, fx, clock) || muzzle;
@@ -39,25 +38,6 @@ export function startMeteorGame(root) {
   function resize() {
     gfx.resize();
     draw();
-  }
-
-  // แสดงตาราง Top 10 (ใช้ textContent กันโค้ดแปลกในชื่อ)
-  function renderBoard() {
-    const top = getTop(GAME);
-    ui.board.forEach((ol) => {
-      ol.replaceChildren();
-      if (!top.length) {
-        const li = document.createElement("li");
-        li.className = "empty"; li.textContent = "No scores yet. Be the first!";
-        ol.append(li);
-      }
-      top.forEach((e) => {
-        const li = document.createElement("li");
-        const n = document.createElement("span"); n.textContent = e.name;
-        const s = document.createElement("b"); s.textContent = e.score;
-        li.append(n, s); ol.append(li);
-      });
-    });
   }
 
   function hud() {
@@ -89,6 +69,7 @@ export function startMeteorGame(root) {
 
   function play() {
     state = createState(); fx = createFx(); clock = 0;
+    board.begin();
     playing = true;
     ui.start.hidden = true; ui.over.hidden = true;
     input.value = ""; input.focus({ preventScroll: true });
@@ -99,10 +80,8 @@ export function startMeteorGame(root) {
   function gameOver() {
     playing = false;
     ui.final.textContent = state.score;
-    ui.form.hidden = state.score <= 0;
     ui.over.hidden = false;
-    renderBoard();
-    if (!ui.form.hidden) ui.name.focus({ preventScroll: true });
+    if (board.end(state.score)) ui.name.focus({ preventScroll: true });
   }
 
   function handleText(text) {
@@ -155,12 +134,6 @@ export function startMeteorGame(root) {
   addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !playing && !ui.start.hidden && !isInteractive(e.target)) { e.preventDefault(); play(); }
   });
-  ui.form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    submitScore(GAME, ui.name.value, state.score);
-    ui.form.hidden = true;
-    renderBoard();
-  });
   document.addEventListener("visibilitychange", () => {
     if (!playing) return;
     if (document.hidden) cancelAnimationFrame(raf);
@@ -168,5 +141,5 @@ export function startMeteorGame(root) {
   });
   addEventListener("resize", resize);
 
-  resize(); hud(); renderBoard();
+  resize(); hud();
 }

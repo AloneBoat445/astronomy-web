@@ -1,8 +1,8 @@
-// ระบบคะแนน Top 10 ต่อเกม (v1 เก็บใน localStorage)
-// เกมเรียกแค่ getTop / submitScore เท่านั้น -> อนาคตสลับเป็น backend ได้ที่ไฟล์นี้ไฟล์เดียว
+// คะแนน Top 10 ต่อเกมในเครื่องนี้ (localStorage) ใช้เสมอ แม้ตารางออนไลน์ปิดอยู่ (ดู online.js)
+import { cleanName } from "./names.js";
+export { cleanName };
 
 const MAX = 10;
-const NAME_LEN = 12;
 const key = (game) => `aw:scores:${game}`;
 
 // หา localStorage อย่างปลอดภัย (บางเบราว์เซอร์โยน error ในโหมดส่วนตัว)
@@ -12,17 +12,6 @@ function defaultStore() {
   } catch {
     return null;
   }
-}
-
-// ทำความสะอาดชื่อ: ลบแท็ก HTML, ลบ < >, ตัดเหลือ 12 ตัวอักษร
-export function cleanName(raw) {
-  const text = String(raw ?? "")
-    .replace(/<[^>]*>/g, "")
-    .replace(/[<>]/g, "")
-    .trim();
-  const chars = Array.from(text).slice(0, NAME_LEN); // นับ emoji เป็น 1 ตัว
-  const name = chars.join("").trim();
-  return name || "Anon";
 }
 
 const validScore = (s) => typeof s === "number" && Number.isFinite(s) && s >= 0;

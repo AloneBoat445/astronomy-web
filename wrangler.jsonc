@@ -1,0 +1,18 @@
+// การตั้งค่า Cloudflare Workers (ใช้ตอน npx wrangler deploy)
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "astronomy-web",
+  "compatibility_date": "2026-12-01",
+  "main": "worker/index.js",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // ลิงก์ที่ไม่มีจริง → แสดงหน้า 404.html
+    "not_found_handling": "404-page",
+    // ให้ worker รับเฉพาะ /api ไฟล์เว็บส่งตรงเหมือนเดิม
+    "run_worker_first": ["/api/*"]
+  },
+  // เปิดตารางคะแนนออนไลน์: 1) สร้างฐานข้อมูล D1 ชื่อ astronomy-scores ในหน้าเว็บ Cloudflare
+  // 2) ใส่รหัส (Database ID) แทน PASTE-ID-HERE  3) ลบเฉพาะ // หน้าบรรทัดข้างล่าง ไม่ต้องแก้อย่างอื่น
+  // "d1_databases": [{ "binding": "DB", "database_name": "astronomy-scores", "database_id": "PASTE-ID-HERE" }],
+}

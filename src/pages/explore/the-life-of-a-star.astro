@@ -1,0 +1,111 @@
+---
+// บทความแบบเลื่อน: ชีวิตของดาวฤกษ์ (ภาพและตัวเลขอยู่ใน src/story/star)
+import Base from "../../layouts/Base.astro";
+import "../../story/story.css";
+import { stories } from "../../lib/stories.js";
+import { STARS, fuels, readout } from "../../story/star/life.js";
+import { TEXT } from "../../story/star/text.js";
+const story = stories.find((s) => s.href.includes("the-life-of-a-star"));
+const t = TEXT.hole; // ค่าเริ่มต้น (อ่านได้แม้ไม่มี JavaScript)
+const first = readout(STARS.hole, 0);
+const rows = [["burn", "Now burning"], ["temp", "Surface"], ["wide", "Width"], ["lasts", "This stage lasts"], ["date", "If its life were one year"]];
+const kinds = Object.entries(STARS);
+const sources = [
+  ["Heger and Woosley: massive star evolution, times for 20 Suns", "https://arxiv.org/abs/astro-ph/0211062"],
+  ["Astrophysical nuclear reactions: times for 25 Suns", "https://arxiv.org/abs/1806.11179"],
+  ["Nuclear astrophysics: silicon lasts about a day", "https://arxiv.org/abs/1107.2234"],
+  ["Heger and others: how massive single stars end their life", "https://arxiv.org/abs/astro-ph/0212469"],
+  ["NASA: stars and the life of the Sun", "https://imagine.gsfc.nasa.gov/science/objects/stars1.html"],
+];
+---
+<Base title={story.title} description={story.summary} image="/share/star-life.jpg" type="article" sky={false}>
+  <article class="story">
+    <canvas data-el="canvas" aria-hidden="true"></canvas>
+    <div class="over" data-chrome aria-hidden="true">
+      <div class="orbit" data-el="orbit"><span>Earth's orbit, to scale</span></div>
+      <svg data-el="lines" width="100%" height="100%"></svg>
+      <div class="labels" data-el="labels"></div>
+    </div>
+    <div class="veil" data-el="veil"></div>
+
+    <section class="stop first" data-stop><div class="intro">
+      <h1>{story.title}</h1>
+      <p>It starts in the dark, in a cloud of cold gas light-years wide. How it ends depends mostly on one thing: how much gas it gathers.</p>
+      <div class="pick" role="group" aria-label="Mass of the star">
+        {kinds.map(([id, k]) => <button type="button" class="btn" data-pick={id} aria-pressed={String(id === "hole")}>{k.label}</button>)}
+      </div>
+      <p>Pick a star, then scroll through its life.</p>
+    </div></section>
+    <section class="stop" data-stop><div class="box">
+      <h2>Gravity wins</h2>
+      <p>A clump of the cloud falls in on itself. Squeezed gas heats up and glows, but nothing is burning yet.</p>
+      <p>Leftover gas flattens into a spinning disc, where planets may form. Some of it is thrown out in two jets.</p>
+    </div></section>
+    {[2, 3, 4, 5, 6].map((n) => (
+      <section class="stop" data-stop><div class="box">
+        <h2 data-v={`t${n}`}>{t[`t${n}`]}</h2>
+        <p data-v={`p${n}`}>{t[`p${n}`]}</p>
+        {n === 4 && (
+          <table data-el="fuels">
+            <thead><tr><th>Fuel</th><th>Lasts</th><th>In a one-year life</th></tr></thead>
+            <tbody>{fuels(STARS.hole).map((r) => <tr>{r.map((c) => <td>{c}</td>)}</tr>)}</tbody>
+          </table>
+        )}
+        <p data-v={`q${n}`}>{t[`q${n}`]}</p>
+      </div></section>
+    ))}
+
+    <section class="end"><div class="wrap prose">
+      <h2>You are made of this</h2>
+      <p>The oxygen you breathe and the iron in your blood were made by stars that died before the Sun was born. Their gas drifted into new clouds, and the story started again.</p>
+      <div class="pick">
+        <a class="btn" data-el="next" data-v="next" href={t.href}>{t.next}</a>
+        <button type="button" class="btn ghost" data-el="again">Live again</button>
+      </div>
+      <p>Try another star, then live again:</p>
+      <div class="pick" role="group" aria-label="Mass of the star">
+        {kinds.map(([id, k]) => <button type="button" class="btn" data-pick={id} aria-pressed={String(id === "hole")}>{k.label}</button>)}
+      </div>
+      <h2>What is simplified here</h2>
+      <ul>
+        <li>The scenes are not to scale with each other. Only the Earth's orbit ring is, against the giant star.</li>
+        <li>The core layers are drawn far bigger than they are. In a real giant they would be a dot.</li>
+        <li>The line between a neutron star and a black hole is not sharp. It lies somewhere around 20 to 25 Suns and depends on how much gas the star loses.</li>
+        <li>These stars live alone. Many real ones have a partner that changes their fate.</li>
+        <li>Times come from computer models. Different models give somewhat different numbers.</li>
+      </ul>
+      <h2>Sources</h2>
+      <ul>{sources.map(([label, url]) => <li><a href={url} rel="noopener">{label}</a></li>)}</ul>
+    </div></section>
+
+    <dl class="hud" data-chrome>
+      {rows.map(([k, label]) => <div><dt>{label}</dt><dd data-el={k}>{first[k]}</dd></div>)}
+    </dl>
+  </article>
+</Base>
+
+<script>
+  import { initStar } from "../../story/star/app.js";
+  const root = document.querySelector(".story");
+  if (root) initStar(root);
+</script>
+
+<style>
+  .story.no-view { background: url("/media/star-life.jpg") center / cover fixed no-repeat; }
+  .hud { width: 22.5rem; max-width: calc(100vw - 1rem); }
+  .over { position: fixed; z-index: -1; left: 0; right: 0; top: var(--nav); height: calc(100vh - var(--nav)); height: calc(100lvh - var(--nav)); pointer-events: none; font-size: .875rem; }
+  .orbit { position: absolute; translate: -50% -50%; border: 2px solid var(--void); outline: 1.5px solid var(--ink); border-radius: 50%; opacity: 0; }
+  .orbit span { position: absolute; left: 50%; top: -1.8em; translate: -50% 0; padding: 0 .4em; background: var(--void); white-space: nowrap; }
+  svg { position: absolute; inset: 0; stroke: var(--void); stroke-width: 1.5; fill: var(--void); opacity: 0; }
+  .labels { opacity: 0; }
+  .labels :global(div) { position: absolute; translate: 0 -50%; padding: 0 .45em; background: var(--void); white-space: nowrap; }
+  table { width: 100%; margin: .6rem 0; border-collapse: collapse; font-size: .9375rem; }
+  th, table :global(td) { padding: .25rem .5rem .25rem 0; border-bottom: 1px solid var(--edge); font-weight: 400; text-align: left; }
+  th { color: var(--dust); }
+  table :global(td:last-child) { color: var(--disc); }
+  @media (max-width: 760px) {
+    .hud { top: 72px; width: auto; }
+    .hud div:nth-child(2), .hud div:nth-child(3) { display: none; }
+    .over { font-size: .75rem; }
+  }
+</style>

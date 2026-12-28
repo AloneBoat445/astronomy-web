@@ -42,6 +42,8 @@ released the first image of a black hole's shadow, in the galaxy M87. In 2022 it
 **Sagittarius A\***, the black hole at the centre of our own Milky Way, about four million times the
 mass of the Sun.
 
+**[Fall into one yourself](/explore/falling-into-a-black-hole/)**: a scroll story drawn from the falling person's view.
+
 ## Strange facts
 
 - Time runs slower close to a black hole. A clock near the horizon ticks slowly compared with one far away.

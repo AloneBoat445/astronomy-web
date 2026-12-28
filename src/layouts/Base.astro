@@ -3,7 +3,10 @@ import Nav from "../components/Nav.astro";
 import "../styles/theme.css";
 
 // props ของทุกหน้า
-const { title, description = "Strange and enormous things in our universe.", noindex = false, fullscreen = false } = Astro.props;
+const { title, description = "Strange and enormous things in our universe.", noindex = false, fullscreen = false, sky = true, image = "/share/home.jpg", type = "website" } = Astro.props;
+// ลิงก์เต็มสำหรับหน้าอื่น ๆ ที่เอาเว็บไปแสดง (แชต โซเชียล ระบบค้นหา)
+const page = new URL(Astro.url.pathname, Astro.site).href;
+const picture = new URL(image, Astro.site).href;
 const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web`;
 ---
 <!doctype html>
@@ -14,9 +17,17 @@ const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
+    {!noindex && <link rel="canonical" href={page} />}
+    <meta property="og:site_name" content="Astronomy Web" />
+    <meta property="og:type" content={type} />
+    <meta property="og:url" content={page} />
+    <meta property="og:image" content={picture} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#07080b" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/share/icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -26,7 +37,7 @@ const fullTitle = title === "Astronomy Web" ? title : `${title} · Astronomy Web
   </head>
   <body class={fullscreen ? "fs" : undefined}>
     <Nav />
-    {!fullscreen && <canvas class="sky" aria-hidden="true"></canvas>}
+    {!fullscreen && sky && <canvas class="sky" aria-hidden="true"></canvas>}
     <main><slot /></main>
     {!fullscreen && (
       <footer class="foot">
