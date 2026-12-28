@@ -12,7 +12,7 @@
     // ให้ worker รับเฉพาะ /api ไฟล์เว็บส่งตรงเหมือนเดิม
     "run_worker_first": ["/api/*"]
   },
-  // เปิดตารางคะแนนออนไลน์: 1) สร้างฐานข้อมูล D1 ชื่อ astronomy-scores ในหน้าเว็บ Cloudflare
-  // 2) ใส่รหัส (Database ID) แทน PASTE-ID-HERE  3) ลบเฉพาะ // หน้าบรรทัดข้างล่าง ไม่ต้องแก้อย่างอื่น
-  // "d1_databases": [{ "binding": "DB", "database_name": "astronomy-scores", "database_id": "PASTE-ID-HERE" }],
+  // ฐานข้อมูลตารางคะแนนออนไลน์ (รหัสนี้ไม่ใช่ความลับ ใช้ได้เฉพาะในบัญชี Cloudflare ของเจ้าของเว็บ)
+  // ลบบรรทัดข้างล่าง = ปิดตารางออนไลน์ เกมจะกลับไปใช้คะแนนในเครื่อง
+  "d1_databases": [{ "binding": "DB", "database_name": "astronomy-scores", "database_id": "d3cf676b-dedb-41c9-ad60-0f3e8820cc96" }],
 }

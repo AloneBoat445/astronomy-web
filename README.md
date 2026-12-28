@@ -265,8 +265,8 @@ The site deploys on **Cloudflare Workers** from the `main` branch (Workers Build
 `worker/` answers `/api/scores` and keeps scores in a Cloudflare D1 database. Everything else is still
 plain static files. Without a database the API says "off" and the game shows the scores of this device.
 
-To turn it on: create a D1 database named `astronomy-scores` in the Cloudflare dashboard, put its ID in
-`wrangler.jsonc` and uncomment that line. The tables are created on the first request.
+The database is `astronomy-scores`, set in `wrangler.jsonc`. For a copy of this site, create your own D1
+database in the Cloudflare dashboard and put its ID there. The tables are created on the first request.
 
 The server times every game itself, accepts each game once, refuses scores that are not possible in
 that time (`src/games/meteor/limits.js`), flies every Slingshot shot again to check its score
