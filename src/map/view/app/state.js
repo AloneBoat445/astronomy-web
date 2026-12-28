@@ -17,6 +17,7 @@ export const SYS_R = 31; // AU: วงโคจรเนปจูน + เผื
 export const REPLAY_DIST = 4; // AU: ระยะกล้องจากดวงอาทิตย์ตอนรีเพลย์
 // ชั้น Milky Way: มองเอียง 30° จากขั้วดาราจักร (= 60° เหนือระนาบดิสก์) ทุกจุดหมายในชั้น
 export const GAL_AE = azEl(galView(GAL_TILT, GAL_SIDE));
+export const GAL_SIDE_AE = azEl(galView(84, GAL_SIDE)); // มองจากด้านข้างดิสก์ (ฟองแฟร์มีเหนือ/ใต้ระนาบ)
 export const GAL_EL = 90 - GAL_TILT; // องศาเหนือระนาบดิสก์ สำหรับจัดกรอบ
 export const OVS = new Set([OVERVIEW, GALAXY_OV, GROUP_OV, COSMOS_OV]);
 export const OUTER = new Set(["group", "cosmos"]); // ชั้นนอกทางช้างเผือก // id ภาพรวมของชั้น (ไม่มีการ์ด)

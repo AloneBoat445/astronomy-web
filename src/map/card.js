@@ -117,8 +117,8 @@ export const ARM_NOTE = "The Sun's position is real; the spiral arms are an illu
 
 // การ์ดชั้น Milky Way: ระยะจากดวงอาทิตย์ (ปีแสง, kpc ของเปเปอร์เป็นหมายเหตุ)
 function galaxyCard(dest) {
-  const row = dest.kind === "region"
-    ? { key: "dist", label: "Distance from the Sun", value: "100 to 3,000 light-years" }
+  const row = dest.span || dest.kind === "region"
+    ? { key: "dist", label: "Distance from the Sun", value: dest.span ?? "100 to 3,000 light-years" }
     : dest.here
     ? { key: "dist", label: "Distance from the Sun", value: "The Sun lies inside it", note: `marker drawn ${nf(dest.distanceLy)} light-years along the arm` }
     : { key: "dist", label: "Distance from the Sun", value: ly(dest.distanceLy),

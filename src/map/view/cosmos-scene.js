@@ -5,6 +5,7 @@ import { COSMOS_OV, SG_AXES, createFlow, outerExtent, wideAt } from "../outer.js
 import { unpackGalaxies } from "../ngc.js";
 import { BLUE, at3, createOuterBase, v3 } from "./outer-base.js";
 import { createSpiral } from "./spiral-view.js";
+import { createVoid, plume, tails } from "./cosmos-extra.js";
 
 const LINES = 4200; // จุดปล่อยเส้นไหล (ใช้จริงราวครึ่งหนึ่ง)
 const CHUNK = 260; // เส้นต่อหนึ่งก้อนวาด
@@ -26,12 +27,24 @@ export function createCosmosScene(canvas, { dests, tier, onFail } = {}) {
       Object.defineProperty(s, "id", { value: d.id });
       scene.add(s.root);
       b.spirals.push(s);
+      // กาแล็กซีที่ชนกัน/อยู่เป็นกลุ่ม: เพื่อนวางในกรอบจานของตัวหลัก
+      for (const [i, m] of (d.mates ?? []).entries()) {
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v3(d.normal).normalize());
+        const o = createSpiral(b.at.get(d.id).clone().addScaledVector(new THREE.Vector3(m.x, m.y, m.z).applyQuaternion(q), d.r), d.r * m.r, new THREE.Vector3(Math.sin(m.tilt), Math.cos(m.tilt), 0).applyQuaternion(q), m.look, { size: 512 });
+        Object.defineProperty(o, "id", { value: `${d.id}~${i}` });
+        scene.add(o.root);
+        b.spirals.push(o);
+      }
+      if (d.wind) scene.add(plume(b, d, d.wind, { len: 0.62, w0: 0.1, w1: 0.34, both: true, a: 0.16 }));
+      if (d.jet) scene.add(plume(b, d, d.jet, { len: 0.5, w0: 0.006, w1: 0.03, a: 1 }));
+      if (d.tails) scene.add(tails(b, d));
       glow(0xf2ead8, 1.6, b.at.get(d.id), 0.5).name = d.id;
     } else if (d.kind === "cluster") {
       const s = glow(d.home || d.id === "fornax-cluster" ? 0xffc98a : 0x9db8ff, 1, b.at.get(d.id), 0.35);
       clusters.push({ d, s, wide: d.id === "great-attractor" ? 110 : d.home ? 34 : 60 });
     }
   }
+  const gap = createVoid(b, dests.find((d) => d.kind === "void"));
   const dots = scene.children.filter((o) => o.name);
   const me = glow(BLUE, 3, ZERO, 1);
 
@@ -124,7 +137,7 @@ export function createCosmosScene(canvas, { dests, tier, onFail } = {}) {
     lu.op.value = wide;
     sg.visible = wide > 0.01;
     if (path) path.material.opacity = wide;
-    for (const { d: q, s, wide: w } of clusters) { s.scale.setScalar(mix(q.r, w, wide)); s.material.opacity = mix(0.4, q.id === "great-attractor" ? 0.3 : 0.35, wide); }
+    for (const { d: q, s, wide: w } of clusters) { s.scale.setScalar(mix(q.r, w, wide)); s.material.opacity = mix(0.4, q.id === "great-attractor" ? 0.3 : 0.35, wide) * Math.min(1, b.api.camera.position.distanceTo(s.position) / (q.r * 0.8)) ** 2; } // กล้องอยู่ในกระจุก: แสงนวลไม่เต็มจอ
     me.scale.setScalar(mix(3, 26, wide));
     b.setRings(1 - wide);
     b.setBloom(mix(0.3, 0.42, wide));
@@ -132,10 +145,12 @@ export function createCosmosScene(canvas, { dests, tier, onFail } = {}) {
     const close = b.spirals.some((s) => s.px > 60);
     if (close) b.setRings(0);
     for (const s of b.spirals) if (wide > 0.45) b.hide.add(s.id);
+    if (wide > 0.25) b.hide.add("local-void");
     for (const { d: q } of clusters) if (wide < 0.25 && q.distanceLy > 1.05e8) b.hide.add(q.id); // กระจุกไกล: ป้ายโผล่เมื่อถอยออก
     for (const { d: q } of clusters) b.setMark(q.id, b.hide.has(q.id) && q.id !== b.sel ? 0 : 1); // ไม่มีป้าย = ไม่มีจุดให้สงสัย
     // จุดนวลของกาแล็กซีเด่นหายไปเมื่อเห็นตัวจริงแล้ว
     for (const o of dots) { const s = b.spirals.find((x) => x.id === o.name); o.material.opacity = 0.5 * (1 - wide) * (1 - Math.min(1, Math.max(0, (s.px - 2) / 10))); }
+    gap.visible = b.sel === "local-void";
     me.material.opacity = close ? 0.3 : 1;
   }
   function render() {

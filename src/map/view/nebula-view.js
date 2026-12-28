@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { screenPx, fadeFor, stepsFor, pleiadesStars, MAX_STEPS, NEB_BIG } from "../nebula.js";
 import { rng } from "../rng.js";
+import { MORE } from "./nebula-more.js";
 
 // oct = จำนวนชั้นของ noise (เมฆใหม่ใช้ 4 ตาม mockup)
 export const NOISE = (oct = 5) => `
@@ -27,24 +28,28 @@ const VERT = `varying vec3 vL; void main(){ vL = position; gl_Position = project
 const SAMP = {
   // เมฆก๊าซเรืองแสง (โอไรออน/คารินา)
   gas: `
-  uniform vec3 seed, sq, s0; uniform float o3k, dustK, coreR;
+  uniform vec3 seed, sq, s0; uniform float o3k, dustK, coreR; uniform vec4 G, refl; // G = โพรง (ใน, นอก), ร่องฝุ่นสามแฉก, ใยแมงมุม
   float dens(vec3 p){
     float r = length(p * sq);
     if (r >= 1.) return 0.;                                 // นอกเมฆ: ไม่ต้องคิด noise
     float shell = smoothstep(1.0, 0.25, r);                 // ขอบนอกจางเป็นศูนย์
-    float cav = smoothstep(0.05, 0.38, length(p - s0));     // โพรงรอบดาวที่ให้แสง
+    float cav = smoothstep(G.x, G.y, length(p - s0));     // โพรงรอบดาวที่ให้แสง
     float n = fbm(p * 2.4 + seed);
     float wisps = pow(fbm(p * 5.5 + n * 1.6 + seed), 2.0);
-    return max(0., (n * 1.1 + wisps * .9 - .62)) * shell * (0.25 + .75*cav) * 3.2;
+    if (G.w > 0.) wisps = mix(wisps, pow(1. - abs(2. * n3(p * 6. + n * 3. + seed) - 1.), 7.) * 1.1, G.w);
+    return max(0., (n * 1.1 + wisps * .9 - .62)) * shell * mix(cav, 1., G.y > .4 ? .03 : .25) * 3.2;
   }
-  float dust(vec3 p){ float d = fbm(p * 3.2 + vec3(4.1, 2.2, 7.7) + seed); return smoothstep(.55, .72, d) * smoothstep(1., .3, length(p)); }
+  float dust(vec3 p){ float d = fbm(p * 3.2 + vec3(4.1, 2.2, 7.7) + seed);
+    if (G.z > 0.) { float a = atan(p.y, p.x) + (d - .47) * 1.1; d += G.z * gs(sin(a * 1.5 + .4) * length(p.xy) / .10) * step(.03, length(p.xy)); }
+    return smoothstep(.55, .72, d) * smoothstep(1., .3, length(p)); }
   void samp(vec3 p, out vec3 e, out float x){
     float d = dens(p), du = dust(p) * dustK; e = vec3(0.); x = du * 9.;
     if (d <= 0.) return;                     // ไม่มีแก๊ส: ข้ามสี
-    float lit = min(2.2, 0.9 / (0.12 + 5.0 * dot(p - s0, p - s0)));       // ใกล้ดาวยิ่งสว่าง
+    float lit = min(2.2, 0.9 / (0.12 + (G.y > .4 ? 1.7 : 5.0) * dot(p - s0, p - s0)));       // ใกล้ดาวยิ่งสว่าง
     float o3 = smoothstep(.4, .6, fbm(p * 1.8 + 11. + seed) + o3k - .5) * smoothstep(coreR, .15, length(p - s0));
     vec3 em = mix(vec3(1.0, .16, .26), vec3(.12, .78, .74), o3);       // H-alpha แดง / O-III เขียวฟ้า
     em = mix(em, vec3(1., .72, .55), smoothstep(1.2, 2.2, lit) * .35); em = pow(em, vec3(2.2)); // ใกล้ดาว = ขาวอุ่น
+    if (refl.w > 0.) em = mix(em, vec3(.10, .24, .85), smoothstep(refl.w, refl.w * .4, length(p - refl.xyz))); // ฝุ่นสะท้อนแสงดาว
     e = em * d * lit * 1.5; x += d * .6;
   }`,
   // เสาแห่งการก่อกำเนิด: เสาฝุ่นทึบสามต้น ขอบด้านที่หันหาดาวสว่าง
@@ -92,7 +97,7 @@ const SAMP = {
 };
 
 const frag = (kind) => (NOISE(kind === "gas" ? 5 : 4) + UTIL + `uniform vec3 cam; uniform float fade; uniform int steps; varying vec3 vL;
-` + SAMP[kind] + `
+` + (SAMP[kind] ?? MORE[kind]) + `
   void main(){
     vec3 d = normalize(vL - cam); float b = dot(cam, d), h = b*b - dot(cam, cam) + 1.;
     if (h < 0.) discard;
@@ -135,12 +140,18 @@ export function createNebula(id, at, k, view) {
   const root = new THREE.Group(); // พิกัดเมฆ: รัศมี 1
   root.position.copy(at);
   root.scale.setScalar(k.r);
-  if (k.look && view) root.quaternion.copy(aim(k.look, view.dir, view.up));
+  if (k.axes) root.quaternion.setFromRotationMatrix(k.axes); // แกนตายตัว (ฟองแฟร์มีตั้งฉากกับดิสก์)
+  else if (k.look && view) root.quaternion.copy(aim(k.look, view.dir, view.up));
   root.visible = false;
   const u = { cam: { value: new THREE.Vector3() }, fade: { value: 0 }, steps: { value: MAX_STEPS } };
   if (k.kind === "gas") Object.assign(u, {
     seed: { value: new THREE.Vector3(...k.seed) }, sq: { value: new THREE.Vector3(...k.squash) }, s0: { value: new THREE.Vector3(0.05, 0.02, 0) },
     o3k: { value: k.o3 }, dustK: { value: k.dust }, coreR: { value: k.core ? 0.8 : 1.4 },
+  });
+  if (k.kind === "gas") Object.assign(u, { G: { value: new THREE.Vector4(...(k.cav ?? [0.05, 0.38]), k.lane ?? 0, k.web ?? 0) }, refl: { value: new THREE.Vector4(...(k.refl ?? [0, 0, 0, 0])) } });
+  if (MORE[k.kind]) Object.assign(u, {
+    P: { value: new THREE.Vector4(...(k.par ?? [0, 0, 0, 0])) }, seed: { value: new THREE.Vector3(...(k.seed ?? [0, 0, 0])) },
+    ...Object.fromEntries(["cA", "cB", "cC"].map((c, i) => [c, { value: new THREE.Color(k.col[i]) }])),
   });
   const sis = k.kind === "pleiades" ? pleiadesStars() : [];
   if (sis.length) u.S = { value: sis.map((s) => new THREE.Vector4(s.x, s.y, s.z, 0.05 + s.lum * 0.16)) };

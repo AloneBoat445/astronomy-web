@@ -6,10 +6,11 @@ import { GALAXY_OV } from "../../galaxy.js";
 import { CYGNUS } from "../../cygnus.js";
 import { isCatId } from "../../catalog.js";
 import { OV_OF } from "../../edge.js";
+import { modelLimits, modelR } from "../../models.js";
 import { NEBULA, nebulaLimits } from "../../nebula.js";
 import { OUT_UP, elevation, outerAe, outerExtent, outerLimits } from "../../outer.js";
 import { EDGE_LY, OVERVIEW } from "../../stars.js";
-import { EL, GAL_AE, GAL_EL, GAL_UP, LIT_KINDS, OUTER, OVS, OV_ALL, OV_PAD, OV_PTS, SYS_R, WORLD_UP, act, find, lay, sid, size } from "./state.js";
+import { EL, GAL_AE, GAL_EL, GAL_SIDE_AE, GAL_UP, LIT_KINDS, OUTER, OVS, OV_ALL, OV_PAD, OV_PTS, SYS_R, WORLD_UP, act, find, lay, sid, size } from "./state.js";
 
 // ---- จัดกรอบ ----
 // ภาพรวมทั้งระบบ พอดีกับพื้นที่ที่แผงไม่บัง
@@ -79,6 +80,7 @@ export function limits(ctx, id) {
     if (id === OVERVIEW) return [0.02 * starsOv(ctx), starsEdge(ctx)];
     const a = arriveDist(ctx, id);
     if (NEBULA[id]) return nebulaLimits(NEBULA[id].r, a); // เนบิวลา: ซูมเข้าไปในเมฆได้
+    if (modelR(id)) return modelLimits(id, a);
     if (id === "cygnus-x-1") return [2.7 * CYGNUS.r, 4 * a]; // ใกล้กว่านี้กล้องทะลุเข้าไปในดาว
     if (id === "bright-stars") return [60, 14000]; // จากดาวใกล้สุด ถึงเห็นวัตถุไกลรอบ ๆ
     if (lay(id) === "galaxy" && isCatId(id)) return [0.2 * a, 14000];
@@ -132,7 +134,7 @@ export function arriveAz(ctx, id, az) {
 }
 // มุมกล้องตอนถึง {az, el}: ชั้น galaxy = มุมคงที่จากขั้วดาราจักร; ชั้นอื่น = el ปกติ, az ตามกฎของวัตถุ (fit) หรือคงเดิม
 export function endAe(ctx, id, az, fit) {
-  if (lay(id) === "galaxy") return GAL_AE;
+  if (lay(id) === "galaxy") return id === "fermi-bubbles" ? GAL_SIDE_AE : GAL_AE;
   if (OUTER.has(lay(id))) return outerAe(id, lay(id), find(id));
   const d = find(id);
   if (fit && lay(id) === "solar" && LIT_KINDS.has(d?.kind)) { // วัตถุที่ลอยเหนือ/ใต้ระนาบมาก: กล้องเอียงไปหาแสงอาทิตย์

@@ -34,13 +34,19 @@ export const GROUPS = [
   ["craft", "Spacecraft"],
   ["region", "Belts"],
   ["stars", "Nearby stars"], // ทั้งชั้นดาวใกล้: ระบบเรียงตามระยะ ดาวเคราะห์ย่อหน้าใต้ดาวแม่
-  ["galaxy", "Milky Way"], // ทั้งชั้น Milky Way ตามลำดับข้อมูล
+  ["galaxy", "Milky Way"], // ชั้น Milky Way: โครงสร้างใหญ่ แล้วแยกตามชนิด
+  ["galaxy:nebula", "Nebulae"],
+  ["galaxy:cluster", "Star clusters"],
+  ["galaxy:odd", "Extreme stars"],
+  ["galaxy:farplanet", "Distant planets"],
   ["group", "Local Group"],
   ["cosmos", "Nearby universe"],
 ];
 
 // กลุ่มทั้งชั้น (เลือกด้วย layer ไม่ใช่ kind)
 const WHOLE = new Set(["stars", "galaxy", "group", "cosmos"]);
+const SECT = { nebula: "nebula", cluster: "cluster", farplanet: "farplanet", pulsar: "odd", oddstar: "odd", "stellar-bh": "odd" };
+const groupOf = (d) => (d.layer === "galaxy" && SECT[d.kind] ? `galaxy:${SECT[d.kind]}` : d.layer);
 
 // ลำดับกลุ่มที่แผงเลื่อนไปเมื่อเปลี่ยนชั้น: ชั้นดาว/Milky Way = กลุ่มของชั้น, ชั้นสุริยะ = บนสุด
 export function layerGroup(layer) {
@@ -53,7 +59,7 @@ export function listGroups(dests) {
   return GROUPS.map(([key, title]) => ({
     title,
     items: dests
-      .filter((d) => (WHOLE.has(d.layer) ? key === d.layer : d.kind === key))
+      .filter((d) => (WHOLE.has(d.layer) ? key === groupOf(d) : d.kind === key))
       .map((d) => ({ id: d.id, name: d.name, sub: d.kind === "exoplanet" })),
   }));
 }

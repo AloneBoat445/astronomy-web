@@ -136,7 +136,7 @@ export function rockLod(id, r, keep, mat = keep(rockMat(id)), at) {
 
 // ผิวดาวฤกษ์: เม็ดแก๊สเดือด จุดมืด ขอบมืดลง (ใช้ทั้งดวงอาทิตย์และดาวอื่น)
 const STAR_F = NOISE + `
-  uniform vec3 A; uniform float t, spots, grain; varying vec3 vP; varying vec3 vN; varying vec3 vW;
+  uniform vec3 A; uniform float t, spots, grain, gain; varying vec3 vP; varying vec3 vN; varying vec3 vW;
   void main(){
     vec3 p = normalize(vP); float mu = max(dot(normalize(vN), normalize(-vW)), 0.);
     float g = fbm(p*grain + vec3(0.,t*.05,0.) + fbm(p*grain*.4 - t*.03)*1.6), m = fbm(p*grain*.22 + t*.012);
@@ -144,12 +144,12 @@ const STAR_F = NOISE + `
     vec3 c = A * (.72 + .70*g + .30*(m-.5)) * (1. - .75*s);
     c *= mix(vec3(.70,.40,.20), vec3(1.05,1.08,1.18), pow(mu,.6));                          // ขอบดาวเย็นกว่า จึงมืดและแดงกว่า
     c += A * pow(1.-mu,5.) * .35;
-    gl_FragColor = vec4(c*1.25, 1.);
+    gl_FragColor = vec4(c*gain, 1.);
     #include <colorspace_fragment>
   }`;
-export function starMat(hex, time, { spots = 1, grain = 16 } = {}) {
+export function starMat(hex, time, { spots = 1, grain = 16, gain = 1.25 } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: { A: { value: new THREE.Color(hex) }, t: time, spots: { value: spots }, grain: { value: grain } },
+    uniforms: { A: { value: new THREE.Color(hex) }, t: time, spots: { value: spots }, grain: { value: grain }, gain: { value: gain } },
     vertexShader: VERT, fragmentShader: STAR_F,
   });
 }

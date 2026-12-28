@@ -63,7 +63,9 @@ describe("search — nearby stars", () => {
     for (const d of ALL) expect(d.sources.length, d.id).toBeGreaterThan(0);
   });
   it("ALL includes the Milky Way destinations, searchable by name and alias", () => {
-    expect(GALAXY_DESTS).toHaveLength(13);
+    expect(GALAXY_DESTS.length).toBeGreaterThan(60);
+    expect(searchDestinations("M8", ALL)[0].id).toBe("lagoon-nebula");
+    expect(searchDestinations("dark matter", ALL)[0].id).toBe("dark-matter-halo");
     for (const g of GALAXY_DESTS) expect(ALL).toContain(g);
     expect(findDestination("lmc", ALL).name).toBe("Large Magellanic Cloud");
     expect(searchDestinations("omega cen", ALL)[0].id).toBe("omega-centauri");

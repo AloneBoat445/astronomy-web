@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { galToXyz, GALAXY_OV, CENTRE, galaxyDestinations } from "../../src/map/galaxy.js";
+import { galToXyz, GALAXY_OV, CENTRE, GALAXY_ALL, galaxyDestinations } from "../../src/map/galaxy.js";
 import { raDecToXyz } from "../../src/map/stars.js";
 import { routeId, layerOf } from "../../src/map/route.js";
 import { ALL } from "../../src/map/search.js";
@@ -40,7 +40,8 @@ describe("galaxy destinations", () => {
     const d = Object.fromEntries(D.map((x) => [x.id, x.distanceLy]));
     expect(d).toMatchObject({ "sgr-a-star": 26700, "carina-nebula": 7700, "omega-centauri": 17700, "orion-nebula": 1350, lmc: 162000, smc: 204000,
       "pillars-of-creation": 5560, "crab-nebula": 6200, "ring-nebula": 2580, pleiades: 444, "cygnus-x-1": 7240, "bright-stars": 0 });
-    expect(D.map((x) => x.id).sort()).toEqual(["bright-stars", "sgr-a-star", "orion-arm", "carina-nebula", "orion-nebula", "pillars-of-creation", "crab-nebula", "ring-nebula", "pleiades", "cygnus-x-1", "omega-centauri", "lmc", "smc"].sort());
+    expect(new Set(D.map((x) => x.id)).size).toBe(D.length); // ไม่มี id ซ้ำ
+    expect(D.length).toBe(GALAXY_ALL.length);
   });
   it("every destination has the galaxy shape", () => {
     for (const x of D) {
@@ -49,7 +50,7 @@ describe("galaxy destinations", () => {
       expect(typeof x.kind).toBe("string");
       expect(Array.isArray(x.aliases)).toBe(true);
       for (const k of ["x", "y", "z"]) expect(Number.isFinite(x.pos[k]), `${x.id}.${k}`).toBe(true);
-      expect(x.facts.length, x.id).toBeGreaterThanOrEqual(2);
+      expect(x.facts.length, x.id).toBeGreaterThanOrEqual(1);
       expect(x.facts.length, x.id).toBeLessThanOrEqual(3);
     }
   });

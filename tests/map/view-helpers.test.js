@@ -233,7 +233,7 @@ describe("layerGroup", () => {
 describe("listGroups", () => {
   const g = listGroups(ALL);
   it("adds Nearby stars after Interstellar visitors, then the Milky Way", () => {
-    expect(g.map((x) => x.title)).toEqual(["Star", "Planets", "Dwarf planets", "Moons", "Asteroids", "Comets", "Interstellar visitors", "Spacecraft", "Belts", "Nearby stars", "Milky Way", "Local Group", "Nearby universe"]);
+    expect(g.map((x) => x.title)).toEqual(["Star", "Planets", "Dwarf planets", "Moons", "Asteroids", "Comets", "Interstellar visitors", "Spacecraft", "Belts", "Nearby stars", "Milky Way", "Nebulae", "Star clusters", "Extreme stars", "Distant planets", "Local Group", "Nearby universe"]);
     const solar = g.slice(0, 9).flatMap((x) => x.items.map((i) => i.id));
     expect(solar.sort()).toEqual(DESTINATIONS.map((d) => d.id).sort());
   });
@@ -254,10 +254,11 @@ describe("listGroups", () => {
       }
     });
   });
-  it("lists the Milky Way destinations in data order, by layer not kind", () => {
-    const n = g[10].items;
-    expect(n.map((i) => i.id)).toEqual(galaxyDestinations().map((d) => d.id));
-    expect(n.map((i) => i.id)).toEqual(["bright-stars", "sgr-a-star", "orion-arm", "carina-nebula", "orion-nebula", "pillars-of-creation", "crab-nebula", "ring-nebula", "pleiades", "cygnus-x-1", "omega-centauri", "lmc", "smc"]);
+  it("lists the Milky Way by theme, and every destination of the layer appears once", () => {
+    const n = g.slice(10, 15).flatMap((x) => x.items);
+    expect(n.map((i) => i.id).sort()).toEqual(galaxyDestinations().map((d) => d.id).sort());
+    expect(g[11].items.map((i) => i.id)).toContain("crab-nebula");
+    expect(g[13].items.map((i) => i.id)).toContain("cygnus-x-1");
     expect(n.every((i) => i.sub === false)).toBe(true);
     // จุดหมาย galaxy ไม่หลุดไปอยู่กลุ่มอื่น
     const rest = g.slice(0, 10).flatMap((x) => x.items.map((i) => i.id));

@@ -24,15 +24,15 @@ function starPri(d) {
 }
 
 // ชั้นนอก: กาแล็กซีใหญ่ > กระจุก > บริวาร > แคระ (เด่นกว่าก่อน)
-const OUT = { galaxy: 1, cluster: 1.5, satellite: 3, dwarfgal: 5 };
-const outPri = (d) => (d.kind === "ring" ? PRI.ring : (OUT[d.kind] ?? 9) - 0.01 * (d.size ?? d.mass ?? 0));
+const OUT = { galaxy: 1, cluster: 1.5, void: 2.5, satellite: 3, dwarfgal: 5 };
+const outPri = (d) => (d.kind === "ring" ? PRI.ring : (OUT[d.kind] ?? 9) + (d.minor ? 1.2 : 0) - 0.01 * (d.size ?? d.mass ?? 0));
 
 // รับ kind (ข้อความ) หรือจุดหมายทั้งก้อน
 export const labelPriority = (k) =>
   typeof k === "string" ? PRI[k] ?? 9
     : k?.layer === "galaxy" && k.kind === "catalog" ? 10 + 0.01 * (k.cat?.mag ?? 20) // ดาวสว่าง: หลังวัตถุของชั้น Milky Way
     : k?.layer === "group" || k?.layer === "cosmos" ? outPri(k)
-    : k?.layer === "stars" ? starPri(k) : PRI[k?.kind] ?? 9;
+    : k?.layer === "stars" ? starPri(k) : (PRI[k?.kind] ?? 9) + (k?.layer === "galaxy" && k.minor ? 0.5 : 0);
 
 const PAD = 2; // px เผื่อระหว่างป้าย
 const hit = (a, b) =>
