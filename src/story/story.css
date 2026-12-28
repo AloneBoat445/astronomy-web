@@ -19,7 +19,8 @@
 
 .story .pick { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
 .story .btn { min-height: 44px; padding: 0 1.1rem; font-size: .9375rem; background-color: var(--void); }
-.story .btn:hover, .story .btn[aria-pressed="true"] { background-color: var(--disc); color: var(--on-disc); }
+.story .btn[aria-pressed="true"] { background-color: var(--disc); color: var(--on-disc); }
+@media (hover: hover) { .story .btn:hover { background-color: var(--disc); color: var(--on-disc); } }
 .story .tools { position: fixed; z-index: 5; right: 1rem; top: 88px; display: flex; gap: .5rem; }
 
 .story .hud { position: fixed; z-index: 4; right: 1rem; bottom: 1rem; margin: 0; padding: .7rem .9rem; min-width: 18.5rem; font-size: .875rem; line-height: 1.5; }

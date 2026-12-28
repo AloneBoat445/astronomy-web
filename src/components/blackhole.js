@@ -155,15 +155,16 @@ export function initBlackHole(canvas, opts = {}) {
   const onMove = (e) => {
     mouse.tx = (e.clientX / innerWidth) * 2 - 1;
     mouse.ty = -((e.clientY / innerHeight) * 2 - 1);
-    // เมาส์อยู่บน canvas ไหม → เปิดเลนส์ (เฉพาะเมาส์จริง ไม่ใช่นิ้ว)
+    // เมาส์อยู่บน canvas ไหม → เปิดเลนส์ (นิ้ว: เฉพาะตอนลากอยู่)
     const b = canvas.getBoundingClientRect();
-    const inside = e.pointerType === "mouse" && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom;
+    const inside = e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom;
     lens.tk = inside && q.animate ? 1 : 0;
     if (inside) {
       lens.x = ((e.clientX - b.left) / b.width) * canvas.width;
       lens.y = (1 - (e.clientY - b.top) / b.height) * canvas.height;
     }
   };
+  const onLift = (e) => { if (e.pointerType !== "mouse") lens.tk = 0; }; // ยกนิ้ว = ปิดเลนส์
   const onVis = () => (document.hidden ? cancelAnimationFrame(raf) : play());
   const onResize = () => { if (alive) { resize(); play(); } };
   const onLost = (e) => {
@@ -177,6 +178,8 @@ export function initBlackHole(canvas, opts = {}) {
   play();
   addEventListener("resize", onResize);
   addEventListener("pointermove", onMove);
+  addEventListener("pointerup", onLift);
+  addEventListener("pointercancel", onLift);
   document.addEventListener("visibilitychange", onVis);
   canvas.addEventListener("webglcontextlost", onLost);
 
@@ -187,6 +190,8 @@ export function initBlackHole(canvas, opts = {}) {
       io?.disconnect();
       removeEventListener("resize", onResize);
       removeEventListener("pointermove", onMove);
+      removeEventListener("pointerup", onLift);
+      removeEventListener("pointercancel", onLift);
       document.removeEventListener("visibilitychange", onVis);
       canvas.removeEventListener("webglcontextlost", onLost);
     },

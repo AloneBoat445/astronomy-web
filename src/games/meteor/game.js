@@ -3,6 +3,7 @@ import { createState, step, typeChar, cancelTarget } from "./logic.js";
 import { isInteractive, newChars } from "./view.js";
 import { createRenderer, createFx, updateFx, explode, fireBeam } from "./render.js";
 import { createBoard } from "../board.js";
+import { createKeys } from "./keys.js";
 
 const GAME = "meteor";
 
@@ -22,6 +23,8 @@ export function startMeteorGame(root) {
     stage: root.querySelector(".stage"),
   };
 
+  const finger = matchMedia("(pointer: coarse)").matches; // เล่นด้วยนิ้ว = ใช้แป้นในเกม
+  if (finger) input.inputMode = "none"; // ไม่เปิดแป้นของเครื่อง (คีย์บอร์ดจริงยังพิมพ์ได้)
   let state = createState();
   let playing = false;
   let last = 0;
@@ -72,6 +75,9 @@ export function startMeteorGame(root) {
     board.begin();
     playing = true;
     ui.start.hidden = true; ui.over.hidden = true;
+    root.classList.add("play");
+    resize();
+    if (finger) root.scrollIntoView({ block: "start", behavior: "instant" }); // สนามกับแป้นอยู่ในจอพอดี
     input.value = ""; input.focus({ preventScroll: true });
     last = performance.now(); hud();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
@@ -79,9 +85,11 @@ export function startMeteorGame(root) {
 
   function gameOver() {
     playing = false;
+    root.classList.remove("play");
+    resize();
     ui.final.textContent = state.score;
     ui.over.hidden = false;
-    if (board.end(state.score)) ui.name.focus({ preventScroll: true });
+    if (board.end(state.score) && !finger) ui.name.focus({ preventScroll: true }); // นิ้ว: แป้นไม่เด้งบังคะแนน
   }
 
   function handleText(text) {
@@ -122,6 +130,7 @@ export function startMeteorGame(root) {
     else { input.value = ""; seen = ""; }
   });
   input.addEventListener("compositionend", () => { input.value = ""; seen = ""; });
+  createKeys(root.querySelector(".keys"), handleText, () => { if (playing) state = cancelTarget(state); });
   // Backspace / Escape = เลิกเล็งอุกกาบาตลูกนี้
   input.addEventListener("keydown", (e) => {
     if (playing && (e.key === "Backspace" || e.key === "Escape")) {

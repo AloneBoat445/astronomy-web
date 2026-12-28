@@ -99,7 +99,8 @@ export function startSlingshot(root) {
     const ask = over && board.end(total, shots); // จบเกม: ส่งการยิงทั้งหมดให้ server ตรวจ
     cardTimer = setTimeout(() => {
       card.hidden = false;
-      (ask ? root.querySelector(".save-form input") : next).focus();
+      const byFinger = matchMedia("(pointer: coarse)").matches; // นิ้ว: แป้นพิมพ์ไม่เด้งบังคะแนน
+      (ask && !byFinger ? root.querySelector(".save-form input") : next).focus({ preventScroll: true });
     }, calm ? 0 : 700);
   }
   function goOn() {

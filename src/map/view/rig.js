@@ -114,13 +114,13 @@ export function createRig(canvas, renderer, layer, onClip, { axis, maxPolar, upI
     return { x: ((tmp.x + 1) / 2) * W, y: ((1 - tmp.y) / 2) * H, r, front };
   }
 
-  // คลิกเลือก: raycast ก่อน ถ้าไม่โดนใช้จุดที่ใกล้ที่สุดบนจอ (ภายใน 14 px)
+  // คลิกเลือก: raycast ก่อน ถ้าไม่โดนใช้จุดที่ใกล้ที่สุดบนจอ (ภายใน 14 px; far = เผื่อเพิ่มสำหรับนิ้ว)
   const ray = new THREE.Raycaster();
-  function pick(x, y, meshes, ids, proj, parents) {
+  function pick(x, y, meshes, ids, proj, parents, far = 0) {
     ray.setFromCamera(new THREE.Vector2((x / W) * 2 - 1, -(y / H) * 2 + 1), camera);
     const hit = ray.intersectObjects(meshes, false)[0];
     if (hit) return hit.object.userData.id;
-    return pickDot(ids.map((id) => ({ id, ...proj(id) })), x, y, PICK_PX, parents);
+    return pickDot(ids.map((id) => ({ id, ...proj(id) })), x, y, PICK_PX + far, parents);
   }
 
   return {

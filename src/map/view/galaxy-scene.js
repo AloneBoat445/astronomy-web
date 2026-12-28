@@ -347,7 +347,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   }
 
   // คลิก: ไม่มี mesh → จุดที่ใกล้สุดบนจอ (14 px)
-  const pick = (x, y) => rig.pick(x, y, [], ids, project) ?? pickFar(x, y);
+  const pick = (x, y, far) => rig.pick(x, y, [], ids, project, undefined, far) ?? pickFar(x, y);
 
   // จุดที่เลือกเป็นสี --blue
   const cAttr = marks.geometry.attributes.color;

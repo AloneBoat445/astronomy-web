@@ -56,14 +56,29 @@ export function listGroups(dests) {
   }));
 }
 
-// การ์ดข้อมูล (ใช้ทั้งโหมด 3D และโหมดรายการ)
-export function renderCard(info, { onClose, onReplay } = {}) {
+// ปัดการ์ดบนมือถือ (dy = ระยะนิ้ว, ลบ = ขึ้น): ขึ้น = กาง, ลง = ย่อ แล้วลงอีกครั้ง = ปิด, สั้น = ไม่ทำอะไร
+export function swipeCard(dy, mini) {
+  if (Math.abs(dy) < 30) return null;
+  if (dy < 0) return mini ? "open" : null;
+  return mini ? "close" : "mini";
+}
+
+// การ์ดข้อมูล (ใช้ทั้งโหมด 3D และโหมดรายการ); onMini = มีปุ่ม More/Less (แสดงเฉพาะมือถือ), mini = เริ่มแบบย่อ
+export function renderCard(info, { onClose, onReplay, onMini, mini = false } = {}) {
   const rowEls = {};
   const rows = info.rows.map((r) => {
     const dd = el("dd", {}, r.value, r.note ? el("small", {}, ` ${r.note}`) : null);
     rowEls[r.key] = dd;
     return el("div", { class: r.pending ? "m-row pending" : "m-row" }, el("dt", {}, r.label), dd);
   });
+  const fold = (on) => {
+    mini = on;
+    node.classList.toggle("m-mini", on);
+    node.scrollTop = 0;
+    more.textContent = on ? "More" : "Less";
+    more.setAttribute("aria-expanded", String(!on));
+  };
+  const more = el("button", { class: "m-more", type: "button", onclick: () => { fold(!mini); onMini?.(mini); } }, "Less");
   const node = el(
     "section",
     { class: "m-card", "aria-label": `About ${info.name}` },
@@ -71,6 +86,7 @@ export function renderCard(info, { onClose, onReplay } = {}) {
       "header",
       { class: "m-ch" },
       el("div", {}, el("p", { class: "m-type" }, info.type), el("h2", { class: "m-name", tabindex: "-1" }, info.name)),
+      onMini ? more : null,
       onClose ? el("button", { class: "m-x", type: "button", "aria-label": "Close card", onclick: onClose }, "×") : null,
     ),
     el("dl", { class: "m-rows" }, rows),
@@ -93,6 +109,19 @@ export function renderCard(info, { onClose, onReplay } = {}) {
       el("ul", {}, info.sources.map((s) => el("li", {}, el("a", { href: s.url, target: "_blank", rel: "noopener" }, s.label)))),
     ),
   );
+  if (onMini) {
+    fold(mini);
+    // ปัดหัวการ์ดขึ้นลง (มือถือ: หัวการ์ดไม่เลื่อนหน้า ดู .m-ch ใน map.astro)
+    let y0 = null;
+    const head = node.querySelector(".m-ch");
+    head.addEventListener("pointerdown", (e) => { y0 = e.pointerType === "touch" ? e.clientY : null; });
+    head.addEventListener("pointerup", (e) => {
+      const act = y0 === null || !more.offsetWidth ? null : swipeCard(e.clientY - y0, mini);
+      y0 = null;
+      if (act === "close") onClose?.();
+      else if (act) { fold(act === "mini"); onMini(mini); }
+    });
+  }
   // อัปเดตเฉพาะแถวระยะ (ไม่วาดการ์ดใหม่ทั้งใบ)
   const setRow = (r) => {
     const dd = rowEls[r.key];
@@ -232,6 +261,7 @@ export function destList(onPick) {
   return { node, filter, setSelected, showGroup };
 }
 
+const MINI_H = 118; // ความสูงการ์ดย่อบนมือถือ (px) ใช้จัดกรอบก่อนการ์ดเปิด
 export function buildUi(root, h) {
   // canvas ซ้อนกันตาม ORDER: ชั้นสุริยะ (ล่าง) → ดาวใกล้ → Milky Way → กลุ่มท้องถิ่น → ลาเนียเคีย (บน); ชั้นบนปรับความทึบตอนครอสเฟด
   const canvas = el("canvas", { class: "m-canvas", "aria-label": "3D map of the Solar System. Use the destination list to travel." });
@@ -264,9 +294,10 @@ export function buildUi(root, h) {
 
   // แผงจุดหมาย + ค้นหา: เริ่มพับเป็นปุ่ม "Find a planet, star or galaxy" (ปุ่มลัด /)
   // มือถือ: เลือกแล้วแผงพับ → โฟกัสไปปุ่ม Find ก่อน แล้วไปหัวการ์ดเมื่อการ์ดเปิด (ไม่หลุดไป body)
+  // แท็บเล็ต (นิ้ว): พับเหมือนกัน จอไม่รก; ใช้เมาส์: แผงค้างไว้เลือกต่อได้
   let focusCard = false;
   const pickOnPhone = () => {
-    if (!narrow()) return;
+    if (!narrow() && !finger()) return;
     focusCard = true;
     setPanel(false, true);
   };
@@ -290,7 +321,7 @@ export function buildUi(root, h) {
   // ปุ่มสเกลจริง + ข้อความบอกสเกล
   const trueBtn = el("button", { class: "m-tog m-true", type: "button", "aria-pressed": "false", onclick: () => h.onScale() }, "True scale");
   const note = el("p", { class: "m-scale" }, "Sizes not to scale");
-  const title = el("h2", {}, "Solar System");
+  const title = el("h2", { tabindex: "-1" }, "Solar System");
   const panel = el(
     "aside",
     { class: "m-panel", id: "m-panel", "aria-label": "Destinations", hidden: true },
@@ -308,7 +339,8 @@ export function buildUi(root, h) {
     if (open) {
       focusCard = false;
       toGroup();
-      if (focus) search.focus();
+      // นิ้ว: ไม่เปิดแป้นพิมพ์เอง (บังรายการ) แตะช่องค้นหาเองเมื่ออยากพิมพ์
+      if (focus) (finger() ? title : search).focus();
     } else if (focus) find.focus();
   }
   // เปลี่ยนชั้น → เลื่อนแผงไปกลุ่มของชั้นนั้น (เฉพาะตอนช่องค้นหาว่าง); แผงซ่อนอยู่ = ค้างไว้ทำตอนเปิด
@@ -340,12 +372,16 @@ export function buildUi(root, h) {
   const slot = el("div", { class: "m-slot" });
   const info = el("button", { class: "m-info", type: "button", hidden: true, onclick: () => h.onInfo() }, "Info");
   let card = null;
+  let mini = true; // การ์ดย่อ (มีผลเฉพาะมือถือ)
+  const cardOpts = () => ({ onClose: () => h.onClose(), onReplay: (id) => h.onReplay(id), mini, onMini: (on) => { mini = on; } });
   let closing = 0; // ตัวจับเวลาตอนการ์ดกำลังเลื่อนออก
 
+  // "1 day/s" → เลข 1 ซ่อนบนมือถือ (แถบเวลาเหลือแถวเดียว)
+  const rateKids = (t) => (t.startsWith("1 ") ? [el("span", { class: "m-one" }, "1 "), t.slice(2)] : [t]);
   // แถบเวลา (เฉพาะชั้นสุริยะ: ชั้นอื่นซ่อนจริง ไม่อยู่ในลำดับ Tab)
   const dateOut = el("output", { class: "m-date" });
   const rateBtns = RATES.map((r, i) =>
-    el("button", { type: "button", class: "m-rate", "aria-pressed": "false", onclick: () => h.onRate(r) }, RATE_LABELS[i]),
+    el("button", { type: "button", class: "m-rate", "aria-pressed": "false", onclick: () => h.onRate(r) }, rateKids(RATE_LABELS[i])),
   );
   const time = el(
     "div",
@@ -360,6 +396,13 @@ export function buildUi(root, h) {
 
   const mq = globalThis.matchMedia?.("(max-width: 759px)");
   const narrow = () => !!mq?.matches;
+  const mqFinger = globalThis.matchMedia?.("(pointer: coarse)");
+  const finger = () => !!mqFinger?.matches;
+  // แป้นพิมพ์บนจอบังด้านล่าง: แผงค้นหาหดให้พอดีส่วนที่เห็น
+  const vv = globalThis.visualViewport;
+  const onKb = () => hud.style.setProperty("--kb", `${Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop))}px`);
+  vv?.addEventListener("resize", onKb);
+  vv?.addEventListener("scroll", onKb);
   setPanel(false); // เริ่มพับทุกชั้น ทุกขนาดจอ
   // ข้ามขนาดจอ (หมุนจอ/ย่อหน้าต่าง) → พับแผง
   const onMq = () => setPanel(false);
@@ -468,7 +511,7 @@ export function buildUi(root, h) {
       const S = stage.getBoundingClientRect();
       if (narrow()) {
         const wb = R(where.node) ? S.bottom - where.node.getBoundingClientRect().top : 0;
-        return { l: 0, r: 0, t: ins.t, b: wb + 8 + 0.46 * S.height }; // มือถือ: การ์ดอยู่เหนือการ์ด where
+        return { l: 0, r: 0, t: ins.t, b: wb + 8 + MINI_H }; // มือถือ: การ์ดย่ออยู่เหนือการ์ด where
       }
       return { l: ins.l, r: 14 + 320, t: 0, b: 0 };
     },
@@ -478,7 +521,7 @@ export function buildUi(root, h) {
     // quiet = ค่าที่อ่านอยู่กับที่ (ระยะถึงหลุมดำ/จากดวงอาทิตย์): ไม่มีปุ่มข้าม ไม่ประกาศ "Travelling to"
     setReadout(main, sub, quiet = false) {
       if (main == null) { where.setReadout(null); announce.textContent = ""; lastMain = null; return; }
-      where.setReadout({ k: main, v: sub || "", skip: !quiet });
+      where.setReadout({ k: narrow() ? main.replace(/^Distance (from|to)/, (_, w) => (w === "to" ? "To" : "From")) : main, v: sub || "", skip: !quiet });
       if (main !== lastMain) announce.textContent = quiet ? "" : `Travelling to ${main.split(" · ")[0]}`;
       lastMain = main;
     },
@@ -494,7 +537,8 @@ export function buildUi(root, h) {
     setFade(f) { fade.style.opacity = String(f); },
     showCard(ci) {
       clearTimeout(closing); // การ์ดเก่ากำลังเลื่อนออก: แทนที่ทันที
-      card = renderCard(ci, { onClose: () => h.onClose(), onReplay: (id) => h.onReplay(id) });
+      mini = true; // มือถือ: เปิดแบบย่อเสมอ ให้เห็นดาวก่อน
+      card = renderCard(ci, cardOpts());
       card.node.classList.add("m-in"); // เลื่อนเข้าเฉพาะตอนเปิดใหม่ ไม่ใช่ตอนอัปเดต
       slot.replaceChildren(card.node);
       hud.classList.add("card-open");
@@ -523,7 +567,7 @@ export function buildUi(root, h) {
     // วาดการ์ดที่เปิดอยู่ใหม่ (ไม่ยุ่งแผง)
     refreshCard(ci) {
       if (!card) return;
-      card = renderCard(ci, { onClose: () => h.onClose(), onReplay: (id) => h.onReplay(id) });
+      card = renderCard(ci, cardOpts());
       slot.replaceChildren(card.node);
     },
     get cardOpen() { return !!card; },
@@ -557,6 +601,6 @@ export function buildUi(root, h) {
       setNote();
       toGroup();
     },
-    destroy() { clearTimeout(closing); ro.disconnect(); document.removeEventListener("keydown", onKey); mq?.removeEventListener?.("change", onMq); root.replaceChildren(); root.classList.remove("m-live"); },
+    destroy() { clearTimeout(closing); ro.disconnect(); document.removeEventListener("keydown", onKey); mq?.removeEventListener?.("change", onMq); vv?.removeEventListener("resize", onKb); vv?.removeEventListener("scroll", onKb); root.replaceChildren(); root.classList.remove("m-live"); },
   };
 }

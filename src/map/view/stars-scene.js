@@ -279,14 +279,14 @@ export function createStarsScene(canvas, { date, systems }) {
   }
 
   // คลิก: raycast เฉพาะ mesh ที่แสดงอยู่ แล้วค่อยใช้จุดใกล้สุดบนจอ (14 px)
-  function pick(x, y) {
+  function pick(x, y, far) {
     const meshes = [];
     for (const e of sys.values()) {
       if (!near(e)) continue;
       meshes.push(e.star, ...e.planets.map((it) => it.mesh));
       if (e.comp) meshes.push(e.comp);
     }
-    return rig.pick(x, y, meshes, ids, project) ?? pickCat(x, y); // ดาวรวมมาก่อน แล้วค่อยแคตตาล็อก
+    return rig.pick(x, y, meshes, ids, project, undefined, far) ?? pickCat(x, y); // ดาวรวมมาก่อน แล้วค่อยแคตตาล็อก
   }
 
   // เน้นวงโคจรของดาวเคราะห์ที่เลือก
