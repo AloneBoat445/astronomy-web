@@ -15,7 +15,8 @@ const CLUSTERS = [
   ["Coma", 194.95, 27.98, 1.8, null, 98.5, 4], ["Perseus", 49.95, 41.51, 1.6, null, 72, 4],
 ];
 // มีจุดหมายสามมิติของตัวเองแล้ว
-const OWN = new Set(["NGC5194", "NGC4594", "NGC5457", "NGC3031", "NGC5128", "NGC0253", "NGC0224", "NGC0598", "NGC0221", "NGC0205"]);
+const OWN = new Set(["NGC5194", "NGC4594", "NGC5457", "NGC3031", "NGC5128", "NGC0253", "NGC0224", "NGC0598", "NGC0221", "NGC0205",
+  "NGC0300", "NGC3034", "IC0342", "NGC4826", "NGC4736", "NGC4258", "NGC4631", "NGC6946", "NGC5055", "NGC0891", "NGC0628", "NGC3627", "NGC4565", "NGC1068", "NGC7331", "NGC4321", "NGC4486", "NGC1365", "NGC1300", "NGC4038", "NGC4039", "NGC7318A", "NGC7318B", "NGC7319", "NGC7317"]);
 
 const sexa = (s) => { const v = s.split(":").reduce((a, x, i) => a + Math.abs(parseFloat(x)) / 60 ** i, 0); return s.startsWith("-") ? -v : v; };
 export function galType(h) {

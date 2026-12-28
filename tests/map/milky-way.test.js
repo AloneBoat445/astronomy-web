@@ -100,7 +100,7 @@ describe("loading the two catalogues", () => {
     await flush(); await flush();
     const id = (n) => [...CAT.values()].find((d) => d.name === n).id;
     expect(lay(id("Deneb"))).toBe("galaxy");
-    expect(lay(id("Vega"))).toBe("stars");
+    expect(lay(id("Pollux"))).toBe("stars");
   });
 });
 

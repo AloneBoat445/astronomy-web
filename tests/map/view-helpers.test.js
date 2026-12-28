@@ -233,15 +233,15 @@ describe("layerGroup", () => {
 describe("listGroups", () => {
   const g = listGroups(ALL);
   it("adds Nearby stars after Interstellar visitors, then the Milky Way", () => {
-    expect(g.map((x) => x.title)).toEqual(["Star", "Planets", "Dwarf planets", "Moons", "Asteroids", "Comets", "Interstellar visitors", "Nearby stars", "Milky Way", "Local Group", "Nearby universe"]);
-    const solar = g.slice(0, 7).flatMap((x) => x.items.map((i) => i.id));
+    expect(g.map((x) => x.title)).toEqual(["Star", "Planets", "Dwarf planets", "Moons", "Asteroids", "Comets", "Interstellar visitors", "Spacecraft", "Belts", "Nearby stars", "Milky Way", "Nebulae", "Star clusters", "Extreme stars", "Distant planets", "Local Group", "Nearby universe"]);
+    const solar = g.slice(0, 9).flatMap((x) => x.items.map((i) => i.id));
     expect(solar.sort()).toEqual(DESTINATIONS.map((d) => d.id).sort());
   });
   it("lists systems by distance with their planets indented under them", () => {
-    const n = g[7].items;
+    const n = g[9].items;
     expect(n.map((i) => i.id)).toEqual(STAR_DESTS.map((d) => d.id));
     expect(n[0]).toMatchObject({ id: "solar-system", sub: false });
-    const sys = STAR_DESTS.filter((d) => d.kind !== "exoplanet");
+    const sys = STAR_DESTS.filter((d) => d.system && d.kind !== "exoplanet");
     const dist = sys.map((d) => d.system.distanceLy);
     expect([...dist].sort((a, b) => a - b)).toEqual(dist);
     n.forEach((it, i) => {
@@ -254,13 +254,14 @@ describe("listGroups", () => {
       }
     });
   });
-  it("lists the Milky Way destinations in data order, by layer not kind", () => {
-    const n = g[8].items;
-    expect(n.map((i) => i.id)).toEqual(galaxyDestinations().map((d) => d.id));
-    expect(n.map((i) => i.id)).toEqual(["bright-stars", "sgr-a-star", "orion-arm", "carina-nebula", "orion-nebula", "pillars-of-creation", "crab-nebula", "ring-nebula", "pleiades", "cygnus-x-1", "omega-centauri", "lmc", "smc"]);
+  it("lists the Milky Way by theme, and every destination of the layer appears once", () => {
+    const n = g.slice(10, 15).flatMap((x) => x.items);
+    expect(n.map((i) => i.id).sort()).toEqual(galaxyDestinations().map((d) => d.id).sort());
+    expect(g[11].items.map((i) => i.id)).toContain("crab-nebula");
+    expect(g[13].items.map((i) => i.id)).toContain("cygnus-x-1");
     expect(n.every((i) => i.sub === false)).toBe(true);
     // จุดหมาย galaxy ไม่หลุดไปอยู่กลุ่มอื่น
-    const rest = g.slice(0, 8).flatMap((x) => x.items.map((i) => i.id));
+    const rest = g.slice(0, 10).flatMap((x) => x.items.map((i) => i.id));
     for (const d of GALAXY_DESTS) expect(rest).not.toContain(d.id);
   });
 });

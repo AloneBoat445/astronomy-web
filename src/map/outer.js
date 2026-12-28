@@ -1,6 +1,7 @@
 // ชั้นนอกทางช้างเผือก — คณิต/ข้อมูลล้วน (ไม่ใช้ Three)
 // หน่วย: ล้านปีแสง, ดวงอาทิตย์ที่จุดกำเนิด, กรอบ ecliptic เดียวกับทุกชั้น
 import { COSMOS, DWARFS, GROUP, MCC, OPENNGC, PULLS } from "./data/outer.js";
+import { COSMOS_MORE, DWARFS_MORE } from "./data/outer-more.js";
 import { azEl, toWorld } from "./frame.js";
 import { CENTRE, galToXyz } from "./galaxy.js";
 import { rng } from "./rng.js";
@@ -48,7 +49,7 @@ const DWARF_NOTE = "The position is real. It is drawn larger than its real size 
 const base = (g, layer, extra) => ({
   id: g.id, name: g.name, aliases: [...(g.aliases ?? [])], layer, kind: g.kind, type: g.type,
   facts: [...g.facts], sources: [...g.sources],
-  ...(g.label ? { label: g.label } : {}), ...(g.note ? { note: g.note } : {}), ...(g.rows ? { rows: g.rows } : {}), ...(g.span ? { span: g.span } : {}),
+  ...(g.minor ? { minor: true } : {}), ...(g.label ? { label: g.label } : {}), ...(g.note ? { note: g.note } : {}), ...(g.rows ? { rows: g.rows } : {}), ...(g.span ? { span: g.span } : {}),
   ...extra,
 });
 function place(g, layer) {
@@ -60,6 +61,7 @@ function place(g, layer) {
     o.r = d * Math.tan((arcmin / 60) * (Math.PI / 180)); // รัศมีจริง (ล้านปีแสง)
     o.look = g.look;
     o.big = g.big ?? 1;
+    for (const k of ["wind", "jet", "mates", "tails", "wide"]) if (g[k]) o[k] = g[k]; // ส่วนพิเศษ (cosmos-scene)
     o.viewDir = bestView(o.normal, OUT_UP, g.view ?? 17);
   } else o.r = g.r;
   return base(g, layer, o);
@@ -92,7 +94,7 @@ export function groupDestinations() {
     d.off = sub(d.pos, m.pos);
     d.viewDir = besideView(unit(toWorld(d.off)), m.normal);
   }
-  for (const [id, name, aliases, l, b, kpc, con, t, of, s] of DWARFS) {
+  for (const [id, name, aliases, l, b, kpc, con, t, of, s] of [...DWARFS, ...DWARFS_MORE]) {
     out.push({
       id, name, aliases, layer: "group", kind: "dwarfgal", type: TYPE[t], pos: galToXyz(l, b, mly(kpc / 1000)), distanceLy: mly(kpc / 1000) * 1e6, mpc: kpc / 1000,
       size: s, blue: t === "i", r: 0.012 + s * 0.009, note: DWARF_NOTE,
@@ -104,7 +106,7 @@ export function groupDestinations() {
   return out;
 }
 export function cosmosDestinations() {
-  const out = COSMOS.map((g) => {
+  const out = [...COSMOS, ...COSMOS_MORE].map((g) => {
     if (g.kind === "region") return base(g, "cosmos", { pos: { x: 0, y: 0, z: 0 }, distanceLy: 0 });
     return Object.assign(place(g, "cosmos"), { mass: g.mass ?? 0, home: !!g.home });
   });
@@ -126,14 +128,15 @@ export function outerExtent(id, dest) {
   if (id === "nearby-galaxies") return 48;
   if (!dest) return 0;
   if (dest.kind === "cluster") return dest.r * 1.6;
-  return dest.r * (dest.disc || dest.normal ? 1.15 : dest.kind === "dwarfgal" ? 1.5 : 3);
+  if (dest.kind === "void") return dest.r * 1.25;
+  return dest.r * (dest.wide ?? 1) * (dest.disc || dest.normal ? 1.15 : dest.kind === "dwarfgal" ? 1.5 : 3);
 }
 // ขอบซูม [ใกล้สุด, ไกลสุด]; a = ระยะตอนไปถึง
 export function outerLimits(id, a, dest) {
   if (id === GROUP_OV || id === "local-group") return [0.12 * a, 2.6 * a];
   if (id === COSMOS_OV || id === "laniakea") return [0.15 * a, 2.2 * a];
   if (id === "nearby-galaxies") return [6, 260];
-  if (dest?.kind === "cluster") return [0.3 * a, 5 * a];
+  if (dest?.kind === "cluster" || dest?.kind === "void") return [0.3 * a, 5 * a];
   return [dest?.normal ? 0.55 * dest.r : 0.4 * a, 5 * a];
 }
 

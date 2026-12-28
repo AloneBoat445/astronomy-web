@@ -6,7 +6,10 @@ import { toWorld } from "../frame.js";
 import { AU_PER_LY } from "../units.js";
 import { planetAngle } from "../stars.js";
 import { systemDraw, showDetail, glowSize, decorStars, frameAu } from "../sysdraw.js";
-import { faceColors, glowTex } from "./mesh.js";
+import { glowTex } from "./mesh.js";
+import { gasMat, lit, rockMat, starMat } from "./rock-mat.js";
+import { softDot } from "./nebula-view.js";
+import { rng } from "../rng.js";
 import { createRig } from "./rig.js";
 import { ciColor, magSize, nearestPx } from "../catalog.js";
 
@@ -18,6 +21,14 @@ const COMP_A = 0.18; // เส้นวงดาวคู่ (ภาพประ
 const CAT_R = 0.05; // รัศมีกรอบตอนถึงดาวแคตตาล็อก (ly)
 
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
+// ผิวดาวเคราะห์นอกระบบตามขนาด (ภาพประกอบ: ยังไม่มีภาพจริงของผิว); โทนสีต่างกันต่อดวงแบบคงที่
+const ROCK = [[0xb59c84, 0x6f5a49], [0xa9a39a, 0x66615a], [0xc08a63, 0x74452c], [0x9d9288, 0x4f4640]], GAS = [[0xe6cfa6, 0xa9764c], [0xd9c7b0, 0x8a6f5c], [0xc7d3dc, 0x5f7fa0], [0xe9b98a, 0x8c4a33]], MIST = [[0xa9d6e6, 0x4f8fb5], [0xb9dccf, 0x5b9a94], [0xc3cbe6, 0x6a78b5]];
+function exoMat(pd, time) {
+  const h = [...pd.id].reduce((v, c) => (v * 33 + c.charCodeAt(0)) >>> 0, 5), of = (l) => l[h % l.length];
+  if (pd.cls === "giant") return gasMat(pd.id, ...of(GAS), 6 + (h % 4), time);
+  if (pd.cls === "subneptune") return gasMat(pd.id, ...of(MIST), 2.5, time);
+  return rockMat(pd.id, [...of(ROCK), 0.6, 5]);
+}
 // จุดบนระนาบวงโคจร (AU, ระนาบ ecliptic ของระบบ) → พิกัด Three
 const ring = (a, t) => v3(toWorld({ x: a * Math.cos(t), y: a * Math.sin(t), z: 0 }));
 
@@ -37,6 +48,8 @@ export function createStarsScene(canvas, { date, systems }) {
   const keep = (...xs) => (disposables.push(...xs), xs[0]);
   const dotTex = keep(glowTex("rgba(255,255,255,1)", "rgba(255,255,255,0)"));
   const glowMap = keep(glowTex("rgba(255,255,255,0.9)", "rgba(255,255,255,0)"));
+  const coronaMap = keep(softDot([[0, 1], [0.14, 0.75], [0.2, 0.34], [0.34, 0.12], [0.6, 0.03], [1, 0]]));
+  const time = { value: 0 };
 
   // ดาวตกแต่ง (ไม่ใช่ข้อมูลจริง ไม่คลิกได้)
   {
@@ -63,7 +76,7 @@ export function createStarsScene(canvas, { date, systems }) {
   // attn เปิด = ขนาดจริงในระบบ (AU) วาดก่อน mesh ทึบ → ไม่ทับผิวดาวตอนดาวอยู่ข้างจอ
   const glow = (color, size, attn = false) => {
     const s = new THREE.Sprite(keep(new THREE.SpriteMaterial({
-      map: glowMap, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: !attn, sizeAttenuation: attn,
+      map: attn ? coronaMap : glowMap, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: !attn, sizeAttenuation: attn,
     })));
     if (attn) s.renderOrder = -1;
     s.scale.setScalar(size);
@@ -121,11 +134,11 @@ export function createStarsScene(canvas, { date, systems }) {
     e.near = nearG;
 
     const star = new THREE.Mesh(
-      keep(faceColors(new THREE.IcosahedronGeometry(d.starR, 3), color, s.id)),
-      keep(new THREE.MeshBasicMaterial({ vertexColors: true })),
+      keep(new THREE.SphereGeometry(d.starR, 48, 32)),
+      keep(starMat(color, time, { spots: s.star.tempK > 7000 || s.star.radiusSun < 0.05 ? 0 : 1, grain: s.star.radiusSun > 10 ? 5 : 14 })), // ดาวยักษ์: เม็ดแก๊สใหญ่
     );
     star.userData.id = s.id;
-    detail.add(star, glow(color, d.starR * 7, true));
+    detail.add(star, glow(color, d.starR * 13, true));
     e.star = star;
 
     // จุดขนาดคงที่ของดาวเคราะห์ + ดาวคู่ (ให้เห็นแม้วงในอยู่ชิดดาวบนจอ)
@@ -138,12 +151,12 @@ export function createStarsScene(canvas, { date, systems }) {
       const c = s.companion;
       const at = ring(d.companion.offsetAu, planetAngle({ name: c.name }, date)); // ตำแหน่งบนวงเป็นภาพประกอบ
       const cm = new THREE.Mesh(
-        keep(faceColors(new THREE.IcosahedronGeometry(d.companion.r, 2), c.color, c.name)),
-        keep(new THREE.MeshBasicMaterial({ vertexColors: true })),
+        keep(new THREE.SphereGeometry(d.companion.r, 40, 28)),
+        keep(starMat(c.color, time, { spots: c.radiusSun < 0.05 ? 0 : 1 })),
       );
       cm.position.copy(at);
       cm.userData.id = s.id;
-      const cg = glow(c.color, d.companion.r * 7, true);
+      const cg = glow(c.color, d.companion.r * 13, true);
       cg.position.copy(at);
       detail.add(cm, cg, orbitLine(d.companion.offsetAu, c.color, COMP_A, true));
       // แสงเรืองขนาดคงที่ของดาวคู่ (ดาวแคระขาวเล็กมาก ต้องเห็นได้)
@@ -156,10 +169,7 @@ export function createStarsScene(canvas, { date, systems }) {
 
     d.planets.forEach((pd, i) => {
       const p = s.planets.find((q) => q.id === pd.id);
-      const mesh = new THREE.Mesh(
-        keep(faceColors(new THREE.IcosahedronGeometry(pd.r, 2), pd.color, pd.id, pd.bands)),
-        keep(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 })),
-      );
+      const mesh = lit(new THREE.Mesh(keep(new THREE.SphereGeometry(pd.r, 48, 32)), keep(exoMat(pd, time))), obj.position);
       mesh.userData.id = pd.id;
       const line = orbitLine(pd.drawAu, pd.color, ORBIT_A, pd.estimated);
       detail.add(mesh, line);
@@ -170,6 +180,24 @@ export function createStarsScene(canvas, { date, systems }) {
       ids.push(pd.id);
     });
   }
+
+  // เมฆออร์ต: เปลือกจุดน้ำแข็งรอบดวงอาทิตย์ (2,000–100,000 AU) เห็นเมื่อกล้องอยู่ในระยะไม่กี่ปีแสง
+  const oort = (() => {
+    const n = 6000, r = rng("oort"), P = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const inner = r() < 0.35, d = (inner ? 2000 * 10 ** r() : 20000 * 5 ** Math.sqrt(r())) * K; // เมฆชั้นในแบนกว่า
+      const z = (r() * 2 - 1) * (inner ? 0.45 : 1), a = r() * 2 * Math.PI, q = Math.sqrt(1 - z * z);
+      P.set([d * q * Math.cos(a), d * z, d * q * Math.sin(a)], i * 3);
+    }
+    const g = keep(new THREE.BufferGeometry());
+    g.setAttribute("position", new THREE.BufferAttribute(P, 3));
+    const m = keep(new THREE.PointsMaterial({ size: 2, sizeAttenuation: false, color: 0x9fbfe0, map: dotTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const p = new THREE.Points(g, m);
+    p.visible = false;
+    scene.add(p);
+    return p;
+  })();
+  let oortOn = false;
 
   // เส้นวงโคจรวงกลม 128 จุด (AU); dashed = วงสมมติ (ไม่รู้ระยะจริง)
   function orbitLine(a, color, opacity, dashed) {
@@ -291,6 +319,7 @@ export function createStarsScene(canvas, { date, systems }) {
 
   // เน้นวงโคจรของดาวเคราะห์ที่เลือก
   function setSelected(id) {
+    oortOn = id === "oort-cloud";
     const c = cat.get(id);
     hi.visible = !!c;
     if (c) {
@@ -307,6 +336,7 @@ export function createStarsScene(canvas, { date, systems }) {
 
   // หมุนรอบตัวเองช้า ๆ (แอปไม่เรียกเมื่อลดการเคลื่อนไหว)
   function spin(dt) {
+    time.value += dt;
     for (const e of sys.values()) {
       if (!e.detail?.visible) continue;
       e.star.rotation.y += dt * 0.05;
@@ -332,6 +362,8 @@ export function createStarsScene(canvas, { date, systems }) {
     }
     if (best) light.position.copy(best.obj.position);
     light.visible = !!best;
+    oort.visible = oortOn;
+    if (oortOn) oort.material.opacity = 0.75 * Math.min(1, Math.max(0, (9 - camera.position.length()) / 5));
     renderer.render(scene, camera);
   }
 
@@ -345,6 +377,7 @@ export function createStarsScene(canvas, { date, systems }) {
   // รัศมี (ly) ที่ควรเห็นในกรอบเมื่อไปถึง id: ระบบทั้งระบบ / ดาวเคราะห์ + ดาวแม่
   function extent(id) {
     if (cat.has(id)) return CAT_R;
+    if (id === "oort-cloud") return 1.75;
     const it = items.get(id);
     if (!it) return 0;
     const s = it.sys.s;
@@ -362,7 +395,7 @@ export function createStarsScene(canvas, { date, systems }) {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
     setDate, setScale() {}, pos, place, rest, follow, pose, resize, setShift, setUp: rig.setUp, project, pick, setSelected, spin, render, dispose,
-    setVisible, setOpacity, extent, setCatalog, hasCat: (id) => cat.has(id),
+    setVisible, setOpacity, ease: rig.ease, extent, setCatalog, hasCat: (id) => cat.has(id),
     get size() { return { w: rig.w, h: rig.h }; },
   };
 }

@@ -121,7 +121,7 @@ export const COSMOS = [
     sources: [TULLY, OPENNGC],
   },
   {
-    id: "virgo-cluster", name: "Virgo Cluster", aliases: ["M87", "Messier 87", "Virgo A"], kind: "cluster", type: "Cluster of galaxies",
+    id: "virgo-cluster", name: "Virgo Cluster", aliases: ["Virgo galaxies"], kind: "cluster", type: "Cluster of galaxies",
     l: 283.78, b: 74.49, mpc: 16.5, r: 9, mass: 1.1, home: true,
     facts: [
       "The Virgo Cluster holds about 2,000 galaxies.",

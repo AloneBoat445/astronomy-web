@@ -1,15 +1,16 @@
 // จัดกรอบ: ระยะภาพรวม/ระยะถึง, ขอบเขตซูม, มุมกล้องตอนถึง
 import { arrivalDist, zoomLimits } from "../../bodies.js";
-import { dirFrom, fitPoints, litAz, moonSideAz, overviewDist, sideAz } from "../../frame.js";
+import { dirFrom, fitPoints, litAz, moonAz, moonSideAz, overviewDist, sideAz } from "../../frame.js";
 import { ovLimits } from "../../galaxy-geom.js";
 import { GALAXY_OV } from "../../galaxy.js";
 import { CYGNUS } from "../../cygnus.js";
 import { isCatId } from "../../catalog.js";
 import { OV_OF } from "../../edge.js";
+import { modelLimits, modelR } from "../../models.js";
 import { NEBULA, nebulaLimits } from "../../nebula.js";
 import { OUT_UP, elevation, outerAe, outerExtent, outerLimits } from "../../outer.js";
 import { EDGE_LY, OVERVIEW } from "../../stars.js";
-import { EL, GAL_AE, GAL_EL, GAL_UP, LIT_KINDS, OUTER, OVS, OV_ALL, OV_PAD, OV_PTS, SYS_R, WORLD_UP, act, find, lay, sid, size } from "./state.js";
+import { EL, GAL_AE, GAL_EL, GAL_SIDE_AE, GAL_UP, LIT_KINDS, OUTER, OVS, OV_ALL, OV_PAD, OV_PTS, SYS_R, WORLD_UP, act, find, lay, sid, size } from "./state.js";
 
 // ---- จัดกรอบ ----
 // ภาพรวมทั้งระบบ พอดีกับพื้นที่ที่แผงไม่บัง
@@ -79,6 +80,7 @@ export function limits(ctx, id) {
     if (id === OVERVIEW) return [0.02 * starsOv(ctx), starsEdge(ctx)];
     const a = arriveDist(ctx, id);
     if (NEBULA[id]) return nebulaLimits(NEBULA[id].r, a); // เนบิวลา: ซูมเข้าไปในเมฆได้
+    if (modelR(id)) return modelLimits(id, a);
     if (id === "cygnus-x-1") return [2.7 * CYGNUS.r, 4 * a]; // ใกล้กว่านี้กล้องทะลุเข้าไปในดาว
     if (id === "bright-stars") return [60, 14000]; // จากดาวใกล้สุด ถึงเห็นวัตถุไกลรอบ ๆ
     if (lay(id) === "galaxy" && isCatId(id)) return [0.2 * a, 14000];
@@ -108,10 +110,10 @@ export function hostAz(ctx, hostId, satId) {
   const sun = { x: -e.x / el, z: -e.z / el }; // ทิศโฮสต์→ดวงอาทิตย์
   return moonSideAz(off, arrivalDist(find(hostId), ctx.S), w / h, solar.fov, EL, sun);
 }
-// บริวารของดาวเคราะห์: ดาวแม่อยู่ด้านข้างจอ (ทิศกล้องตั้งฉากกับแนวบริวาร→ดาวแม่)
+// บริวารของดาวเคราะห์: ผิวด้านสว่างเต็มตา ดาวแม่ลอยอยู่ข้างหลัง
 export function satAz(ctx, id, az) {
   const p = ctx.solar.pos(id), c = ctx.solar.pos(find(id).parent);
-  return sideAz({ x: c.x - p.x, y: c.y - p.y, z: c.z - p.z }, az, 85);
+  return moonAz({ x: c.x - p.x, z: c.z - p.z }, { x: -p.x, z: -p.z }, az);
 }
 // ดาวเคราะห์นอกระบบ: ดาวแม่อยู่ด้านข้างในกรอบ ค่อนมาฝั่งที่ถูกแสง (กรอบ extent = วงโคจร + ดาว)
 // ระบบดาว: วงโคจรขนานระนาบ ecliptic → มุมเงยปกติเห็นระนาบวงทุก az (คง az เดิม ไม่หมุนเปล่า ๆ)
@@ -132,8 +134,13 @@ export function arriveAz(ctx, id, az) {
 }
 // มุมกล้องตอนถึง {az, el}: ชั้น galaxy = มุมคงที่จากขั้วดาราจักร; ชั้นอื่น = el ปกติ, az ตามกฎของวัตถุ (fit) หรือคงเดิม
 export function endAe(ctx, id, az, fit) {
-  if (lay(id) === "galaxy") return GAL_AE;
+  if (lay(id) === "galaxy") return id === "fermi-bubbles" ? GAL_SIDE_AE : GAL_AE;
   if (OUTER.has(lay(id))) return outerAe(id, lay(id), find(id));
+  const d = find(id);
+  if (fit && lay(id) === "solar" && LIT_KINDS.has(d?.kind)) { // วัตถุที่ลอยเหนือ/ใต้ระนาบมาก: กล้องเอียงไปหาแสงอาทิตย์
+    const p = ctx.solar.pos(id), r = Math.hypot(p.x, p.y, p.z) || 1;
+    return { az: arriveAz(ctx, id, az), el: EL + 0.8 * Math.asin(-p.y / r) };
+  }
   return { az: fit ? arriveAz(ctx, id, az) : az, el: EL };
 }
 // แกนขึ้นของชั้น: galaxy = ขั้วเหนือดาราจักร, ชั้นอื่น = ขั้วเหนือ ecliptic

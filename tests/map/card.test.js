@@ -96,7 +96,7 @@ describe("cardInfo — galaxy layer", () => {
     expect(c.sources.some((s) => s.url.includes("1904.05721"))).toBe(true);
     expect(c.facts.length).toBeGreaterThan(1);
     expect(c.replay).toBe(false);
-    expect(c.readMore).toBeNull();
+    expect(c.readMore).toBe("/explore/falling-into-a-black-hole/");
   });
   it("Sagittarius A* card: mass (GRAVITY), EHT 2022 image, illustrative orbits note", () => {
     const c = cardInfo(findDestination("sgr-a-star", LIVE), d);

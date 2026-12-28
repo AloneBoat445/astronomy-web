@@ -1,7 +1,8 @@
 // ข้อมูลบนการ์ด — คณิตล้วน (ไม่ยุ่ง DOM)
 // ทุกตัวเลขที่โชว์ต้องมีที่มาใน sources
+import { readLink } from "./read.js";
 import { formatDistance } from "./units.js";
-import { distanceFromEarthKm, MOON_KM, TRUE_MIN } from "./bodies.js";
+import { craft, distanceFromEarthKm, MOON_KM, TRUE_MIN } from "./bodies.js";
 import { AU_KM } from "./units.js";
 import { PLANETS } from "./data/planets.js";
 import { catRows } from "./catalog.js";
@@ -24,9 +25,12 @@ export const fmtDate = (d) =>
 // แถวระยะจากโลก (คำนวณใหม่ตามวันที่ของนาฬิกา)
 export function distRow(dest, date) {
   if (dest.id === "earth") return { key: "dist", label: "Distance from Earth", value: "You are here" };
+  if (dest.kind === "region") return { key: "dist", label: "Where", value: dest.span };
   if (dest.id === "moon") {
     return { key: "dist", label: "Distance from Earth", value: `${formatDistance(MOON_KM)} (average)` };
   }
+  const c = dest.kind === "craft" && craft(dest.id);
+  if (c && date.getTime() < Date.parse(c.from)) return { key: "dist", label: "Distance from Earth", value: `Shown from ${fmtDate(new Date(c.from))}` };
   return {
     key: "dist",
     label: "Distance from Earth",
@@ -64,11 +68,12 @@ export const FAR_NOTE = "Measured by parallax. Beyond about 1,000 light-years th
 // การ์ดดาวแคตตาล็อก (ทั้งชั้นดาวใกล้และชั้น Milky Way)
 const catCard = (dest) => ({
   id: dest.id, name: dest.name, type: dest.type, rows: catRows(dest.cat), facts: [], sources: dest.sources,
-  readMore: null, replay: false, note: dest.cat.d > 1000 ? FAR_NOTE : null,
+  readMore: readLink(dest), replay: false, note: dest.cat.d > 1000 ? FAR_NOTE : null,
 });
 
 // การ์ดชั้นดาวใกล้: ระบบดาว / ดาวเคราะห์นอกระบบ / จุดกลับบ้าน
 function starCard(dest) {
+  if (dest.kind === "region") return { id: dest.id, name: dest.name, type: dest.type, rows: [{ key: "dist", label: "Where", value: dest.span }], facts: dest.facts, sources: dest.sources, readMore: readLink(dest), replay: false, note: dest.note };
   const s = dest.system;
   const rows = [];
   let note = null;
@@ -107,7 +112,7 @@ function starCard(dest) {
   }
   return {
     id: dest.id, name: dest.name, type: dest.type, rows,
-    facts: dest.facts, sources: dest.sources, readMore: null, replay: false, note,
+    facts: dest.facts, sources: dest.sources, readMore: readLink(dest), replay: false, note,
   };
 }
 
@@ -115,15 +120,15 @@ export const ARM_NOTE = "The Sun's position is real; the spiral arms are an illu
 
 // การ์ดชั้น Milky Way: ระยะจากดวงอาทิตย์ (ปีแสง, kpc ของเปเปอร์เป็นหมายเหตุ)
 function galaxyCard(dest) {
-  const row = dest.kind === "region"
-    ? { key: "dist", label: "Distance from the Sun", value: "100 to 3,000 light-years" }
+  const row = dest.span || dest.kind === "region"
+    ? { key: "dist", label: "Distance from the Sun", value: dest.span ?? "100 to 3,000 light-years" }
     : dest.here
     ? { key: "dist", label: "Distance from the Sun", value: "The Sun lies inside it", note: `marker drawn ${nf(dest.distanceLy)} light-years along the arm` }
     : { key: "dist", label: "Distance from the Sun", value: ly(dest.distanceLy),
         ...(isNum(dest.kpc) ? { note: `${dest.kpc.toLocaleString("en-US", { maximumFractionDigits: 3 })} kpc` } : {}) };
   return {
     id: dest.id, name: dest.name, type: dest.type, rows: [row],
-    facts: dest.facts, sources: dest.sources, readMore: null, replay: false,
+    facts: dest.facts, sources: dest.sources, readMore: readLink(dest), replay: false,
     note: dest.here ? ARM_NOTE : dest.note ?? null,
   };
 }
@@ -138,7 +143,7 @@ function outerCard(dest) {
     : { key: "dist", label: "Distance from the Sun", value: v < 1e6 ? ly(Math.round(v / 1000) * 1000) : mlyText(v / 1e6), note: pc };
   return {
     id: dest.id, name: dest.name, type: dest.type, rows: [row, ...(dest.rows ?? [])],
-    facts: dest.facts, sources: dest.sources, readMore: null, replay: false, note: dest.note ?? null,
+    facts: dest.facts, sources: dest.sources, readMore: readLink(dest), replay: false, note: dest.note ?? null,
   };
 }
 
@@ -156,6 +161,7 @@ function noteFor(dest, trueScale) {
       ? `${tinyAtTrue(dest) ? "Shown at its real distance, but at a minimum size because it is tiny." : "Shown at its real size and distance."} Its position along the orbit is illustrative.`
       : `Drawn much closer to ${parentName(dest.parent)} than it really is (not to scale). Its position along the orbit is illustrative.`;
   }
+  if (dest.kind === "craft") return "The probe is drawn millions of times larger than it is. Its path is worked out from its measured position and speed.";
   if (SMALL_KINDS.has(dest.kind)) {
     if (!trueScale) return "Drawn larger than its real size so it can be seen (not to scale).";
     return tinyAtTrue(dest) ? "Too small to see at true scale, so it is drawn at a minimum size." : null;
@@ -176,7 +182,7 @@ export function cardInfo(dest, date, sbdb = null, trueScale = false) {
 
   // ที่มา: ของวัตถุเอง + ที่มาของระยะที่คำนวณ + ข้อมูลสด
   const src = [...dest.sources];
-  const calc = dest.id !== "earth" && dest.id !== "moon"; // ระยะคำนวณจากวงโคจร
+  const calc = dest.id !== "earth" && dest.id !== "moon" && dest.kind !== "region"; // ระยะคำนวณจากวงโคจร
   if (calc) src.push(JPL_POS); // ตำแหน่งโลก (และดาวเคราะห์)
   if (calc && (dest.kind === "visitor" || SMALL_KINDS.has(dest.kind))) src.push(JPL_SBDB); // ธาตุวงโคจรของวัตถุ
   if (live && !live.pending) src.push(JPL_SBDB);
@@ -190,8 +196,8 @@ export function cardInfo(dest, date, sbdb = null, trueScale = false) {
     rows,
     facts: dest.facts,
     sources,
-    readMore: dest.articleSlug ? `/explore/${dest.articleSlug}/` : null,
+    readMore: readLink(dest),
     replay: dest.kind === "visitor",
-    note: noteFor(dest, trueScale),
+    note: dest.note ?? noteFor(dest, trueScale),
   };
 }

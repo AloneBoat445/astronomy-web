@@ -19,7 +19,10 @@ import { createRig } from "./rig.js";
 import { createCloudPass } from "./cloud-pass.js";
 import { createCygnus } from "./cygnus-view.js";
 import { GLOW_STOPS, createNebula, softDot } from "./nebula-view.js";
-import { NEBULA, fadeFor } from "../nebula.js";
+import { NEBULA, NEB_BIG, fadeFor, screenPx } from "../nebula.js";
+import { CLUSTERS, MODEL_FRAME, ODDS, modelR } from "../models.js";
+import { createCluster } from "./cluster-view.js";
+import { createOdd } from "./odd-view.js";
 
 const U = DISC_LY / 10; // 1 หน่วย mockup (รัศมีดิสก์ = 10) = 5,000 ly
 const BLUE = 0x8fb0db; // --blue ใน MASTER.md: ดวงอาทิตย์ "you are here" + จุดที่เลือก
@@ -34,6 +37,8 @@ const FRAME_DEF = 5000;
 const NEB_FRAME = 1.4; // เนบิวลา: กรอบเมื่อไปถึง = รัศมีเมฆ × ค่านี้
 const TOP = mapTier({ width: Infinity, cores: Infinity }); // ไม่ส่ง tier มา = ระดับสูงสุด
 const BLOOM = [0.6, 0.5, 0.32]; // strength, radius, threshold (mockup)
+const MINOR_LY = 9000; // ป้ายวัตถุรอง: ขึ้นเมื่อกล้องใกล้กว่านี้ (ly) หรือถูกเลือก
+const MINOR_A = 0.4; // จุดของวัตถุรองจางกว่าจุดหลัก
 const STAR_PX = 3; // ขนาดดาวบนจอสูงสุด (px CSS) — ซูมใกล้แล้วไม่กลายเป็นก้อน
 const BG_PX = 2.5;
 const BULGE_A = 0.42; // ใจกลาง+คานหรี่ลง (กันก้อนขาวแบน)
@@ -226,15 +231,37 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   at.set(GALAXY_OV, C0.clone());
 
   // 9) เนบิวลาสามมิติ (ray march) — วาดเมื่อใหญ่พอบนจอเท่านั้น
+  // สร้างเมื่อเข้าใกล้ครั้งแรก (มีหลายสิบแบบ: ไม่ต้องสร้างทั้งหมดตอนเปิดชั้น); sel = วาดเฉพาะตอนถูกเลือก
+  let sel = null;
+  const lazy = (id, r, make, only = false) => {
+    let m = null, px = 0;
+    return {
+      id, get px() { return px; }, get big() { return px >= NEB_BIG; }, get mesh() { return m?.mesh; }, get mark() { return m?.markR ? m : null; },
+      update(cam, h, t) {
+        px = only && sel !== id ? 0 : screenPx(r, cam.position.distanceTo(at.get(id)), cam.fov, h);
+        if (!m && fadeFor(px) > 0) scene.add((m = make()).root);
+        if (!m) return;
+        if (only && sel !== id) m.root.visible = false;
+        else m.update(cam, h, t);
+      },
+      tick: (dt) => m?.tick?.(dt),
+      dispose: () => m?.dispose(),
+    };
+  };
+  const galAxes = new THREE.Matrix4().makeBasis(GY, GZ, GX); // y ของแบบ = ขั้วเหนือดาราจักร
   const nebs = [];
   const arrive = { dir: galView(GAL_TILT, GAL_SIDE), up: toWorld(galBasis()[2]) }; // ท่ากล้องตอนไปถึงทุกจุดหมายของชั้น
   for (const d of dests) {
     const k = NEBULA[d.id];
-    if (!k) continue;
-    const n = createNebula(d.id, at.get(d.id), k, arrive);
-    scene.add(n.root);
-    nebs.push(Object.assign(n, { id: d.id }));
+    if (k) nebs.push(lazy(d.id, k.r, () => createNebula(d.id, at.get(d.id), k.gal ? { ...k, axes: galAxes } : k, arrive), k.sel));
   }
+  // กระจุกดาว ดาวสุดขั้ว ดาวเคราะห์ไกล
+  const things = [];
+  for (const d of dests) {
+    if (CLUSTERS[d.id]) things.push(lazy(d.id, modelR(d.id), () => createCluster(d.id, at.get(d.id))));
+    else if (ODDS[d.id]) things.push(lazy(d.id, modelR(d.id), () => createOdd(d.id, at.get(d.id), arrive)));
+  }
+  const minor = new Set(dests.filter((d) => d.minor).map((d) => d.id));
   // 10) Cygnus X-1: ดาวยักษ์ + หลุมดำ
   const cyg = at.has("cygnus-x-1") ? createCygnus(at.get("cygnus-x-1"), arrive) : null;
   if (cyg) scene.add(cyg.root);
@@ -287,11 +314,13 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   scene.add(rings);
   const ringAt = new Map(RING_LABELS.map((d) => [d.id, v3(toWorld(d.pos))]));
   // จุดของจุดหมายหายไปเมื่อภาพสามมิติของมันใหญ่พอแล้ว
-  const models = [...nebs, ...(cyg ? [Object.assign(cyg, { id: "cygnus-x-1" })] : [])];
+  const models = [...nebs, ...things, ...(cyg ? [Object.assign(cyg, { id: "cygnus-x-1" })] : [])];
+  const modelOf = new Map(models.map((m) => [m.id, m]));
   function dimMarks() {
     const a = marks.geometry.attributes.color;
     for (const m of models) {
-      const i = ids.indexOf(m.id), v = 1 - fadeFor(m.px);
+      const i = ids.indexOf(m.id), v = (1 - fadeFor(m.px)) * (minor.has(m.id) && m.id !== sel ? MINOR_A : 1);
+      if (i < 0) continue; // โครงสร้างใหญ่ไม่มีจุด
       if (Math.abs(a.getW(i) - v) > 0.01) { a.setW(i, v); a.needsUpdate = true; }
     }
   }
@@ -343,7 +372,10 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
     if (ringAt.has(id)) return ringA > 0.3 ? rig.project(ringAt.get(id), 0) : OFF;
     if (far.has(id) && farA < 0.5) return OFF;
     if (cyg && id === "cygnus-x-1" && cyg.px > 60) return rig.project(cyg.hole, 0.35 * CYGNUS.r); // ป้ายชี้หลุมดำ ไม่ใช่กลางธาร
-    return at.has(id) ? rig.project(at.get(id), 0) : OFF;
+    if (minor.has(id) && id !== sel && camera.position.distanceTo(at.get(id)) > MINOR_LY) return OFF;
+    const m = modelOf.get(id), big = m && m.px > 12 && m.px < 0.32 * rig.h; // เห็นทั้งก้อน: ป้ายอยู่ข้างวัตถุ ไม่ทับกลาง
+    if (big && m.mark) return rig.project(m.mark.mark, m.mark.markR);
+    return at.has(id) ? rig.project(at.get(id), big ? (NEBULA[id]?.r ?? modelR(id)) * 0.9 : 0) : OFF;
   }
 
   // คลิก: ไม่มี mesh → จุดที่ใกล้สุดบนจอ (14 px)
@@ -353,6 +385,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   const cAttr = marks.geometry.attributes.color;
   const ink = new THREE.Color(INK), blue = new THREE.Color(BLUE);
   function setSelected(id) {
+    sel = id;
     ids.forEach((x, i) => {
       const c = x === id ? blue : ink;
       cAttr.setXYZ(i, c.r, c.g, c.b); // ไม่แตะความทึบ
@@ -402,7 +435,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   }
 
   // ดิสก์ไม่หมุนเอง (แขนต้องผ่านดวงอาทิตย์ตลอด) — กล้องหมุนช้า ๆ ผ่าน rest()
-  function spin(dt) { cyg?.tick(dt); }
+  function spin(dt) { cyg?.tick(dt); for (const t of things) t.tick(dt); }
 
   const clouds = createCloudPass(renderer, scene, camera);
 
@@ -423,6 +456,7 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
     if (!shown) return;
     nearDim();
     for (const n of nebs) n.update(camera, rig.h, T);
+    for (const t of things) t.update(camera, rig.h);
     cyg?.update(camera, rig.h);
     fadeFar();
     dimMarks();
@@ -439,12 +473,12 @@ export function createGalaxyScene(canvas, { dests, tier } = {}) {
   const setOpacity = (a) => { canvas.style.opacity = String(Math.min(1, Math.max(0, a))); };
 
   // รัศมี (ly) ที่ควรเห็นในกรอบเมื่อไปถึง id
-  const extent = (id) => (!at.has(id) ? 0 : isCatId(id) ? FRAME_CAT : NEBULA[id] ? NEBULA[id].r * NEB_FRAME : FRAME[id] ?? FRAME_DEF);
+  const extent = (id) => (!at.has(id) ? 0 : isCatId(id) ? FRAME_CAT : NEBULA[id] ? NEBULA[id].r * NEB_FRAME : modelR(id) ? modelR(id) * MODEL_FRAME(id) : FRAME[id] ?? FRAME_DEF);
 
   function dispose() {
     controls.dispose();
     for (const x of disposables) x.dispose?.();
-    for (const n of nebs) n.dispose();
+    for (const n of [...nebs, ...things]) n.dispose();
     cyg?.dispose();
     clouds.dispose();
     for (const g of discGeo) g.dispose();

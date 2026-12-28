@@ -23,15 +23,21 @@ export function setClock(ctx, c) {
 // ---- ลูปวาด ----
 export function measure(ctx, now, ms) {
   const { bh, vis } = ctx;
-  const outer = vis.group || vis.cosmos;
-  const key = `${ctx.layer}|${vis.galaxy}|${vis.group}|${vis.cosmos}|${bh.a > 0}|${bh.to}`;
+  const outer = vis.group || vis.cosmos, near = vis.solar || vis.stars;
+  const key = `${ctx.layer}|${vis.solar}|${vis.stars}|${vis.galaxy}|${vis.group}|${vis.cosmos}|${bh.a > 0}|${bh.to}`;
   if (key !== ctx.mKey) { ctx.mKey = key; ctx.mSince = now; ctx.mBuf = []; }
-  const ok = canMeasure({ hidden: document.hidden, paused: !ms, active: vis.galaxy || outer || bh.a > 0, sinceMs: now - ctx.mSince });
+  const ok = canMeasure({ hidden: document.hidden, paused: !ms, active: near || vis.galaxy || outer || bh.a > 0, sinceMs: now - ctx.mSince });
   if (!ok) { ctx.mBuf = []; return; }
   const r = frameAvg(ctx.mBuf, ms);
   ctx.mBuf = r.buf;
   if (ctx.mBuf.length < 60 || now - ctx.mChk < 2000) return;
   ctx.mChk = now;
+  if (near && !vis.galaxy && !outer && !bh.a) { // ชั้นสุริยะ/ดาวใกล้ไม่มีระดับคุณภาพ: ลดความละเอียดภาพแทน
+    if (r.avg > 33) for (const L of ["solar", "stars"]) if (vis[L]) ctx.scs[L].ease();
+    ctx.mBuf = [];
+    ctx.mSince = now;
+    return;
+  }
   const next = stepDownMap(ctx.tier, r.avg, { hasBh: bh.a > 0 && !!ctx.bhv && !ctx.bhDead, neb: LS.some((L) => vis[L] && ctx.scs[L].nebBig), disc: vis.galaxy }); // ไม่มีหลุมดำให้วาด = ข้ามขั้นของมัน
   if (next === ctx.tier) return;
   ctx.tier = next;

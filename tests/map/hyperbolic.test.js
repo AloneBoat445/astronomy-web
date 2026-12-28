@@ -23,7 +23,7 @@ describe("hyperbolic", () => {
     const o = VISITORS[0];
     expect(visitorPath(o, new Date("2017-01-01"), new Date("2018-06-01"), 50)).toHaveLength(50);
   });
-  it("has both visitors", () => {
-    expect(VISITORS.map((v) => v.id)).toEqual(["oumuamua", "3i-atlas"]);
+  it("has all three visitors", () => {
+    expect(VISITORS.map((v) => v.id)).toEqual(["oumuamua", "3i-atlas", "borisov"]);
   });
 });

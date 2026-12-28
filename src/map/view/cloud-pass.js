@@ -30,6 +30,7 @@ export function createCloudPass(renderer, scene, camera) {
     quad.visible = false;
     let any = false;
     for (const c of clouds) {
+      if (!c.mesh) continue; // ยังไม่ได้สร้าง
       const on = c.big && c.mesh.parent.visible;
       c.mesh.layers.set(on ? LAYER : 0);
       // แผ่นแยก: ช่อง a เก็บความใสสะสม (a × T); วาดตรง: ไม่แตะ a

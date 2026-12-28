@@ -2,53 +2,30 @@
 // ตำแหน่งทั้งหมดมาจากโมดูลคณิต (bodies / hyperbolic) แล้วแปลงด้วย toWorld ที่เดียว
 import * as THREE from "three";
 import { PLANETS } from "../data/planets.js";
-import { VISITORS } from "../data/visitors.js";
+import { CRAFT, VISITORS } from "../data/visitors.js";
 import { SMALL } from "../data/smallbodies.js";
 import { MOONS } from "../data/moons.js";
 import { DESTINATIONS } from "../search.js";
 import { visitorPath } from "../hyperbolic.js";
-import { bodyPos, drawRadius, moonOffset, moonDrawDist, orbitPoints, satDrawDist, satOffset } from "../bodies.js";
+import { TILT, bodyPos, drawRadius, moonOffset, moonDrawDist, orbitPoints, satDrawDist, satOffset, satPlane } from "../bodies.js";
 import { smallOrbit } from "../kepler.js";
-import { toWorld } from "../frame.js";
-import { surfaceColor } from "../surface.js";
+import { outside, toWorld } from "../frame.js";
 import { rng } from "../rng.js";
-import { faceColors, glowTex } from "./mesh.js";
+import { glowTex } from "./mesh.js";
 import { KINDS, SEGS, planetMat, ringMesh, loadEarth } from "./planet-mat.js";
-import { lodPlan } from "../lod.js";
+import { rockLod, starMat } from "./rock-mat.js";
+import { softDot } from "./nebula-view.js";
+import { createBelts } from "./belt-view.js";
+import { createTail } from "./comet-view.js";
+import { createCraft } from "./craft-view.js";
 import { createRig } from "./rig.js";
 
+const MINOR_AU = 4; // วัตถุเล็กที่ไม่เด่น: กล้องใกล้กว่านี้ถึงมีป้าย
 const SMALL_OP = 0.12; // วงโคจรวัตถุเล็กจางกว่าดาวเคราะห์ (ไม่ตัดภาพรวม) — เลือกแล้วเข้มขึ้น
 const SMALL_KINDS = new Set(["dwarf", "asteroid", "comet"]);
 const YEAR = 365.25 * 864e5;
 const SUN_GOLD = 0xffc46b;
 const PATH_BLUE = 0x38bdf8;
-
-// จุดกลางหน้า (พิกัด mesh: Y = เหนือ) → เวกเตอร์หนึ่งหน่วยแบบ z = เหนือ (กลับด้านของ toWorld)
-function faceDirs(geo) {
-  const pos = geo.attributes.position;
-  const out = [];
-  for (let i = 0; i < pos.count; i += 3) {
-    const x = pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2);
-    const y = pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2);
-    const z = pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2);
-    const l = Math.hypot(x, y, z) || 1;
-    out.push({ x: x / l, y: -z / l, z: y / l });
-  }
-  return out;
-}
-
-// ระบายสีต่อหน้าตามพื้นผิวของดาว (surface.js)
-function paint(geo, id) {
-  const c = new THREE.Color();
-  const dirs = faceDirs(geo);
-  const arr = new Float32Array(dirs.length * 9);
-  dirs.forEach((p, f) => {
-    c.setHex(surfaceColor(id, p));
-    for (let k = 0; k < 3; k++) arr.set([c.r, c.g, c.b], f * 9 + k * 3);
-  });
-  geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
-  return geo;
-}
 
 const v3 = (p) => new THREE.Vector3(p.x, p.y, p.z);
 
@@ -97,23 +74,26 @@ export function createScene(canvas, { date }) {
   const time = { value: 0 }; // เวลาร่วมของ shader ดาวเคราะห์ (เมฆ/กระแสเลื่อนช้า ๆ)
   const dotTex = keep(glowTex("rgba(255,255,255,1)", "rgba(255,255,255,0)"));
 
+  const belts = keep(createBelts(renderer.getPixelRatio()));
+  scene.add(belts.root);
+
   for (const d of DESTINATIONS) {
+    if (d.kind === "region") continue; // แถบวัตถุ: วาดใน belt-view.js
     const r = drawRadius(d);
     const obj = new THREE.Group();
     const g = new THREE.Group(); // ส่วนที่ย่อ/ขยายตามสเกล
     obj.add(g);
     let mesh;
     if (d.kind === "star") {
-      const geo = keep(paint(new THREE.IcosahedronGeometry(r, 2), d.id));
       // ดวงอาทิตย์สว่างในตัว (ไม่ต้องรับแสง)
-      mesh = new THREE.Mesh(geo, keep(new THREE.MeshBasicMaterial({ vertexColors: true })));
+      mesh = new THREE.Mesh(keep(new THREE.SphereGeometry(r, ...SEGS)), keep(starMat(0xffc56e, time)));
       const glow = new THREE.Sprite(
         keep(new THREE.SpriteMaterial({
-          map: keep(glowTex("rgba(255,200,120,0.9)", "rgba(255,150,60,0)")),
+          map: keep(softDot([[0, 1], [0.14, 0.75], [0.2, 0.34], [0.34, 0.12], [0.6, 0.03], [1, 0]])), color: 0xffb866,
           blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,
         })),
       );
-      glow.scale.setScalar(r * 7);
+      glow.scale.setScalar(r * 13);
       // แสงขนาดคงที่บนจอ ให้เห็นดวงอาทิตย์จากไกล ๆ
       const far = new THREE.Sprite(glow.material.clone());
       keep(far.material);
@@ -123,16 +103,16 @@ export function createScene(canvas, { date }) {
       g.add(glow);
       obj.add(far);
     } else if (d.kind === "visitor") {
-      const geo = keep(faceColors(new THREE.IcosahedronGeometry(r, 0), 0xb9c4d8, d.id));
-      mesh = new THREE.Mesh(geo, keep(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 })));
-      g.scale.set(1.6, 0.6, 0.6); // ทรงยาว (ภาพประกอบ)
+      mesh = rockLod(d.id === "oumuamua" ? "eros" : "67p", r * 0.7, keep); // หินแดงทรงยาว / ดาวหาง (ภาพประกอบ)
+      if (d.id === "oumuamua") g.scale.set(1.9, 0.6, 0.6);
+    } else if (d.kind === "craft") {
+      mesh = createCraft(d.id, r * 0.6, keep);
     } else if (d.kind === "comet") {
       // หัวดาวหาง: จุดเล็กสว่าง + แสงฟุ้ง (หางสร้างด้านล่าง)
-      const geo = keep(new THREE.IcosahedronGeometry(r * 0.5, 1)); // หัวเล็กกว่าแสงฟุ้ง
-      mesh = new THREE.Mesh(geo, keep(new THREE.MeshBasicMaterial({ color: 0xeaf6ff })));
+      mesh = rockLod(d.id, r * 0.5, keep); // แกนหินเข้ม เล็กกว่าแสงฟุ้ง
       const glow = new THREE.Sprite(
         keep(new THREE.SpriteMaterial({
-          map: keep(glowTex("rgba(210,235,255,0.95)", "rgba(150,200,255,0)")),
+          map: keep(glowTex("rgba(170,205,215,0.55)", "rgba(90,150,160,0)")),
           blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,
         })),
       );
@@ -151,16 +131,20 @@ export function createScene(canvas, { date }) {
         g.add(ring);
         mesh.rotation.x = 0.47; // แกนดาวเอียงเท่าวงแหวน
       }
-      if (d.id === "uranus") { mesh.rotation.order = "ZYX"; mesh.rotation.z = 1.7; } // แกนนอนตะแคง: หมุนรอบแกนตัวเองก่อนแล้วค่อยเอียง
-    } else {
-      // ดาวแคระ/ดวงจันทร์: low-poly 3 ระดับ ใกล้กล้องละเอียด ไกลหยาบ (lod.js) ใช้วัสดุร่วมกัน
-      const mat = keep(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1, metalness: 0 }));
-      mesh = new THREE.LOD();
-      for (const { detail, dist } of lodPlan(d.id, r)) {
-        const lvl = new THREE.Mesh(keep(paint(new THREE.IcosahedronGeometry(r, detail), d.id)), mat);
-        lvl.userData.id = d.id;
-        mesh.addLevel(lvl, dist);
+      if (d.id === "uranus") {
+        mesh.rotation.order = "ZYX"; mesh.rotation.z = TILT.uranus; // แกนนอนตะแคง: หมุนรอบแกนตัวเองก่อนแล้วค่อยเอียง
+        // วงแหวนบาง: วงในจาง ๆ + วงเอปไซลอนที่สว่างสุด (ราว 2 เท่ารัศมีดาว)
+        for (const [a, b, op] of [[1.64, 1.66, 0.22], [1.75, 1.765, 0.22], [1.87, 1.885, 0.25], [1.995, 2.012, 0.6]]) {
+          const ring = new THREE.Mesh(keep(new THREE.RingGeometry(r * a, r * b, 128)), keep(new THREE.MeshBasicMaterial({ color: 0x9aa7b0, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false })));
+          ring.rotation.set(Math.PI / 2, 0, 0);
+          const hold = new THREE.Group();
+          hold.rotation.z = TILT.uranus;
+          hold.add(ring);
+          g.add(hold);
+        }
       }
+    } else {
+      mesh = rockLod(d.id, r, keep); // ดวงจันทร์ ดาวเคราะห์แคระ ดาวเคราะห์น้อย
     }
     mesh.userData.id = d.id;
     g.add(mesh);
@@ -177,7 +161,7 @@ export function createScene(canvas, { date }) {
     const col = new Float32Array(ids.length * 3);
     ids.forEach((id, i) => {
       const p = PLANETS.find((x) => x.id === id) ?? SMALL.find((x) => x.id === id);
-      const c = new THREE.Color(id === "sun" ? SUN_GOLD : bodies.get(id).kind === "visitor" ? PATH_BLUE : p ? p.color : "#c8ccd8");
+      const c = new THREE.Color(id === "sun" ? SUN_GOLD : ["visitor", "craft"].includes(bodies.get(id).kind) ? PATH_BLUE : p ? p.color : "#c8ccd8");
       col.set([c.r, c.g, c.b], i * 3);
     });
     dotGeo.setAttribute("color", new THREE.BufferAttribute(col, 3));
@@ -193,7 +177,7 @@ export function createScene(canvas, { date }) {
   for (const p of PLANETS) {
     const pts = orbitPoints(p.el, date, 256).map((q) => v3(toWorld(q)));
     const g = keep(new THREE.BufferGeometry().setFromPoints(pts));
-    const m = keep(new THREE.LineBasicMaterial({ color: p.color, transparent: true, opacity: 0.32 }));
+    const m = keep(new THREE.LineBasicMaterial({ depthWrite: false, color: p.color, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending })); // แสงบวก: ไม่เป็นเส้นดำหน้าดวงอาทิตย์
     const line = new THREE.LineLoop(g, m);
     scene.add(line);
     orbits.set(p.id, line);
@@ -206,7 +190,7 @@ export function createScene(canvas, { date }) {
     for (let k = 0; k < 64; k++) pts.push(v3(toWorld({ x: R * Math.cos((k / 64) * Math.PI * 2), y: R * Math.sin((k / 64) * Math.PI * 2), z: 0 })));
     const line = new THREE.LineLoop(
       keep(new THREE.BufferGeometry().setFromPoints(pts)),
-      keep(new THREE.LineBasicMaterial({ color: 0xc8ccd8, transparent: true, opacity: 0.25 })),
+      keep(new THREE.LineBasicMaterial({ depthWrite: false, color: 0xc8ccd8, transparent: true, opacity: 0.25 })),
     );
     bodies.get("earth").obj.add(line);
     orbits.set("moon", line);
@@ -214,10 +198,10 @@ export function createScene(canvas, { date }) {
 
   // วงโคจรวัตถุเล็ก (วงรี 256 จุด)
   for (const o of SMALL) {
-    const pts = smallOrbit(o, 256).map((q) => v3(toWorld(q)));
+    const pts = smallOrbit(o, o.e > 0.9 ? 1400 : 256).map((q) => v3(toWorld(q)));
     const line = new THREE.LineLoop(
       keep(new THREE.BufferGeometry().setFromPoints(pts)),
-      keep(new THREE.LineBasicMaterial({ color: o.color, transparent: true, opacity: SMALL_OP })),
+      keep(new THREE.LineBasicMaterial({ depthWrite: false, color: o.color, transparent: true, opacity: SMALL_OP, blending: THREE.AdditiveBlending })),
     );
     scene.add(line);
     orbits.set(o.id, line);
@@ -229,45 +213,30 @@ export function createScene(canvas, { date }) {
     const R = satDrawDist(m.id, 0);
     satR0.set(m.id, R);
     const pts = [];
-    for (let k = 0; k < 64; k++) pts.push(v3(toWorld({ x: R * Math.cos((k / 64) * Math.PI * 2), y: R * Math.sin((k / 64) * Math.PI * 2), z: 0 })));
+    for (let k = 0; k < 128; k++) pts.push(v3(toWorld(satPlane(m.parent, R * Math.cos((k / 64) * Math.PI), R * Math.sin((k / 64) * Math.PI)))));
     const line = new THREE.LineLoop(
       keep(new THREE.BufferGeometry().setFromPoints(pts)),
-      keep(new THREE.LineBasicMaterial({ color: 0xc8ccd8, transparent: true, opacity: 0.25 })),
+      keep(new THREE.LineBasicMaterial({ depthWrite: false, color: 0xc8ccd8, transparent: true, opacity: 0.25 })),
     );
     bodies.get(m.parent).obj.add(line);
     orbits.set(m.id, line);
   }
 
-  // หางดาวหาง: เส้นจางสั้น ๆ ชี้ออกจากดวงอาทิตย์ (ยาวขึ้นเมื่อเข้าใกล้) — ภาพประกอบ
+  // หางดาวหาง ชี้ออกจากดวงอาทิตย์ ยาวและสว่างขึ้นเมื่อเข้าใกล้ (ความยาวเป็นภาพประกอบ)
   const tails = new Map();
   for (const d of DESTINATIONS) {
     if (d.kind !== "comet") continue;
-    const pos = new Float32Array(18), col = new Float32Array(18);
-    for (let k = 0; k < 3; k++) col.set([0.65, 0.82, 1, 0, 0, 0], k * 6); // หัวสว่าง → ปลายดับ
-    const g = keep(new THREE.BufferGeometry());
-    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    const line = new THREE.LineSegments(g, keep(new THREE.LineBasicMaterial({
-      vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
-    })));
-    line.frustumCulled = false;
-    bodies.get(d.id).obj.add(line);
-    tails.set(d.id, line);
+    const t = keep(createTail());
+    bodies.get(d.id).obj.add(t.root);
+    tails.set(d.id, t);
   }
-  const TAIL_AU = 5.5; // ไกลกว่านี้ไม่มีหาง
+  const TAIL_AU = 6; // ไกลกว่านี้ไม่มีหาง
   function setTails() {
-    for (const [id, line] of tails) {
-      const p = bodyPos(id, lastDate), r = Math.hypot(p.x, p.y, p.z) || 1;
-      const L = r < TAIL_AU ? 0.9 * (1 - r / TAIL_AU) : 0;
-      const u = toWorld({ x: p.x / r, y: p.y / r, z: p.z / r });
-      const a = line.geometry.attributes.position.array;
-      // 3 เส้นแผ่ออกเล็กน้อย (หัวอยู่ที่ศูนย์กลางของ obj)
-      for (let k = 0; k < 3; k++) {
-        const s = (k - 1) * 0.12;
-        a.set([0, 0, 0, (u.x + s * u.z) * L, u.y * L, (u.z - s * u.x) * L], k * 6);
-      }
-      line.geometry.attributes.position.needsUpdate = true;
-      line.visible = L > 0.02;
+    for (const [id, t] of tails) {
+      const p = bodyPos(id, lastDate), q = bodyPos(id, new Date(lastDate.getTime() + 864e5)), r = Math.hypot(p.x, p.y, p.z) || 1;
+      const k = r < TAIL_AU ? 1 - r / TAIL_AU : 0;
+      const vel = v3(toWorld({ x: q.x - p.x, y: q.y - p.y, z: q.z - p.z })).normalize();
+      t.set(v3(toWorld(p)).divideScalar(r), vel, 0.25 + 1.1 * k * k, k);
     }
   }
 
@@ -276,15 +245,24 @@ export function createScene(canvas, { date }) {
     const tp = Date.parse(v.tp);
     const pts = visitorPath(v, new Date(tp - 3 * YEAR), new Date(tp + 3 * YEAR), 600).map((q) => v3(toWorld(q)));
     const g = keep(new THREE.BufferGeometry().setFromPoints(pts));
-    const m = keep(new THREE.LineDashedMaterial({ color: PATH_BLUE, dashSize: 0.3, gapSize: 0.2, transparent: true, opacity: 0.45 }));
+    const m = keep(new THREE.LineDashedMaterial({ depthWrite: false, color: PATH_BLUE, dashSize: 0.3, gapSize: 0.2, transparent: true, opacity: 0.45 }));
     const line = new THREE.Line(g, m);
     line.computeLineDistances();
     scene.add(line);
     orbits.set(v.id, line);
   }
 
+  // เส้นทางยานสำรวจ: จากดาวเคราะห์ดวงสุดท้ายที่ผ่าน ถึงปี 2050
+  for (const c of CRAFT) {
+    const pts = visitorPath(c, new Date(c.from), new Date(Date.UTC(2050, 0, 1)), 400).map((q) => v3(toWorld(q)));
+    const line = new THREE.Line(keep(new THREE.BufferGeometry().setFromPoints(pts)), keep(new THREE.LineBasicMaterial({ depthWrite: false, color: PATH_BLUE, transparent: true, opacity: 0.3 })));
+    scene.add(line);
+    orbits.set(c.id, line);
+  }
+
   // ---- ตำแหน่งตามวันที่ ----
   let lastDate = date;
+  const UP = new THREE.Vector3(0, 1, 0);
   const isSat = (id) => id === "moon" || satR0.has(id);
   function setDate(d) {
     lastDate = d;
@@ -299,7 +277,14 @@ export function createScene(canvas, { date }) {
       const c = bodies.get(m.parent).obj.position;
       bodies.get(m.id).obj.position.copy(c).add(v3(toWorld(satOffset(m, d, satDrawDist(m.id, S)))));
     }
+    // จานของยานหันกลับมาทางโลก (เฉียงเล็กน้อยให้เห็นตัวยาน)
+    for (const c of CRAFT) {
+      const b = bodies.get(c.id);
+      b.obj.visible = d.getTime() >= Date.parse(c.from); // ก่อนวันนี้ไม่มีเส้นทางในแผนที่
+      b.obj.quaternion.setFromUnitVectors(UP, b.obj.position.clone().negate().normalize());
+    }
     setTails();
+    belts.setDate(d);
     const arr = dotGeo.attributes.position.array;
     ids.forEach((id, i) => {
       const p = bodies.get(id).obj.position;
@@ -309,6 +294,8 @@ export function createScene(canvas, { date }) {
     dotGeo.computeBoundingSphere();
   }
   setDate(date);
+  // เริ่มโดยหันด้านเด่นเข้าหาแสง (หัวใจพลูโต หลุมใหญ่มิมัส จุดสว่างซีรีส ทะเลลาวาดวงจันทร์ อยู่ฝั่ง +z ของแบบ)
+  for (const b of bodies.values()) if (b.mesh.isLOD) b.mesh.rotation.y = Math.atan2(-b.obj.position.x, -b.obj.position.z);
 
   // เปลี่ยนสเกล: ย่อ/ขยายดาว + วงดวงจันทร์ แล้ววางตำแหน่งใหม่
   const moonR0 = moonDrawDist(0);
@@ -332,11 +319,21 @@ export function createScene(canvas, { date }) {
   };
 
   // ตามเป้าที่เคลื่อนที่ (เวลาเดิน) + อัปเดตการควบคุม
-  const follow = (id, dt) => rig.track(bodies.get(id).obj.position, dt);
+  const SUN = new THREE.Vector3();
+  function follow(id, dt) {
+    rig.track(bodies.get(id)?.obj.position ?? SUN, dt);
+    // ดูดวงจันทร์: กล้องไม่ทะลุเข้าไปในดาวแม่ (เลื่อนออกมาที่ผิว)
+    const par = bodies.get(bodies.get(id)?.dest.parent);
+    const p = par && outside(camera.position, par.obj.position, par.r * 1.12);
+    if (p) { camera.position.set(p.x, p.y, p.z); camera.lookAt(controls.target); }
+  }
 
+  const OFF = { x: 0, y: 0, r: 0, front: false };
   // ฉายตำแหน่งวัตถุลงจอ: { x, y (px), r (px), front }
   function project(id) {
     const b = bodies.get(id);
+    if (!b || !b.obj.visible) return OFF; // แถบวัตถุ: ไม่มีจุดให้ชี้
+    if (b.dest.minor && id !== sel && camera.position.distanceTo(b.obj.position) > MINOR_AU) return OFF;
     return rig.project(b.obj.position, b.r);
   }
 
@@ -345,18 +342,21 @@ export function createScene(canvas, { date }) {
   const pick = (x, y, far) => rig.pick(x, y, meshes, ids, project, parents, far);
 
   // เน้นวงโคจรของที่เลือก
+  let sel = null;
   function setSelected(id) {
+    sel = id;
+    belts.setSelected(id);
     for (const [k, line] of orbits) {
       const kind = bodies.get(k)?.kind;
-      if (SMALL_KINDS.has(kind)) { line.material.opacity = k === id ? 0.3 : SMALL_OP; continue; }
-      const base = kind === "moon" ? 0.25 : kind === "visitor" ? 0.45 : 0.32;
+      if (SMALL_KINDS.has(kind)) { line.material.opacity = k === id ? 0.3 : bodies.get(k).dest.minor ? 0.04 : SMALL_OP; continue; }
+      const base = kind === "moon" ? 0.25 : kind === "visitor" ? (bodies.get(k).dest.minor ? 0.2 : 0.45) : kind === "craft" ? 0.3 : 0.32;
       line.material.opacity = k === id ? Math.min(1, base * 2.4) : base;
     }
   }
 
   // หมุนรอบตัวเองช้า ๆ (แอปไม่เรียกเมื่อลดการเคลื่อนไหว)
   function spin(dt) {
-    for (const b of bodies.values()) if (b.kind !== "star") b.mesh.rotation.y += dt * 0.25;
+    for (const b of bodies.values()) if (b.kind !== "star" && b.kind !== "craft") b.mesh.rotation.y += dt * 0.25;
     time.value += dt; // เมฆโลก/ศุกร์ กระแสพฤหัส เลื่อนช้า ๆ
   }
 
@@ -381,7 +381,7 @@ export function createScene(canvas, { date }) {
     camera, controls, renderer, ids,
     get fov() { return camera.fov; },
     setDate, setScale, pos, place, rest, follow, pose, resize, setShift, setUp: rig.setUp, project, pick, setSelected, spin, render, dispose,
-    setVisible, setOpacity,
+    setVisible, setOpacity, ease: rig.ease,
     get size() { return { w: rig.w, h: rig.h }; },
   };
 }

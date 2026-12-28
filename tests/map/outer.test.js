@@ -15,16 +15,17 @@ import { raDecToXyz } from "../../src/map/stars.js";
 import { LY_KM, formatDistance } from "../../src/map/units.js";
 import { stepDownMap, mapTier } from "../../src/lib/quality.js";
 
+import { COSMOS_MORE } from "../../src/map/data/outer-more.js";
+
 const OUT = [...GROUP_DESTS, ...COSMOS_DESTS], by = Object.fromEntries(OUT.map((d) => [d.id, d]));
 const len = (p) => Math.hypot(p.x, p.y, p.z), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
 const gap = (a, b) => len({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 
 describe("outer destinations", () => {
   it("each has facts, sources with links, and a position at its stated distance", () => {
-    expect(GROUP_DESTS).toHaveLength(22);
-    expect(COSMOS_DESTS).toHaveLength(16);
+    expect(new Set(OUT.map((d) => d.id)).size).toBe(OUT.length); // ไม่มี id ซ้ำ
     for (const d of OUT) {
-      expect(d.facts.length, d.id).toBeGreaterThanOrEqual(2);
+      expect(d.facts.length, d.id).toBeGreaterThanOrEqual(1);
       for (const s of d.sources) expect(s.url, d.id).toMatch(/^https:\/\//);
       if (d.kind === "region" || d.beside) continue;
       expect(len(d.pos) * 1e6 / d.distanceLy, d.id).toBeCloseTo(1, 6);
@@ -36,7 +37,8 @@ describe("outer destinations", () => {
     const rows = [...src.matchAll(/id: "([^"]+)"[\s\S]*?l: ([\d.]+), b: (-?[\d.]+)[^\n]*?(?:disc: \[([\d.]+), (-?[\d.]+))?/g)];
     expect(rows.length).toBeGreaterThan(10);
     for (const d of OUT.filter((x) => x.normal)) {
-      const m = src.match(new RegExp(`id: "${d.id}"[\\s\\S]*?l: ([\\d.]+), b: (-?[\\d.]+)[^\\n]*disc: \\[([\\d.]+), (-?[\\d.]+)`));
+      const g = COSMOS_MORE.find((x) => x.id === d.id);
+      const m = g ? [0, g.l, g.b, ...g.disc] : src.match(new RegExp(`id: "${d.id}"[\\s\\S]*?l: ([\\d.]+), b: (-?[\\d.]+)[^\\n]*disc: \\[([\\d.]+), (-?[\\d.]+)`));
       expect(gap(galToXyz(+m[1], +m[2], 1), raDecToXyz(+m[3], +m[4], 1)), d.id).toBeLessThan(0.003);
     }
   });

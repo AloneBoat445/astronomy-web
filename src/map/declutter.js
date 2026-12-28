@@ -3,7 +3,7 @@
 // ในกลุ่มเดียวกัน: ดาวที่สว่างบนฟ้าเรากว่าได้ก่อน (ฟลักซ์ ∝ R²T⁴/d² จากค่าจริงในข้อมูล)
 import { STARS } from "./data/stars.js";
 
-const PRI = { star: 0, planet: 1, moon: 2, dwarf: 2.4, asteroid: 2.5, comet: 2.6, visitor: 3, ring: 12 };
+const PRI = { star: 0, planet: 1, moon: 2, dwarf: 2.4, asteroid: 2.5, comet: 2.6, visitor: 3, craft: 2.2, ring: 12 };
 const NAMED = new Set(STARS.map((s) => s.id));
 
 // ความสว่างเทียบดวงอาทิตย์ที่ 1 ปีแสง (ไม่รู้ค่า = 0)
@@ -24,15 +24,15 @@ function starPri(d) {
 }
 
 // ชั้นนอก: กาแล็กซีใหญ่ > กระจุก > บริวาร > แคระ (เด่นกว่าก่อน)
-const OUT = { galaxy: 1, cluster: 1.5, satellite: 3, dwarfgal: 5 };
-const outPri = (d) => (d.kind === "ring" ? PRI.ring : (OUT[d.kind] ?? 9) - 0.01 * (d.size ?? d.mass ?? 0));
+const OUT = { galaxy: 1, cluster: 1.5, void: 2.5, satellite: 3, dwarfgal: 5 };
+const outPri = (d) => (d.kind === "ring" ? PRI.ring : (OUT[d.kind] ?? 9) + (d.minor ? 1.2 : 0) - 0.01 * (d.size ?? d.mass ?? 0));
 
 // รับ kind (ข้อความ) หรือจุดหมายทั้งก้อน
 export const labelPriority = (k) =>
   typeof k === "string" ? PRI[k] ?? 9
     : k?.layer === "galaxy" && k.kind === "catalog" ? 10 + 0.01 * (k.cat?.mag ?? 20) // ดาวสว่าง: หลังวัตถุของชั้น Milky Way
     : k?.layer === "group" || k?.layer === "cosmos" ? outPri(k)
-    : k?.layer === "stars" ? starPri(k) : PRI[k?.kind] ?? 9;
+    : k?.layer === "stars" ? starPri(k) : (PRI[k?.kind] ?? 9) + (k?.layer === "galaxy" && k.minor ? 0.5 : 0);
 
 const PAD = 2; // px เผื่อระหว่างป้าย
 const hit = (a, b) =>

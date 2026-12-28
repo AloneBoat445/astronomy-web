@@ -7,3 +7,4 @@ dist/
 tools/renders/frames/
 tools/renders/renders.out.js
 preview-dist.tgz
+tools/renders/still-*.jpg

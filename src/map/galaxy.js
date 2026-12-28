@@ -1,6 +1,7 @@
 // ชั้น Milky Way — คณิต/ข้อมูลล้วน (ไม่ใช้ Three)
 // หน่วย: ปีแสง, ดวงอาทิตย์ที่จุดกำเนิด, กรอบ ecliptic เดียวกับชั้นดาวใกล้
 import { GALAXY } from "./data/galaxy.js";
+import { GALAXY_MORE, STRUCTURE } from "./data/galaxy-more.js";
 import { raDecToXyz } from "./stars.js";
 
 const RAD = Math.PI / 180;
@@ -25,14 +26,17 @@ export function galToXyz(lDeg, bDeg, distLy) {
 export const CENTRE = galToXyz(0, 0, CENTRE_LY);
 
 // ข้อมูล → จุดหมายชั้น galaxy (pos เป็นปีแสง)
-export function galaxyDestinations(list = GALAXY) {
+export const GALAXY_ALL = [...GALAXY, ...STRUCTURE, ...GALAXY_MORE];
+export function galaxyDestinations(list = GALAXY_ALL) {
   return list.map((g) => {
     const d = {
       id: g.id, name: g.name, aliases: [...(g.aliases ?? [])], layer: "galaxy",
-      kind: g.kind, type: g.type, pos: galToXyz(g.l, g.b, g.distanceLy),
+      kind: g.kind, type: g.type, pos: g.ra == null ? galToXyz(g.l, g.b, g.distanceLy) : raDecToXyz(g.ra, g.dec, g.distanceLy),
       distanceLy: g.distanceLy, kpc: g.kpc ?? null,
       facts: [...g.facts], sources: [...g.sources],
     };
+    if (g.minor) d.minor = true; // ป้ายขึ้นเมื่อเข้าใกล้หรือถูกเลือก
+    if (g.span) d.span = g.span; // แถวระยะเป็นข้อความ (แขนกังหัน โครงสร้างใหญ่)
     if (g.here) d.here = true; // ดวงอาทิตย์อยู่ในนี้ (แขนโอไรออน)
     if (g.note) d.note = g.note; // หมายเหตุการ์ด (เช่น วงโคจรดาว S เป็นภาพประกอบ)
     return d;
