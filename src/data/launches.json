@@ -1,23 +1,18 @@
 [
   {
-    "name": "Vega-C | IRIDE 1",
-    "net": "2026-12-28T09:44:25Z",
-    "provider": "Avio S.p.A"
-  },
-  {
     "name": "Falcon 9 Block 5 | USSF-494",
-    "net": "2026-12-30T01:20:00Z",
-    "provider": "SpaceX"
-  },
-  {
-    "name": "Falcon 9 Block 5 | Starlink Group 15-19",
-    "net": "2027-01-02T17:38:00Z",
+    "net": "2027-01-04T00:11:00Z",
     "provider": "SpaceX"
   },
   {
     "name": "H3-30 | IGS Optical Time Diversification 1",
     "net": "2027-01-10T23:00:00Z",
     "provider": "Mitsubishi Heavy Industries"
+  },
+  {
+    "name": "Falcon 9 Block 5 | NROL-159",
+    "net": "2027-01-12T18:20:00Z",
+    "provider": "SpaceX"
   },
   {
     "name": "Long March 12 | SatNet LEO Group TBD?",
@@ -28,5 +23,10 @@
     "name": "Atlas V N22 | Starliner-1",
     "net": "2027-01-19T19:35:00Z",
     "provider": "United Launch Alliance"
+  },
+  {
+    "name": "KAIROS | JSDF SDA Demonstration satellite",
+    "net": "2027-01-22T06:00:00Z",
+    "provider": "Space One"
   }
 ]
