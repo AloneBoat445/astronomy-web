@@ -1,7 +1,17 @@
 [
   {
+    "name": "Falcon 9 Block 5 | Amazon Leo (LF-05)",
+    "net": "2027-01-07T23:49:00Z",
+    "provider": "SpaceX"
+  },
+  {
     "name": "Falcon 9 Block 5 | USSF-494",
-    "net": "2027-01-04T00:11:00Z",
+    "net": "2027-01-08T23:02:00Z",
+    "provider": "SpaceX"
+  },
+  {
+    "name": "Falcon 9 Block 5 | USSF-xxx (\"R-10\")",
+    "net": "2027-01-10T02:45:00Z",
     "provider": "SpaceX"
   },
   {
@@ -18,15 +28,5 @@
     "name": "Long March 12 | SatNet LEO Group TBD?",
     "net": "2027-01-16T14:00:00Z",
     "provider": "China Aerospace Science and Technology Corporation"
-  },
-  {
-    "name": "Atlas V N22 | Starliner-1",
-    "net": "2027-01-19T19:35:00Z",
-    "provider": "United Launch Alliance"
-  },
-  {
-    "name": "KAIROS | JSDF SDA Demonstration satellite",
-    "net": "2027-01-22T06:00:00Z",
-    "provider": "Space One"
   }
 ]
