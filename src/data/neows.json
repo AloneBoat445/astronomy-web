@@ -28,6 +28,13 @@
     "date": "2027-01-01"
   },
   {
+    "name": "(2018 XA5)",
+    "diameterMax": 103.2856480504,
+    "missKm": 17799733.06756329,
+    "hazardous": false,
+    "date": "2027-01-07"
+  },
+  {
     "name": "(2017 AE3)",
     "diameterMax": 247.7650126055,
     "missKm": 17903036.76966755,
@@ -47,12 +54,5 @@
     "missKm": 25188068.018629532,
     "hazardous": false,
     "date": "2027-01-04"
-  },
-  {
-    "name": "(2002 XT90)",
-    "diameterMax": 950.6923051623,
-    "missKm": 27050915.927403137,
-    "hazardous": false,
-    "date": "2027-01-05"
   }
 ]
