@@ -14,18 +14,25 @@
     "date": "2027-01-02"
   },
   {
+    "name": "(2017 AM13)",
+    "diameterMax": 57.0216760901,
+    "missKm": 11259488.667159071,
+    "hazardous": false,
+    "date": "2027-01-08"
+  },
+  {
+    "name": "(2020 BK)",
+    "diameterMax": 27.1668934089,
+    "missKm": 12498603.03723723,
+    "hazardous": false,
+    "date": "2027-01-08"
+  },
+  {
     "name": "(2010 AF)",
     "diameterMax": 59.4346868419,
     "missKm": 16561902.651123978,
     "hazardous": false,
     "date": "2027-01-03"
-  },
-  {
-    "name": "(2008 BX2)",
-    "diameterMax": 113.2504610618,
-    "missKm": 16596667.460776687,
-    "hazardous": false,
-    "date": "2027-01-01"
   },
   {
     "name": "(2018 XA5)",
@@ -47,12 +54,5 @@
     "missKm": 21124485.48525104,
     "hazardous": false,
     "date": "2027-01-03"
-  },
-  {
-    "name": "(2018 YK2)",
-    "diameterMax": 164.452310205,
-    "missKm": 25188068.018629532,
-    "hazardous": false,
-    "date": "2027-01-04"
   }
 ]
